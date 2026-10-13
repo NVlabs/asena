@@ -1,0 +1,72 @@
+{
+  "_doc": "The right hand's corrections for a side pinch of an upright object (a can) at chest height: at the grasp the hand landed 46 mm LOW and 16 mm to the robot's right of its command, with the arm stretched level about 57 cm ahead and the waist pitched 0.25 rad. The torso shift and the adopted pose are the default file's (grasp_corrections.json). These numbers are a prior for this pose family: read the landing after every stage (the tool result's 'settled' line) and re-measure on your robot. Turn either part off with \"enabled\": false, or run grasp_plan.py --no-hand-offsets / --no-torso-shift; --corrections <file> reads another file of this shape.",
+  "measured": "right hand, side pinch, on one G1",
+  "hand_offsets": {
+    "_doc": "Where the grip point SETTLED against where it was COMMANDED, measured minus commanded, in torso_link, metres, at the GRASP of a side pinch: (+4, -16, -46) mm. The pre-grasp and lift holds were not told apart in the recording, so every stage takes the GRASP's offset. The planner commands 'desired - offset' so the hand ends on 'desired'. No rotation is corrected.",
+    "enabled": true,
+    "frame": "torso_link",
+    "default": [
+      0.004,
+      -0.016,
+      -0.046
+    ],
+    "by_stage": {
+      "PRE-GRASP": [
+        0.004,
+        -0.016,
+        -0.046
+      ],
+      "GRASP": [
+        0.004,
+        -0.016,
+        -0.046
+      ],
+      "LIFT": [
+        0.004,
+        -0.016,
+        -0.046
+      ]
+    }
+  },
+  "torso_shift": {
+    "_doc": "SONIC lets the waist yaw 2-4 degrees while the right arm reaches, so things fixed to the desk sit further to the robot's LEFT in the torso frame while the arm is out than they did in the look (taken with the arm at rest): 16-26 mm at the measured pre-grasp and grasp poses. Per stage: [metres toward the desk along the desk's 'a' (square to its near edge), metres to the robot's left along 'e' (along the edge)], added to where the grip point should end. Measured as the object's centre in recorded frames against the look.",
+    "enabled": true,
+    "by_stage": {
+      "PRE-GRASP": [
+        0.004,
+        0.026
+      ],
+      "GRASP": [
+        0.004,
+        0.016
+      ],
+      "LIFT": [
+        0.002,
+        0.026
+      ]
+    }
+  },
+  "adopted_pose": {
+    "_doc": "The 17 upper-body joints (SONIC order) the robot SETTLED in at the measured pre-grasp. Only the reaching arm's seven are used: the multi-start IK is seeded with them first, and of a grasp's clean poses the ones nearest them are tried first, so a chain stays near an arm configuration SONIC is known to track.",
+    "enabled": true,
+    "q17": [
+      -0.04930895986035466,
+      0.002510029223685706,
+      0.1311574261635542,
+      0.05543752759695053,
+      0.3995031341910362,
+      0.3106580823659897,
+      -0.8145618066191673,
+      -0.5126417204737663,
+      0.6669700741767883,
+      0.8690450862050056,
+      0.01619668072089553,
+      -0.0998645480722189,
+      -1.0947394967079163,
+      -0.0657065100967884,
+      -0.04488841397687793,
+      0.1455199532210827,
+      -0.8345305100083351
+    ]
+  }
+}

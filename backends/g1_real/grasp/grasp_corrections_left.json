@@ -1,0 +1,52 @@
+{
+  "_doc": "The left hand's corrections for a side pinch of an upright object (a can): measured minus commanded, torso_link, at the poses of a chain that grasped, carried and held the object, its commands already corrected by a first measurement: PRE-GRASP (-9, +19, -49), GRASP (+4, +15, -47), LIFT (+4, +3, +6) mm. For this arm y has been repeatable and z grows with the reach. Re-measure on your robot after each chain (the tool result's 'settled' line). The torso shift is off; there is no adopted pose for this arm yet.",
+  "side": "left",
+  "measured": "left hand, side pinch, on one G1",
+  "hand_offsets": {
+    "enabled": true,
+    "frame": "torso_link",
+    "default": [
+      0.004,
+      0.015,
+      -0.047
+    ],
+    "by_stage": {
+      "PRE-GRASP": [
+        -0.009,
+        0.019,
+        -0.049
+      ],
+      "GRASP": [
+        0.004,
+        0.015,
+        -0.047
+      ],
+      "LIFT": [
+        0.004,
+        0.003,
+        0.006
+      ]
+    }
+  },
+  "torso_shift": {
+    "enabled": false,
+    "by_stage": {
+      "PRE-GRASP": [
+        0.0,
+        0.0
+      ],
+      "GRASP": [
+        0.0,
+        0.0
+      ],
+      "LIFT": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "adopted_pose": {
+    "enabled": false,
+    "q17": []
+  }
+}

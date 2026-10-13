@@ -1,0 +1,55 @@
+# Python
+.venv/
+.venv
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# uv
+uv.lock.bak
+
+# Claude Code working dir
+.claude/
+
+# GEAR-SONIC stack: pinned upstream clone + builds (scripts/install_gear_sonic.sh)
+backends/gear_sonic/
+
+# Local config and runtime data (never commit API keys)
+.capra/
+
+# Local dumps
+output
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# G1 MuJoCo backend: GR00T g1 assets (fetched by install_g1.sh, not vendored). No trailing
+# slash: a development checkout may hold `assets` as a symlink, which must never be staged.
+backends/g1_mujoco/assets
+
+# Real-G1 backend: robot-side artifacts (created on the Thor, which `just groot-sync`
+# rsyncs into without --delete — venv, wheels, built thirdparty libs)
+backends/g1_real/venv/
+backends/g1_real/wheels/
+backends/g1_real/thirdparty/
+
+# macOS Finder duplicates ("name 2.ext", "name copy"): byte-identical copies, never committed
+*\ [0-9].*
+*\ [0-9]
+*\ copy.*
+*\ copy
+.DS_Store
+
+MUJOCO_LOG.TXT
+
+# recordings, looks, head-calibration sessions and the agent backup pulled from the robot
+# (bags/, data/grasp_debug, data/head_calib, data/coding_agent): never committed
+bags/
+/data/

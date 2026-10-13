@@ -1,0 +1,82 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "capra"
+version = "0.1.0"
+description = "A jailed coding agent that operates a Unitree G1 humanoid; a person approves every motion"
+requires-python = ">=3.12"
+dependencies = [
+    # the deck's and the device server's request models
+    "pydantic>=2.0",
+    # the coding agent's preamble budget (capra.utils.helpers.estimate_message_tokens)
+    "tiktoken>=0.6",
+    # core
+    "numpy>=1.24",
+    # capra.nav planners (global_route, walls) and the twin's camera (capra.twin.camera,
+    # module scope)
+    "scipy>=1.11",
+    # images: the twin's camera, the deck, the device server's camera frames
+    "Pillow>=10.0",
+    # the ZMQ wire between the units (docs/WIRE.md)
+    "pyzmq>=25.0",
+    # the drive's wire formats (SONIC) and the deck
+    "msgpack>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    # the coding agent's two runtimes: scripts/coding_agent/run_agent.py (Claude) and
+    # run_agent_codex.py (Codex)
+    "claude-agent-sdk>=0.2.148",
+    "openai-codex>=0.162",
+    "pytest>=7.0",
+    "pytest-asyncio>=0.21",
+    "ruff>=0.4",
+    # the tests' clients: FastAPI's TestClient (httpx) and the device tests' anyio
+    "httpx>=0.27",
+    "anyio>=4.0",
+    # the robot model: the upper-body validator, the grasp preview and their tests
+    "mujoco>=3.2",
+]
+viz = ["rerun-sdk>=0.16", "opencv-python>=4.8"]
+web = ["fastapi>=0.110", "uvicorn[standard]>=0.27", "websockets>=12.0"]
+# coding_agent device layer: the coding agent's MCP surface (capra/device/server.py),
+# reached by scripts/coding_agent/run_agent.py at /mcp. HTTP + PUB work with the
+# web extra alone; /mcp mounts only when this is in.
+# <2 on purpose: mcp 2.x removed mcp.server.fastmcp, which is what
+# capra/device/server.py mounts. Unpinned, the agent's surface
+# silently never mounts.
+mcp = ["mcp>=1.2,<2"]
+# Flight-recorder bags: read the deck's MCAP recordings on a laptop
+# with no ROS (capra/eval/bag, capra/nav/offline/flightbag.py,
+# scripts/g1/flight_recorder.py). Pure Python container/schema layer; the
+# decoders need numpy only.
+bags = ["mcap>=1.1", "mcap-ros2-support>=0.5"]
+
+[tool.hatch.build.targets.wheel]
+# explicit: only the capra package ships in the wheel (backends/, scripts/, refs/
+# are synced to the robot, not installed)
+packages = ["capra"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+# The editable install's .pth can be inert (site.py skips a hidden .pth file),
+# and then `capra` imports only when the interpreter puts CWD on sys.path.
+# `python -m pytest` does that; the `pytest` console script does not, so
+# `uv run pytest` fails with ModuleNotFoundError, which reads like a broken
+# test rather than a broken launcher. State the path instead of depending on
+# how pytest was started.
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+# E = pycodestyle errors, F = pyflakes, I = isort, UP = pyupgrade
+
+[tool.ruff.lint.isort]
+known-first-party = ["capra"]

@@ -1,0 +1,1368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>G1 · agent deck</title>
+<style>
+:root{--bg:#090a0c;--panel:#111216;--panel2:#15171c;--inset:#0c0d10;--line:#22252c;--line2:#2c3038;--fg:#e8e9ee;--dim:#98a0ad;--mute:#5f6673;
+ --grn:#76b900;--grn2:#9be22b;--grn-bg:#0f1a05;--amb:#f0b840;--amb-bg:#1d1608;--red:#ff5a55;--red-bg:#221010;--blu:#5ab4ff;--blu-bg:#0d1620;--vio:#c084fc;
+ --r:10px;--mono:ui-monospace,'SF Mono','Cascadia Mono',Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',Roboto,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:13px/1.4 var(--sans)}
+body{display:grid;grid-template-columns:96px minmax(480px,1fr) 440px;grid-template-rows:54px 1fr;height:100vh;overflow:hidden}
+button{font:inherit}
+/* ---- header */
+header{grid-column:1/4;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#14161b,#0f1014)}
+.brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.brand b{font-size:15px;letter-spacing:.06em}
+.brand span{color:var(--dim);font-size:12px}
+#tasktitle{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:0 10px;overflow:hidden}
+#tasktitle .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg);font-weight:600}
+#tasktitle .name.empty{color:var(--mute);font-weight:400}
+#elapsed{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+.pill{padding:4px 10px;border-radius:999px;border:1px solid var(--line2);font-family:var(--mono);font-size:11px;color:var(--dim);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--mute);display:inline-block}
+.pill.ok{color:var(--grn2);border-color:#2f4a0a;background:var(--grn-bg)}.pill.ok i{background:var(--grn)}
+.pill.warn{color:var(--amb);border-color:#5a4610;background:var(--amb-bg)}.pill.warn i{background:var(--amb)}
+.pill.bad{color:var(--red);border-color:#5a1c1c;background:var(--red-bg)}.pill.bad i{background:var(--red)}
+.pill.demo{color:var(--vio);border-color:#4b2a6a;background:#160c22}
+header a.dl{color:var(--blu);font-size:11.5px;text-decoration:none;font-family:var(--mono)}
+/* ---- rail */
+#rail{display:flex;flex-direction:column;gap:8px;padding:10px 8px;border-right:1px solid var(--line);background:var(--panel)}
+#rail button{width:100%;padding:12px 4px;border-radius:var(--r);border:1px solid var(--line2);background:var(--inset);color:var(--fg);font-weight:700;cursor:pointer;font-size:12px;letter-spacing:.02em}
+#rail button.halt{background:linear-gradient(180deg,#ff6b66,#e8403b);color:#fff;border-color:#ff7b77;font-size:15px;padding:20px 4px;box-shadow:0 0 0 1px #3a0f0f,0 6px 18px rgba(255,90,85,.25)}
+#rail button.halt:active{transform:translateY(1px)}
+#rail button.stop{background:var(--red-bg);color:var(--red);border-color:#5a1c1c}
+#rail button.rel{background:var(--amb-bg);color:var(--amb);border-color:#5a4610}
+#rail button.arm{background:var(--amb-bg);color:var(--amb);border-color:#5a4610;position:relative;overflow:hidden}
+#rail button.arm .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(240,184,64,.25);transition:width 1s linear}
+#rail button.arm.holding .fill{width:100%}
+#rail .k{font-family:var(--mono);font-size:10.5px;color:var(--mute);text-align:center;margin-top:auto;line-height:1.5}
+#rail button.rec{background:var(--inset);color:var(--dim);border-color:var(--line2)}
+#rail button.rec.on{color:#ff5a55;border-color:#ff5a55;background:#1a0c0c;animation:recpulse 1.6s ease-in-out infinite}
+@keyframes recpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,90,85,.0)}50%{box-shadow:0 0 0 4px rgba(255,90,85,.18)}}
+#rail .chain{display:flex;flex-direction:column;gap:5px;padding:8px 6px;border:1px solid var(--line2);border-radius:var(--r);background:var(--inset)}
+#rail .chain .h{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);text-align:center}
+#rail .chain button{padding:9px 2px;font-size:11px;background:var(--panel2)}
+#rail .chain button.next{border-color:var(--amb);color:var(--amb)}
+#rail .chain button.done{border-color:#2f4a0a;color:var(--grn2);background:var(--grn-bg)}
+#rail .chain button:disabled{opacity:.4;cursor:default}
+#rail .chain button.locked{opacity:.45}
+#rail .chain #chainlock{background:var(--amb-bg);color:var(--amb);border-color:#5a4610;padding:6px 2px}
+/* ---- columns */
+main{display:grid;grid-template-rows:auto auto minmax(200px,1fr);gap:10px;padding:10px;min-height:0;min-width:0;overflow:hidden}
+aside{display:grid;grid-template-rows:auto auto minmax(160px,1fr);gap:10px;padding:10px 10px 10px 0;min-height:0;min-width:0;overflow:hidden}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;min-height:0;min-width:0;position:relative}
+.card h2{margin:0 0 8px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:8px}
+.card h2 .n{margin-left:auto;font-family:var(--mono);font-weight:400;color:var(--mute);letter-spacing:0;text-transform:none}
+.scroll{overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#2c3038 transparent}
+/* ---- proposal */
+#prop{border-color:#2a2e37;transition:border-color .2s,background .2s}
+#prop.proposed{border-color:var(--amb);background:linear-gradient(180deg,#1f1808,#141108);box-shadow:0 0 0 1px #3b2d0a,0 0 40px rgba(240,184,64,.12)}
+#prop.approved{border-color:var(--grn)}
+#prop.denied{border-color:var(--red)}
+#prop.done{border-color:var(--line2)}
+#prop .what{font-size:16px;font-weight:700;margin:2px 0 6px;display:flex;align-items:center;gap:10px}
+#prop .what .ico{font-size:20px}
+#prop .why{color:var(--dim);font-family:var(--mono);font-size:12px;white-space:pre-wrap;line-height:1.5}
+#prop .prev{display:flex;gap:8px;margin:8px 0 6px;flex-wrap:wrap}
+/* SQUARE panes: the BEV is a 480x480 render and the overlay canvas is drawn in its pixel grid; a
+   wide pane letterboxes the image (object-fit) while the canvas stretches to the pane, so every
+   goal marker slides sideways and reads as a mirrored map */
+#prop .prev .pv{position:relative;flex:0 0 200px;width:200px;height:200px;background:#0d1117;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#prop .prev .pv img,#prop .prev .pv canvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain}
+#prop .prev .pv canvas{pointer-events:none}
+#prop .prev .pv .cap{position:absolute;left:6px;bottom:4px;font-family:var(--mono);font-size:10px;color:#cfd6df;background:rgba(9,10,12,.65);padding:1px 6px;border-radius:999px}
+/* the HEAD CAM pane is 16:10 like the 1280x800 frame, and its canvas IS that frame's pixel
+   grid: the same rule as the square BEV, so the card's jaws land on the picture and not beside it */
+#prop .prev .pv.pvhead{flex:0 0 320px;width:320px;height:200px;cursor:zoom-in}
+#prop .prev .pv.pvhead.big{flex-basis:640px;width:640px;height:400px;cursor:zoom-out}
+#prop .prev .pv.pvhead .cap{right:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prop .row{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap;position:relative;z-index:1}
+#prop button{padding:11px 18px;border-radius:var(--r);border:1px solid var(--line2);font-weight:700;cursor:pointer;position:relative;overflow:hidden}
+#propgo{background:linear-gradient(180deg,#8ad10e,#6aa800);color:#08110a;border-color:var(--grn2)}
+#propgo .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.35);transition:width .6s linear}
+#propgo.holding .fill{width:100%}
+#propgo:disabled{opacity:.3;cursor:default}
+#propdeny{background:var(--red-bg);color:var(--red);border-color:#5a1c1c}
+#propdeny:disabled{opacity:.3;cursor:default}
+#propwhy_in{flex:1;min-width:220px;padding:10px 12px;border-radius:var(--r);border:1px solid var(--line2);background:var(--inset);color:var(--fg)}
+#propwhy_in:focus{outline:none;border-color:var(--amb)}
+#gohint{font-family:var(--mono);font-size:11px;color:var(--mute)}
+/* ---- task */
+#task{max-height:40vh;overflow:auto}
+#task .t{font-size:13.5px;margin:2px 0 4px;line-height:1.45}
+#task .t.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+#task .t.clamp:hover{color:var(--blu)}
+#task .t.empty{color:var(--mute)}
+#task .st{font-family:var(--mono);font-size:11.5px;color:var(--dim);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#task .st .chip{padding:2px 8px;border-radius:999px;border:1px solid var(--line2)}
+#task .st .chip.done{color:var(--amb);border-color:#5a4610;background:var(--amb-bg)}
+#task .st .chip.verdict{color:var(--grn2);border-color:#2f4a0a;background:var(--grn-bg)}
+#task .row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#task .row button{flex:1;min-width:110px;padding:10px 6px;border-radius:var(--r);border:1px solid var(--line2);font-weight:700;cursor:pointer;color:#eef4ee}
+#task .row button:disabled{opacity:.35;cursor:default}
+#task input{width:100%;padding:9px 12px;border-radius:var(--r);border:1px solid var(--line2);background:var(--inset);color:var(--fg);margin-top:8px}
+#task input:focus{outline:none;border-color:var(--grn)}
+#taskrefl{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--inset);border:1px dashed var(--line2);font-size:12.5px;color:#cfd6df;white-space:pre-wrap;display:none;max-height:64px;overflow:hidden;cursor:pointer;position:relative}
+#taskrefl.open{max-height:260px;overflow:auto}
+#taskrefl:not(.open)::after{content:"more ▾";position:absolute;right:8px;bottom:4px;font-size:10.5px;color:var(--blu);background:var(--inset);padding-left:6px}
+#verdictrow{display:contents}
+#task.finished #taskfb,#task.finished #verdictrow{display:none}
+#newtask{margin-top:8px;display:none}
+#newtask textarea{width:100%;padding:9px 12px;border-radius:var(--r);border:1px solid var(--line2);background:var(--inset);color:var(--fg);font:inherit;resize:vertical;min-height:44px}
+#newtask .row{align-items:center}
+#newtask .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#newtask textarea:focus{outline:none;border-color:var(--blu)}
+#newtask .row button{flex:0 0 auto;padding:10px 18px;background:linear-gradient(180deg,#3d8bd8,#2c6fb3);color:#fff;border-color:#5ab4ff;min-width:0}
+#notebox{margin-top:8px;display:none;gap:6px}
+#notebox input{flex:1;margin-top:0}
+#notebox button{padding:9px 14px;border-radius:var(--r);border:1px solid var(--line2);background:var(--panel2);color:var(--fg);font-weight:700;cursor:pointer}
+.tl.mark.note .body{border-left-color:var(--vio);background:#160c22;color:#e2ccff}
+/* ---- timeline */
+#logcard{display:flex;flex-direction:column;min-height:0}
+#filters{display:flex;gap:6px;margin-left:8px}
+.chip{padding:2px 9px;border-radius:999px;border:1px solid var(--line2);font-family:var(--mono);font-size:10.5px;color:var(--dim);cursor:pointer;user-select:none;letter-spacing:0;text-transform:none}
+.chip.on{color:var(--fg);border-color:#3a4050;background:var(--panel2)}
+#log{flex:1;min-height:0;position:relative}
+.tl{display:flex;gap:10px;padding:6px 4px;border-bottom:1px solid #191b20}
+.tl .ts{font-family:var(--mono);font-size:10.5px;color:var(--mute);width:56px;flex:none;padding-top:3px}
+.tl .ico{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none;background:var(--inset);border:1px solid var(--line2);color:var(--dim)}
+.tl .body{flex:1;min-width:0}
+.tl.say .body{background:linear-gradient(180deg,#151a24,#111620);border:1px solid #223045;border-radius:10px;padding:8px 12px;white-space:pre-wrap;font-size:13px;line-height:1.5;color:#e6ecf5}
+.tl.say .ico{background:#152033;border-color:#2b4266;color:var(--blu)}
+.tl.tool .body{font-family:var(--mono);font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-top:3px;cursor:pointer}
+.tl.tool .body b{color:var(--fg);font-weight:600;margin-right:6px}
+.tl.tool .body.open{white-space:pre-wrap;overflow:visible}
+.tl.res .body{font-family:var(--mono);font-size:11.5px;color:var(--grn2);padding-top:3px}
+.tl.res.bad .body{color:var(--red)}
+.tl.res .ico{color:var(--grn2)}.tl.res.bad .ico{color:var(--red)}
+.tl.art .body{display:flex;gap:8px;align-items:center;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.tl.art img{height:56px;border-radius:6px;border:1px solid var(--line2);cursor:zoom-in}
+.tl.mark .body{font-weight:700;padding:6px 10px;border-radius:8px;border-left:3px solid var(--grn)}
+.tl.mark.start .body{border-left-color:var(--blu);background:var(--blu-bg)}
+.tl.mark.done .body{border-left-color:var(--amb);background:var(--amb-bg);color:var(--amb)}
+.tl.mark.verdict .body{border-left-color:var(--grn);background:var(--grn-bg);color:var(--grn2)}
+.tl.mark.prop .body{border-left-color:var(--amb);background:var(--amb-bg);color:var(--amb);font-weight:600}
+.tl.sys .body{color:var(--mute);font-style:italic;font-size:12px;padding-top:3px}
+#jump{position:absolute;right:14px;bottom:10px;padding:6px 12px;border-radius:999px;background:var(--panel2);border:1px solid var(--line2);color:var(--fg);cursor:pointer;display:none;font-size:11.5px}
+/* ---- right column */
+#live{padding:0;overflow:hidden;background:#000;aspect-ratio:2/1;border-radius:var(--r);border:1px solid var(--line);position:relative;flex:none}
+#live img,#live canvas{width:100%;height:100%;object-fit:cover;display:block}
+#live .ov{position:absolute;left:8px;right:8px;bottom:6px;display:flex;gap:6px;flex-wrap:wrap}
+#live .ov .pill{background:rgba(9,10,12,.75);backdrop-filter:blur(4px)}
+#live .cap{position:absolute;left:10px;top:8px;font-family:var(--mono);font-size:10.5px;color:#cfd6df;background:rgba(9,10,12,.6);padding:2px 8px;border-radius:999px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-family:var(--mono);font-size:11.5px}
+.kv span:nth-child(odd){color:var(--mute)}
+.kv .on{color:var(--grn2)}.kv .off{color:var(--dim)}.kv .warn{color:var(--amb)}.kv .bad{color:var(--red)}
+#tabs{display:flex;flex-direction:column;min-height:0}
+#tabs .tabbar{display:flex;gap:4px;margin:-2px 0 8px}
+#tabs .tabbar button{padding:6px 12px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--dim);cursor:pointer;font-size:12px;font-weight:600}
+#tabs .tabbar button.on{background:var(--panel2);border-color:var(--line2);color:var(--fg)}
+#tabs .tabbar .n{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--mute);align-self:center}
+.tab{display:none;flex:1;min-height:0;flex-direction:column}
+.tab.on{display:flex}
+#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;align-content:start}
+#gallery figure{margin:0;background:var(--inset);border:1px solid var(--line2);border-radius:8px;overflow:hidden;cursor:zoom-in;transition:transform .12s,border-color .12s}
+#gallery figure:hover{transform:translateY(-1px);border-color:#3a4050}
+#gallery img{width:100%;display:block;aspect-ratio:4/3;object-fit:cover;background:#000}
+#gallery .file{aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;color:var(--dim);font-family:var(--mono);font-size:11px}
+#gallery .file .ext{font-size:18px;font-weight:700;color:var(--blu)}
+#gallery figcaption{font-family:var(--mono);font-size:10px;color:var(--dim);padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gallery figcaption small{color:var(--mute)}
+#galfilters{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+#twinimg{width:100%;border-radius:8px;border:1px solid var(--line2);margin-top:8px;display:none;cursor:zoom-in}
+#twincards{margin-top:8px;font-size:12px;overflow:auto;flex:1}
+#twincards .c{padding:5px 0;border-bottom:1px dashed #1c1f25;line-height:1.4}
+#twincards .c b{color:var(--blu);font-family:var(--mono);font-size:11px;margin-right:6px}
+#twincards .c i{color:var(--dim)}
+#report{font-size:12.5px;line-height:1.5;overflow:auto;flex:1;color:#d6dbe3}
+#report h1,#report h2,#report h3{margin:10px 0 4px;color:var(--fg)}
+#report h1{font-size:15px}#report h2{font-size:13.5px;letter-spacing:.02em}#report h3{font-size:12.5px;color:var(--dim)}
+#report ul{margin:2px 0 6px 18px;padding:0}
+#report code{font-family:var(--mono);font-size:11.5px;background:var(--inset);padding:1px 5px;border-radius:4px;border:1px solid var(--line2)}
+#report .src{font-family:var(--mono);font-size:10.5px;color:var(--mute);margin-bottom:6px}
+.empty{color:var(--mute);font-size:12px;padding:12px 4px;text-align:center}
+/* ---- stack: the supervisor's units and the Thor's load */
+#hostgauges{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+.gauge{display:inline-flex;align-items:center;gap:7px;font:11px var(--mono);color:var(--dim)}
+.gauge .glabel{color:var(--mute)}
+.gauge .gval{font:600 12px var(--mono);color:var(--fg)}
+.gauge .gval small{font-size:10px;color:var(--dim);margin-left:1px}
+.gauge .gbar{width:44px;height:3px;border-radius:2px;background:#232329;overflow:hidden;flex:none}
+.gauge .gbar i{display:block;height:100%;width:0;background:var(--dim);transition:width .4s ease,background .4s ease}
+.gauge .gsub{color:var(--mute)}
+.gauge.ok .gval{color:var(--fg)}.gauge.ok .gbar i{background:var(--grn)}
+.gauge.warn .gval{color:var(--amb)}.gauge.warn .gbar i{background:var(--amb)}
+.gauge.bad .gval{color:var(--red)}.gauge.bad .gbar i{background:var(--red)}
+.srow{display:flex;align-items:center;gap:8px;padding:4px 2px;border-bottom:1px solid var(--line);font:11px var(--mono)}
+.srow:last-child{border-bottom:0}
+.srow .dot{width:6px;height:6px;border-radius:50%;background:#3a3a42;flex:none}
+.srow.on .dot{background:var(--grn)}
+.srow .nm{width:92px;color:var(--fg);font-weight:600;flex:none}
+.srow .ab{flex:1;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow i{font-style:normal;font-size:10px;letter-spacing:.5px;padding:0 5px;border:1px solid var(--line2);border-radius:3px;color:var(--dim)}
+.srow i.ext{color:var(--amb)}
+.srow i.bad{color:var(--red)}
+.srow .acts{display:flex;gap:3px;flex:none}
+.srow .acts button{font-size:10px;padding:1px 6px;letter-spacing:0;border-radius:4px;border:1px solid var(--line2);background:var(--panel2);color:var(--fg);cursor:pointer}
+.srow .acts button:disabled{opacity:.35;cursor:default}
+#stacklog{font:10.5px var(--mono);margin:8px 0 0;max-height:150px;overflow:auto;background:var(--inset);border:1px solid var(--line);border-radius:6px;padding:6px;color:var(--dim);white-space:pre-wrap}
+/* ---- lightbox */
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
+#lightbox img{max-width:94vw;max-height:88vh;border-radius:6px;box-shadow:0 20px 80px rgba(0,0,0,.6)}
+#lightbox figcaption{position:fixed;bottom:12px;left:0;right:0;text-align:center;color:var(--dim);font-family:var(--mono);font-size:12px}
+#lightbox .nav{position:fixed;top:50%;transform:translateY(-50%);font-size:34px;color:#cfd6df;background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:50%;width:52px;height:52px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none}
+#lightbox .nav.l{left:20px}#lightbox .nav.r{right:20px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>G1</b><span>agent deck</span></div>
+  <div id="tasktitle"><span class="name empty" id="taskname">no task open</span><span id="elapsed"></span></div>
+  <span class="pill" id="phasepill"><i></i>idle</span>
+  <span class="pill" id="modepill"><i></i>mode ?</span>
+  <span class="pill" id="lanepill"><i></i>lane ?</span>
+  <span class="pill" id="drivepill"><i></i>drive ?</span>
+  <span class="pill" id="battpill" title="G1 battery: state of charge · current (− = discharging) · pack temperature"><i></i>batt ?</span>
+  <span class="pill" id="wspill"><i></i>events …</span>
+  <span class="pill demo" id="demopill" style="display:none">DEMO DATA</span>
+  <a class="dl" href="/bags/" target="_blank" rel="noopener" title="recorded sessions: replay, download, delete, evaluate (opens a new tab; this deck stays live)">▤ bags</a>
+  <a class="dl" id="dl" href="#" download="agent-deck-events.json">⬇ events.json</a>
+</header>
+
+<nav id="rail">
+  <button class="halt" onclick="halt('HALT pressed on the agent deck')" title="stop everything, keep standing; releases any held arm pose — never locked · jaws freeze (keep holding)">⛔<br/>HALT</button>
+  <button class="stop" onclick="driveCall('stop',{source:'agent_deck'})" title="cancel the current job only (the agent's own halt lands here too) · jaws freeze (keep holding)">■ STOP</button>
+  <button class="rel" onclick="releaseTap('right')" title="open the RIGHT jaws now — no card, no token, never locked: frees a pinched finger; drops what it holds. HALT keeps holding; KILL goes limp">🖐 RELEASE R</button>
+  <button id="recbtn" class="rec" onclick="recToggle()" title="record EVERY wire + the agent lane to one MCAP (bags/) — stop needs the gate token">● REC</button>
+  <button id="flooralignbtn" onclick="floorAlignment.start()" title="Stand still, HALT to disarm, then align. Software only; the neck does not move.">ALIGN FLOOR</button>
+  <div class="chain" title="the power chain: ARM the drive, LOAD SONIC, START (the robot stands). Locked while the robot is up — a stray click here would be a disarm on a standing robot.">
+    <span class="h">power chain</span>
+    <button id="armbtn" onclick="toggleArm()">1 · ARM</button>
+    <button id="loadbtn" onclick="toggleLoad()" disabled>2 · LOAD</button>
+    <button id="sonicbtn" onclick="toggleSonic()" disabled>3 · START</button>
+    <button id="chainlock" onclick="chainUnlock()" style="display:none">🔒</button>
+  </div>
+  <button class="stop" style="opacity:.75" onclick="killTwoTap(this)" title="cut control — the robot sits/sags; two taps within 3 s · jaws limp (drops what it holds)">✕ KILL</button>
+  <div class="k">MANUAL only<br/>every card<br/>needs your GO</div>
+</nav>
+
+<main>
+  <section class="card" id="prop">
+    <h2>proposal <span class="n" id="propstate">none</span></h2>
+    <div class="what" id="propwhat"><span class="ico">◌</span><span>no proposal — the agent has not asked to move</span></div>
+    <div class="why" id="propwhy"></div>
+    <div class="prev" id="propprev" style="display:none">
+      <div class="pv" id="pvbev"><img id="prevbev" alt=""/><canvas id="prevov" width="480" height="480"></canvas><span class="cap">BEV · lidar, body frame · yellow = corridor · green = goal · amber = this leg</span></div>
+      <div class="pv" id="pvplan"><img id="prevplan" alt=""/><span class="cap">SAFETY PLAN · the local planner's grid</span></div>
+      <div class="pv pvhead" id="pvhead" style="display:none" onclick="this.classList.toggle('big')" title="the head camera now, with this card's predicted jaws (click: twice the size) · magenta = the jaws as wide as the gripper reports, or fully open · dashed violet = fully closed · dashed pink = the fingers' axis, past their ends · rings = the wrist and the grip point · green cross = the target"><img id="prevhead" alt=""/><canvas id="prevheadov" width="1280" height="800"></canvas><span class="cap" id="prevheadcap">HEAD CAM</span></div>
+    </div>
+    <div class="row">
+      <button id="propgo" disabled onmousedown="goHold(true)" onmouseup="goHold(false)" onmouseleave="goHold(false)" ontouchstart="goHold(true)" ontouchend="goHold(false)"><span class="fill"></span>▶ GO · hold</button>
+      <input id="propwhy_in" placeholder="why not? — required for DENY; the agent learns from your words" maxlength="200"/>
+      <button id="propdeny" disabled onclick="deny()">✗ DENY</button>
+      <span id="gohint"></span>
+    </div>
+  </section>
+
+  <section class="card" id="task">
+    <h2>task <span class="n" id="taskid">—</span></h2>
+    <div class="t empty" id="tasktext">no task open · start one on the Thor: <code>run_agent.py --task "…"</code></div>
+    <div class="st" id="taskstate"></div>
+    <input id="taskfb" placeholder="what should improve? — your words go to the agent's reflection" maxlength="2000"/>
+    <div class="row" id="verdictrow">
+      <button style="background:#1f4d2b" onclick="verdict('completed')">✓ completed</button>
+      <button style="background:#5a3a12" onclick="verdict('not_completed')">✗ not completed</button>
+      <button style="background:#4a1a1a" onclick="verdict('aborted')">■ aborted</button>
+    </div>
+    <div class="st" id="tasknote" style="margin-top:6px"></div>
+    <div id="taskrefl"></div>
+    <div id="newtask">
+      <textarea id="newtask_text" rows="2" placeholder="New task — write it as you would brief a person. Say whether motion is allowed."></textarea>
+      <div class="row"><button id="newtask_go" onclick="startTask()" title="runs the harness on the robot, jailed; asks for the gate token once">▶ START TASK</button><select id="newtask_runtime" title="which runtime thinks: Claude (the reference) or Codex"><option value="claude" selected>claude · fable 5.1</option><option value="codex">codex · gpt-6-astra</option></select><select id="newtask_effort" title="reasoning effort for this task (the runtime's levels; default = its top)" onchange="_effortPicked = true"></select><span class="small" id="newtask_note">jailed, on the robot</span></div>
+    </div>
+    <div id="notebox">
+      <input id="note_text" placeholder="say something to the agent — delivered at its next step, recorded in the bag" maxlength="2000"/>
+      <button onclick="sendNote()">✉ SEND</button>
+    </div>
+  </section>
+
+  <section class="card" id="logcard">
+    <h2>agent · words and actions
+      <span id="filters">
+        <span class="chip on" data-f="say">words</span><span class="chip on" data-f="tool">tools</span>
+        <span class="chip on" data-f="res">results</span><span class="chip on" data-f="art">artifacts</span>
+      </span>
+      <span class="n" id="logn">0</span></h2>
+    <div class="scroll" id="log"></div>
+    <button id="jump" onclick="jumpLatest()">↓ latest</button>
+  </section>
+</main>
+
+<aside>
+  <div id="live">
+    <img id="liveimg" alt="live panorama"/>
+    <canvas id="livecv" style="display:none"></canvas>
+    <span class="cap" id="livecap">live panorama</span>
+    <div class="ov" id="ages"></div>
+  </div>
+  <section class="card" id="status">
+    <h2>robot <span class="n" id="statusn"></span></h2>
+    <div class="kv" id="statuskv"></div>
+    <div style="margin-top:8px;font-size:11px;color:var(--dim)">Stand still, HALT to disarm, then align. Software only; the neck does not move. Keep still for about 3 seconds.</div>
+    <div id="flooralignstatus" role="status" style="margin-top:5px;font-size:11px">Checking alignment…</div>
+  </section>
+  <section class="card" id="tabs">
+    <div class="tabbar">
+      <button class="on" data-tab="gal" onclick="tab('gal')">artifacts</button>
+      <button data-tab="twin" onclick="tab('twin')">twin</button>
+      <button data-tab="rep" onclick="tab('rep')">report</button>
+      <button data-tab="stack" onclick="tab('stack')">stack</button>
+      <span class="n" id="tabn"></span>
+    </div>
+    <div class="tab on" id="tab-gal">
+      <div id="galfilters">
+        <span class="chip on" data-g="all">all</span><span class="chip" data-g="image">images</span>
+        <span class="chip" data-g="code">code</span><span class="chip" data-g="run">runs</span><span class="chip" data-g="doc">docs</span>
+      </div>
+      <div class="scroll" style="flex:1"><div id="gallery"></div><div class="empty" id="galempty">no artifacts yet — every file the agent writes or reads lands here</div></div>
+    </div>
+    <div class="tab" id="tab-twin">
+      <div class="kv" id="twinkv"></div>
+      <img id="twinimg" alt="latest twin render"/>
+      <div id="twincards"></div>
+      <div class="empty" id="twinempty">no twin yet — a JSON artifact with primitives and cards fills this panel</div>
+    </div>
+    <div class="tab" id="tab-rep">
+      <div class="src" id="repsrc"></div>
+      <div id="report"></div>
+      <div class="empty" id="repempty">no report yet — the latest markdown the agent writes renders here</div>
+    </div>
+    <div class="tab" id="tab-stack" title="the robot-side units the supervisor runs — no motion here: SONIC keeps its own path">
+      <div id="hostgauges">
+        <span class="gauge" id="cpuled" style="display:none" title="Thor CPU load (14 cores)"><span class="glabel">CPU</span><span class="gval" id="cpuv">—</span><span class="gbar"><i id="cpubar"></i></span></span>
+        <span class="gauge" id="gpuled" style="display:none" title="Thor GPU utilization"><span class="glabel">GPU</span><span class="gval" id="gpuv">—</span><span class="gbar"><i id="gpubar"></i></span></span>
+        <span class="gauge" id="memled" style="display:none" title="Thor memory (unified: CPU + GPU share it)"><span class="glabel">MEM</span><span class="gval" id="memv">—</span><span class="gbar"><i id="membar"></i></span><span class="gsub" id="memsub"></span></span>
+        <span class="gauge" id="thorled" style="display:none" title="Thor thermals — hottest zone"><span class="glabel">THOR</span><span class="gval" id="thorv">—</span><span class="gbar"><i id="thorbar"></i></span><span class="gsub" id="thorsub"></span></span>
+      </div>
+      <div class="scroll" style="flex:1"><div id="stackrows"></div><pre id="stacklog" style="display:none"></pre></div>
+      <div class="empty" id="stackempty">asking the supervisor…</div>
+    </div>
+  </section>
+</aside>
+
+<figure id="lightbox" onclick="lbClose(event)">
+  <span class="nav l" onclick="lbStep(-1,event)">‹</span>
+  <img id="lbimg" alt=""/>
+  <span class="nav r" onclick="lbStep(1,event)">›</span>
+  <figcaption id="lbcap"></figcaption>
+</figure>
+
+<script src="/g1_floor_alignment.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const DEMO = new URLSearchParams(location.search).has('demo');
+const DEMO_KIND = new URLSearchParams(location.search).get('demo');   // ?demo=grasp: the HEAD CAM card; ?demo=<kind below>: a chain, jaw or sidestep card
+const DEMO_STAGE_KINDS = ['reach', 'close', 'lift', 'present', 'release', 'gripper', 'sidestep'];
+const fmtT = t => { const d = t ? new Date(t * 1000) : new Date(); return d.toTimeString().slice(0, 8); };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const base = p => (p || '').split('/').pop();
+const fmtBytes = b => b == null ? '' : b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b > 1024 ? Math.round(b / 1024) + ' KB' : b + ' B';
+function gateToken() { return sessionStorage.getItem('gate_token') || ''; }
+async function post(url, body, ms) {
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body), signal: AbortSignal.timeout(ms || 5000)});
+  return await r.json();
+}
+async function navCall(action, params) {
+  if (DEMO) { sysLine(`demo: nav ${action} ${JSON.stringify(params || {})}`); return {status: 'ok'}; }
+  const p = Object.assign({}, params || {});
+  if (gateToken()) p.token = gateToken();
+  const d = await post('/api/nav', {action, params: p});
+  if (d && d.error === 'auth') {
+    const t = prompt('gate token (printed by `just groot-up`):');
+    if (t) { sessionStorage.setItem('gate_token', t.trim()); return navCall(action, params); }
+  }
+  return d;
+}
+async function driveCall(action, params) {
+  if (DEMO) { if (action !== 'get_state') { sysLine(`demo: drive ${action}`); demoDrive(action); } return {status: 'ok'}; }
+  const p = Object.assign({}, params || {});
+  if (gateToken()) p.token = gateToken();   // escalation verbs (arm, sonic_*) are gated on the drive
+  try {
+    const d = await post('/api/drive', {action, params: p});
+    if (d && d.error === 'auth') {
+      const t = prompt('gate token (printed by `just groot-up`):');
+      if (t) { sessionStorage.setItem('gate_token', t.trim()); return driveCall(action, params); }
+    }
+    return d;
+  } catch (e) { sysLine('drive ' + action + ' failed: ' + e); return {status: 'error'}; }
+}
+// ---- the power chain: click toggles; locked while the robot is UP
+let driveSt = null, _armFlipT = 0, _chainUnlockUntil = 0, _killT = 0;
+// the drive snapshot's age: every LIVE reading off driveSt on the card —
+// the carrying line, the jaw caption, the keep countdown — goes through driveFresh(): a snapshot is there
+// and the browser's monotonic clock says it arrived within DRIVE_STALE_MS (three status polls). A failed
+// poll drops the snapshot (pollStatus); one the drive stopped refreshing ages out here — its own stale:false
+// says the gripper link was fresh when the drive answered, nothing about the drive since
+let _driveAtMs = -Infinity;
+const DRIVE_STALE_MS = 6000;
+const driveFresh = () => driveSt != null && performance.now() - _driveAtMs <= DRIVE_STALE_MS;
+const _fullyUp = () => !!(driveSt && driveSt.armed && driveSt.sonic_started);
+const _chainLocked = () => _fullyUp() && Date.now() > _chainUnlockUntil;
+function chainUnlock() { _chainUnlockUntil = Date.now() + 10000; sysLine('🔓 power chain unlocked for 10 s — ARM/LOAD/START will act; it relocks itself'); renderChain(); setTimeout(renderChain, 10500); }
+function _chainGuard(which) {
+  if (!_chainLocked()) return false;
+  sysLine(`🔒 ${which} is locked while the robot is up — a stray click here is a disarm/unload/stop on a STANDING robot. Click 🔒 to unlock for 10 s. HALT is never locked.`);
+  return true;
+}
+async function toggleArm() {
+  if (_chainGuard('ARM/DISARM')) return;
+  if (Date.now() - _armFlipT < 1500) return;   // a quick second click is not an undo
+  _armFlipT = Date.now();
+  const arming = !(driveSt && driveSt.armed);
+  const r = await driveCall(arming ? 'arm' : 'disarm', {});
+  if (arming && (!r || r.status !== 'ok')) sysLine('ARM failed (' + ((r && r.message) || 'no reply') + ') — the robot is NOT armed');
+  else sysLine(arming ? 'armed — MANUAL: every motion waits for your GO on the card' : 'disarmed');
+  pollStatus();
+}
+function toggleLoad() { if (_chainGuard('LOAD/UNLOAD')) return; if (driveSt && driveSt.sonic_external && !driveSt.sonic_loaded) { sysLine('SONIC is started by a person in its own terminal (`just groot-sonic-cmd` prints the line); the drive never loads it'); return; } driveCall(driveSt && driveSt.sonic_loaded ? 'sonic_unload' : 'sonic_load', {}).then(pollStatus); }
+function toggleSonic() { if (_chainGuard('START/STOP')) return; driveCall(driveSt && driveSt.sonic_started ? 'sonic_stop' : 'sonic_start', {}).then(pollStatus); }
+function killTwoTap(b) {
+  const now = Date.now();
+  if (now - _killT < 3000) { _killT = 0; b.textContent = '✕ KILL'; driveCall('kill', {source: 'agent_deck'}); sysLine('KILL — control cut'); return; }
+  _killT = now; b.textContent = '✕ KILL — tap again'; setTimeout(() => { if (Date.now() - _killT >= 3000) b.textContent = '✕ KILL'; }, 3100);
+}
+// RELEASE R: ONE tap, no token, never locked — the drive's tokenless gripper_release, the
+// operator's own verb. It frees a pinched finger and drops what the jaws hold; HALT and STOP
+// freeze the jaws holding, KILL makes them limp. No _chainGuard and no second tap on purpose: the tap
+// that frees a finger must never be the one that asks twice or waits for a lock.
+async function releaseTap(side) {
+  const r = await driveCall('gripper_release', {side, source: 'agent_deck'});
+  const ok = !!(r && r.status === 'ok');
+  sysLine(`RELEASE ${side} → ${ok ? 'sent' + (r.seq != null ? ' (seq ' + r.seq + ')' : '') : 'REFUSED: ' + ((r && r.message) || 'no reply')}`);
+}
+function renderChain() {
+  const d = driveSt || {}; const armb = $('armbtn'), lb = $('loadbtn'), sb = $('sonicbtn'), lk = $('chainlock');
+  const locked = _chainLocked();
+  lk.style.display = _fullyUp() ? '' : 'none'; lk.textContent = locked ? '🔒 locked' : '🔓 10 s';
+  [armb, lb, sb].forEach(b => b.classList.toggle('locked', locked));
+  armb.textContent = d.armed ? '1 · ARMED ✓' : '1 · ARM'; armb.className = d.armed ? 'done' : 'next';
+  const loading = d.sonic_loaded && d.sonic_init_done === false;
+  lb.textContent = loading ? '2 · LOADING…' : d.sonic_loaded ? '2 · LOADED ✓' : (d.sonic_external ? '2 · START SONIC IN ITS TERMINAL' : '2 · LOAD');
+  lb.className = loading ? 'next' : d.sonic_loaded ? 'done' : (d.armed ? 'next' : ''); lb.disabled = !d.armed;
+  const canStart = d.armed && !loading && (d.sonic_loaded || d.sonic_connected);
+  sb.textContent = d.sonic_started ? '3 · RUNNING ✓' : '3 · START'; sb.className = d.sonic_started ? 'done' : (canStart ? 'next' : ''); sb.disabled = !canStart && !d.sonic_started;
+}
+// ---- recording (stop is an escalation and needs the token)
+let _recOn = false;
+async function recToggle() {
+  if (DEMO) { _recOn = !_recOn; recPaint(); return; }
+  try {
+    const body = {cmd: _recOn ? 'stop' : 'start'};
+    if (_recOn && gateToken()) body.token = gateToken();
+    let r = await fetch('/api/record', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), signal: AbortSignal.timeout(15000)});
+    let d = await r.json();
+    if (d && d.error === 'auth') {
+      const t = prompt('gate token (printed by `just groot-up`):');
+      if (t) { sessionStorage.setItem('gate_token', t.trim()); body.token = t.trim();
+        r = await fetch('/api/record', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), signal: AbortSignal.timeout(15000)}); d = await r.json(); }
+    }
+    if (r.status === 409) { alert('REC stop refused — ' + (d.message || 'a window is open')); recPaint(); return; }
+    _recOn = !!d.recording;
+    if (d.status === 'error' || (!r.ok && !_recOn)) alert('recording did NOT start\n\n' + (d.message || r.status) + (d.stderr ? '\n\n' + d.stderr.slice(-300) : ''));
+    else if (!_recOn && d.path) { alert(`recording saved: ${d.path} (${d.size_mb} MB)`); sysLine(`bag saved: ${d.path} (${d.size_mb} MB)`); }
+    else if (_recOn) sysLine('recording started');
+  } catch (e) { alert('record control failed: ' + e); }
+  recPaint();
+}
+function recPaint(extra) { const b = $('recbtn'); b.classList.toggle('on', _recOn); b.textContent = _recOn ? ('● REC ' + (extra || '')) : '● REC'; }
+async function recTick() {
+  if (DEMO || document.hidden) return;
+  try { const d = await (await fetch('/api/record', {signal: AbortSignal.timeout(3000)})).json(); _recOn = !!d.recording; recPaint(_recOn ? `${Math.floor((d.elapsed_s || 0) / 60)}m ${d.size_mb || 0}MB` : ''); } catch (e) {}
+}
+setInterval(recTick, 5000); recTick();
+// demo: pretend the chain reacts
+let demoSt = {status: 'ok', armed: false, motion_allowed: true, odom: {bms: {soc: 63, current_a: -4.3, temp_c: 38}}, battery_floor: false, sonic_connected: true, sonic_started: false, sonic_loaded: false, sonic_init_done: true, job_active: false, job: null, upper_body_hold: null, gait: 'slow_walk', walk_speed: 0.9, last_result: null, grippers: {right: {side: 'right', state: 'READY', homed: true, frozen: false, width_mm: 84.0, held_width_mm: null, hold_nm: 0.5, tau_fb: 0.01, fault: null, stale: false, age_s: 0.1, last_command: null}}};
+function demoDrive(action) { if (action === 'arm') demoSt.armed = true; if (action === 'disarm') demoSt.armed = false; if (action === 'sonic_load') demoSt.sonic_loaded = true; if (action === 'sonic_unload') demoSt.sonic_loaded = false; if (action === 'sonic_start') demoSt.sonic_started = true; if (action === 'sonic_stop' || action === 'halt' || action === 'kill') demoSt.sonic_started = false; if (action === 'gripper_release') demoSt.grippers.right = {...demoSt.grippers.right, state: 'READY', width_mm: 92.0, held_width_mm: null, frozen: false}; }
+async function probe(action, params) {
+  if (DEMO) return {status: 'ok', proposal: demoProp, lane: 'coding_agent'};
+  try { return await post('/api/probe', {action, params: params || {}}, 3000); }
+  catch (e) { return {status: 'error', message: String(e)}; }
+}
+// ---- HALT: the composite stop, fire-and-forget on both wires (never wait on one to send the other)
+function halt(why) { driveCall('halt', {source: 'agent_deck'}); navCall('nav_halt', {why}); sysLine('HALT — ' + why); }
+
+// ---- the proposal card: polled from the facade's read-only probe
+let _prop = null, _goT = null, demoProp = null;
+const KIND = p => {
+  const rt = (p && p.route) || {};
+  // a chain's stage card: the record's stage {k, n, name, kind, side?, action?, width_mm?, hold_nm?} —
+  // NAME k/n first, then what this stage moves; an arm stage before another stage stays out (its keep)
+  const sg = p && p.stage;
+  if (sg && sg.kind === 'arm') return ['🦾', `${String(sg.name || 'arm').toUpperCase()} ${sg.k}/${sg.n} · arm stage — the robot stands; arms and waist move${+sg.k < +sg.n ? ' — the arm stays out for the next card' : ''}`];
+  if (sg && sg.kind === 'gripper') {
+    const head = `${String(sg.name || sg.action).toUpperCase()} ${sg.k}/${sg.n}`, side = sg.side || 'right';
+    if (sg.action === 'close') return ['🤏', `${head} · ${side} gripper — squeeze at most ${(+sg.hold_nm || 0.5).toFixed(1)} Nm until the jaws stop, then hold`];
+    if (sg.action === 'open') return ['🤏', `${head} · ${side} gripper ${sg.width_mm != null ? 'to ' + Math.round(sg.width_mm) + ' mm' : '— open fully'}`];
+    return ['🖐', `${head} · open the ${side} gripper — GO only when the person holds it`];
+  }
+  // the standalone jaw card (nav_gripper): the record's gripper {side, action, width_mm, hold_nm, expect_width_mm}
+  if (p && p.src === 'gripper') {
+    const gp = p.gripper || {}, side = gp.side || 'right';
+    if (gp.action === 'open') return ['🤏', `GRIPPER ${side} · OPEN ${gp.width_mm != null ? 'to ' + Math.round(gp.width_mm) + ' mm' : 'fully'}`];
+    if (gp.action === 'close') return ['🤏', `GRIPPER ${side} · CLOSE — squeeze at most ${(+gp.hold_nm || 0.5).toFixed(1)} Nm until the jaws stall${gp.expect_width_mm != null ? ' (expect ~' + Math.round(gp.expect_width_mm) + ' mm)' : ''}`];
+    return ['🖐', `GRIPPER ${side} · RELEASE — open fully`];
+  }
+  // the sidestep (nudge sideways_m, + = the robot's LEFT): its endpoint is the BEV's amber dot, no goal ring
+  if (rt.status === 'sidestep') return ['⇔', `SIDESTEP ${Math.abs(+p.sideways_m || 0).toFixed(2)} m to the robot's ${+p.sideways_m < 0 ? 'RIGHT' : 'LEFT'} — heading held`];
+  if (rt.status === 'upper_body') return ['🦾', 'UPPER-BODY MOTION — the robot stands; arms and waist move'];
+  if (rt.status === 'turn_only') return ['↻', `TURN ${p.turn_deg || 0}° in place`];
+  if (p.campaign && p.leg) return ['🚶', `WALK leg ${p.leg} → (${p.x}, ${p.y}) · ${p.range_m} m — this leg only`];
+  if (p.campaign && p.route && p.route.agent_line) return ['🚶', `WALK the agent's own line · ${p.route.agent_line} waypoints · ${p.range_m} m`];
+  if (p.campaign) return ['🚶', `WALK, continuous → (${p.x}, ${p.y}) · ~${p.range_m} m`];
+  return ['🚶', `WALK one leg → (${p.x}, ${p.y}) · ${p.range_m} m`];
+};
+function renderProp(p) {
+  const card = $('prop'); const st = (p && p.state) || 'none';
+  card.className = 'card ' + ({proposed: 'proposed', approved: 'approved', denied: 'denied', done_arrived: 'done', done_stopped: 'done'}[st] || '');
+  $('propstate').textContent = st + (p && p.approved_by ? ' · by ' + p.approved_by : '') + (p && p.denied_by ? ' · by ' + p.denied_by : '');
+  const go = $('propgo'), dn = $('propdeny');
+  if (!p || !p.state) { renderPreview(null); $('propwhat').innerHTML = '<span class="ico">◌</span><span>no proposal — the agent has not asked to move</span>'; $('propwhy').textContent = ''; go.disabled = dn.disabled = true; return; }
+  const [ico, txt] = KIND(p);
+  $('propwhat').innerHTML = `<span class="ico">${ico}</span><span>${esc(txt)}</span>`;
+  const lines = [(p.route || {}).reason || ''];
+  if (p.deny_reason) lines.push(p.deny_reason);
+  if (p.outcome) lines.push('outcome: ' + p.outcome);
+  // the clock of THIS card: a chain's stage cards share the chain's t and each carries its own t_stage
+  // (the waiting line subtracts the facade's stamp from the browser's clock, so it carries their
+  // difference; the keep line does not share that arithmetic)
+  const now = Date.now() / 1000;
+  if (st === 'proposed') lines.push(`waiting ${Math.max(0, Math.round(now - (p.t_stage || p.t_leg || p.t || 0)))} s for you`);
+  lines.push(keepLine(p), carryLine());
+  $('propwhy').textContent = lines.filter(Boolean).join('\n');
+  go.disabled = dn.disabled = st !== 'proposed';
+  renderPreview(p);
+}
+// the keep countdown: a stage card raised under a kept arm carries t_keep_until — the facade's clock,
+// epoch seconds, stamped ONCE at the flip. On the deck it is the record's FLAG that a keep is in play and
+// never a number: subtracted from the browser's clock it would show 20 s with 10 left on a browser 10 s
+// behind the facade, and 'relaxed' on one 10 s ahead. The seconds come from the DRIVE, its word first as
+// in the facade's _watch_waiting: the fresh snapshot's keeping job (keep_left_s, aged by the snapshot's
+// receipt on the browser's monotonic clock — no two clocks meet). The job must be THIS chain's arm
+// (chainArmJob below), and its keep may not have reached this deck yet: the facade flips the card the
+// instant ITS 0.15 s poll sees the drive keeping, while the snapshot here is up to a status poll (2 s)
+// older and still shows that arm PLAYING — the keep is coming, not over ('over' on a playing job would
+// put 'the arm has relaxed' on about every other fresh CLOSE and RELEASE card for up to three seconds,
+// the one card the operator is told to GO at once). A fresh snapshot with no arm job of this chain = the
+// keep is over (the facade denies the card, denied_by keep_expired, on its next 0.2 s poll — its clock
+// past t_keep_until plus the grace is only the backstop when the drive gives no word — so the line and
+// the record agree within a poll); no fresh snapshot = no number. The one snapshot that rule misreads
+// (a known limit): a fresh one with NO arm job at all that predates the GO of the chain's first kept arm
+// stage — its play plus the drive's 0.4 s tail shorter than the snapshot's age, ≤ 2 s at the poll
+// cadence — reads 'over' until the next status poll and card render, ≤ 3 s; a reach or present of 3–4 s
+// never meets it, and with an earlier keep in the chain the snapshot shows that keep and reads 'GO soon'.
+function keepLine(p) {
+  if (!p || p.state !== 'proposed' || p.t_keep_until == null || !isFinite(+p.t_keep_until)) return '';
+  const soon = why => `arm held at the previous pose: GO soon — the keep countdown is unavailable (${why})`;
+  if (!driveFresh()) return soon('no drive telemetry');
+  const over = 'keep window over — the arm has relaxed; this card will be denied';
+  const arm = chainArmJob(p, driveSt);
+  if (!arm) return over;
+  if (!arm.kept) return soon('the drive has not reported the keep yet');
+  const kl = arm.job.keep_left_s;
+  if (kl == null || !isFinite(+kl)) return soon('the drive names no seconds');
+  const left = Math.max(0, Math.round(+kl - (performance.now() - _driveAtMs) / 1000));
+  return left > 0 ? `arm held at the previous pose: GO within ${left} s or it relaxes and the chain ends` : over;
+}
+// this card's arm on the drive: the snapshot's upper_body job when its
+// stage tag names the card's chain — 'stage:<t>:<k>:<name>', the facade's _stage_tag, the chain id being
+// the slot's t as the record prints it, compared as a NUMBER (the facade writes Python's repr, '….0' for
+// a whole second where the browser writes none) — as {job, kept}: kept when it is the stage the card was
+// raised under (the last arm stage before it in `stages`, the facade's _watch_waiting match) in phase
+// keeping; not kept while it is still playing, or while an older snapshot shows an earlier stage of the
+// chain kept. Another chain's arm, a stage-less 'upper_body' job, a walk, no job: null. A record naming
+// no chain (a bare record; a stage-less card never carries t_keep_until) takes any arm job.
+function chainArmJob(p, d) {
+  const j = d && d.job && typeof d.job === 'object' && d.job.type === 'upper_body' ? d.job : null;
+  if (!j) return null;
+  const m = /^stage:([^:]+):(\d+):(.+)$/.exec(String(j.tag == null ? '' : j.tag));
+  if (p && p.t != null && isFinite(+p.t) && !(m && +m[1] === +p.t)) return null;
+  const k = +((p && p.stage) || {}).k, kept = ((p && p.stages) || []).filter(s => s && s.kind === 'arm' && +s.k < k).pop();
+  const ours = !kept || !!(m && +m[2] === +kept.k && m[3] === kept.name);
+  return {job: j, kept: ours && j.phase === 'keeping'};
+}
+// the carrying line: LIVE from the drive's gripper telemetry (pollStatus), not from the record —
+// a slip while a card waits shows here as the line going away; so does the drive going away (driveFresh)
+function carryLine() {
+  if (!driveFresh()) return '';
+  const gs = driveSt.grippers || {};
+  const held = ['right', 'left'].filter(sd => gs[sd] && !gs[sd].stale && gs[sd].state === 'HOLDING')
+    .map(sd => `${sd} HOLDING${gs[sd].width_mm != null ? ' ' + Math.round(gs[sd].width_mm) + ' mm' : ''}`);
+  return held.length ? 'carrying: ' + held.join(' · ') : '';
+}
+async function pollProp() {
+  if (_prop && (_prop.state === 'proposed' || _prop.state === 'approved')) pollPose();
+  const r = await probe('pixel_proposal', {});
+  if (r && r.status === 'ok') {
+    _prop = r.proposal || r; renderProp(_prop);
+    // the facade's lane, from the device's beacon: arm and jaw cards are served only while it is fresh
+    const lane = r.lane || null; const lp = $('lanepill');
+    lp.innerHTML = '<i></i>' + (lane ? `lane ${lane}` : 'lane beacon silent');
+    lp.className = 'pill ' + (lane === 'coding_agent' ? 'ok' : 'warn');
+    lp.title = lane === 'coding_agent' ? 'the device lane is fresh: every card waits for your GO' : 'no fresh coding_agent lane on the facade — arm and jaw cards are refused until the device server re-asserts it';
+  }
+}
+// ---- the preview under the card: the BEV + SAFETY PLAN snapshots while a
+// proposal is pending or walking, with the proposal's own geometry drawn over the BEV. The BEV is
+// body-frame, robot at the centre, 480 px = 16 m, +x fwd up, +y left left; the record's corridor,
+// goal and leg target are in the MAP frame (y right, heading clockwise-positive), so the overlay
+// needs the live map pose (facade get_state, polled with the proposal).
+let _mapPose = null, _prevOn = false;
+const BEV_PX = 480, BEV_RANGE_M = 8.0;
+function mapToBev(mx, my) {
+  if (!_mapPose) return null;
+  const h = _mapPose.h * Math.PI / 180, dx = mx - _mapPose.x, dy = my - _mapPose.y;
+  const fwd = dx * Math.cos(h) + dy * Math.sin(h), right = -dx * Math.sin(h) + dy * Math.cos(h);
+  const s = BEV_PX / (2 * BEV_RANGE_M), c = BEV_PX / 2;
+  return [c + right * s, c - fwd * s];
+}
+let _prevTimer = null;
+function prevTick() {
+  const bev = $('prevbev'), plan = $('prevplan'), hd = $('prevhead'), t = Date.now();
+  if (bev.complete) bev.src = '/frame/bev?t=' + t;
+  // a grasp card's HEAD CAM takes the PLAN's slot: still two snapshot requests a second, never three
+  if (_headP) headFetch(t);
+  else if (plan.complete) plan.src = '/frame/plan?t=' + t;
+}
+// The HEAD CAM snapshot is fetched, not loaded by <img src>: its headers say whether the frame is
+// LIVE (captured within 2 s), the body's pose at its capture (X-Oak-Waist, X-Oak-Quat, from the
+// viewer's body tap) and the calibration installed on the robot (X-Oak-Calib-Id). The card's marks
+// were drawn for one pose under one calibration; drawn over a frame of another they mislead the
+// person (a waist turn after the card puts the grip 55 px off).
+let _headBusy = false, _headMeta = null, _headUrl = null;
+const HEAD_FETCH_TIMEOUT_MS = 1500, HEAD_META_TTL_MS = 3000;
+const _nums = s => { if (!s) return null; const a = String(s).split(',').map(Number); return a.every(isFinite) ? a : null; };
+function headFetch(t) {
+  // one request at a time, aborted after HEAD_FETCH_TIMEOUT_MS so a stalled one never wedges the
+  // pane; what it showed expires on its own after HEAD_META_TTL_MS (headMismatch), so a stall
+  // never leaves old jaws standing
+  if (_headBusy) return;
+  _headBusy = true;
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), HEAD_FETCH_TIMEOUT_MS);
+  fetch('/frame/oak?t=' + t, {cache: 'no-store', signal: ctl.signal}).then(async r => {
+    const h = r.headers;
+    const m = {live: h.get('X-Oak-Live') === '1', calib: h.get('X-Oak-Calib-Id') || '',
+      waist: _nums(h.get('X-Oak-Waist')), quat: _nums(h.get('X-Oak-Quat')), size: h.get('X-Oak-Size') || '', at: Date.now()};
+    const blob = await r.blob();
+    _headMeta = m;
+    const u = URL.createObjectURL(blob);
+    if (_headUrl) URL.revokeObjectURL(_headUrl);
+    _headUrl = u; $('prevhead').src = u;
+  }).catch(() => { _headMeta = null; _headFit = null; drawHead(); }).finally(() => { clearTimeout(timer); _headBusy = false; });
+}
+// the angle between two [w,x,y,z] rotations, degrees
+function quatAngleDeg(a, b) {
+  const n = q => { const l = Math.hypot(...q) || 1; return q.map(x => x / l); };
+  const p = n(a), q = n(b), d = Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3]);
+  return 2 * Math.acos(Math.min(1, d)) * 180 / Math.PI;
+}
+// why the card's marks may not go over the frame the pane shows, or '' when they may
+function headMismatch(pv) {
+  const m = _headMeta, cam = pv && pv.cam;
+  if (!m || !m.live || !(Date.now() - (m.at || 0) <= HEAD_META_TTL_MS)) return 'frame not live';
+  if (!cam || !Array.isArray(cam.waist) || cam.waist.length < 3 || !m.waist || m.waist.length < 3) return 'pose unverified';
+  if (cam.waist.some((w, i) => Math.abs(+w - m.waist[i]) > 0.01)) return 'the body moved since the card';
+  if (Array.isArray(cam.quat) && cam.quat.length === 4 && m.quat && m.quat.length === 4 && quatAngleDeg(cam.quat, m.quat) > 1) return 'the body moved since the card';
+  if (!m.calib) return 'calibration unverified';
+  if (pv.calib_id && m.calib !== pv.calib_id) return 'calibration changed';
+  return '';
+}
+function renderPreview(p) {
+  const st = (p && p.state) || 'none', want = st === 'proposed' || st === 'approved';
+  const head = want && wantsHead(p);
+  const box = $('propprev'), bev = $('prevbev'), plan = $('prevplan'), hd = $('prevhead');
+  // DEMO runs from file:// with no /frame/*: only a grasp card's HEAD CAM shows there (?demo=grasp),
+  // on a placeholder frame the page draws itself
+  if (!want || (DEMO && !head)) {
+    if (_prevOn) { clearInterval(_prevTimer); _prevTimer = null; bev.removeAttribute('src'); plan.removeAttribute('src'); hd.removeAttribute('src'); _headFit = null; _prevOn = false; }
+    _headP = null; box.style.display = 'none'; return;
+  }
+  box.style.display = '';
+  // a grasp card: the HEAD CAM pane REPLACES the SAFETY PLAN — an arm card plans no walk
+  if (head && !_headP) plan.removeAttribute('src');
+  if (!head && _headP) { hd.removeAttribute('src'); _headFit = null; }
+  _headP = head ? p : null;
+  $('pvhead').style.display = head ? '' : 'none';
+  $('pvplan').style.display = head ? 'none' : '';
+  $('pvbev').style.display = DEMO ? 'none' : '';
+  if (DEMO) {
+    // the page's own frame stands in for a live one of the card's own pose and calibration
+    const dpv = p.preview || {};   // a jaw card without a grasp preview (a lift, a release) shows the frame alone
+    _headMeta = {live: true, calib: dpv.calib_id, waist: (dpv.cam || {}).waist, quat: (dpv.cam || {}).quat, size: (dpv.w || 1280) + 'x' + (dpv.h || 800), at: Date.now()};
+    if (!_prevOn) { _prevOn = true; hd.src = demoHeadFrame(); } drawHead(); return;
+  }
+  // SNAPSHOTS at 1 Hz, not MJPEG streams: two more long-lived connections beside the panorama
+  // stream, the event stream and the polls hit the browser's six-per-host limit, and every later
+  // fetch — GO included — sits in the queue until its timer aborts it ("signal timed out",
+  // "sending GO…" forever). A snapshot is one short request; the next is sent only once the
+  // previous image has arrived.
+  if (!_prevOn) { _prevOn = true; prevTick(); _prevTimer = setInterval(prevTick, 1000); }
+  drawHead();
+  const cv = $('prevov'), g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+  if (!_mapPose) return;
+  const rt = p.route || {}, wps = rt.waypoints || [];
+  const dot = (pt, col, r, fill) => { if (!pt) return; g.beginPath(); g.arc(pt[0], pt[1], r, 0, 2 * Math.PI); g.lineWidth = 3; g.strokeStyle = col; if (fill) { g.fillStyle = col; g.fill(); } g.stroke(); };
+  if (wps.length > 1) {
+    g.beginPath(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,214,0,.9)';
+    wps.forEach((w, i) => { const q = mapToBev(w[0], w[1]); if (!q) return; if (i === 0) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]); });
+    g.stroke();
+  }
+  // an upper_body record carries x = y = 0 and is no campaign: without the guard its "goal" is a
+  // green ring at the MAP ORIGIN the moment a map pose arrives. A gripper card's
+  // record is the same shape, and a turn or a sidestep ends where the robot stands: NO_GOAL names every
+  // card that walks nowhere; the sidestep's endpoint is the amber leg_target dot below
+  const NO_GOAL = new Set(['upper_body', 'turn_only', 'sidestep', 'gripper']);
+  const goal = rt.status !== 'upper_body' && (p.goal_world || (p.campaign ? null : [p.x, p.y]));
+  if (goal && !NO_GOAL.has(rt.status)) dot(mapToBev(goal[0], goal[1]), 'rgba(80,220,120,.95)', 9, false);
+  if (p.leg_target) dot(mapToBev(p.leg_target[0], p.leg_target[1]), 'rgba(255,170,40,.95)', 8, true);
+}
+// ---- the HEAD CAM pane: the head OAK's live frame under the card's predicted jaws. Every
+// mark is the record's preview block, full-frame pixels the device projected through the head
+// calibration; the page measures nothing. Card text goes through fillText and textContent only: it
+// was written by the agent. The overlay is drawn only on a frame of the card's own aspect — a
+// "waiting"/"stale" image, or another camera's, gets the caption and no jaws.
+let _headP = null, _headFit = null;
+const isGrasp = p => !!(p && p.preview && p.preview.kind === 'grasp');
+// a jaw card: a stage of a chain — the jaws close, hold or open through every one of its cards —
+// or the standalone gripper card. The HEAD CAM pane shows on it live; the card's marks only under a grasp
+// preview (a reach, or the close card carrying the reach's block)
+const isJawCard = p => !!(p && (p.stage || p.src === 'gripper' || (p.route || {}).status === 'gripper'));
+const wantsHead = p => isGrasp(p) || isJawCard(p);
+const jawSide = p => (((p || {}).stage || {}).side || ((p || {}).gripper || {}).side || ((p || {}).preview || {}).side) === 'left' ? 'left' : 'right';
+$('prevhead').onload = () => { const im = $('prevhead'); _headFit = [im.naturalWidth, im.naturalHeight]; drawHead(); };
+$('prevhead').onerror = () => { _headFit = null; drawHead(); };
+function jawCaption(side) {
+  // the live opening rides the drive's state; width_mm is null until the gripper is homed. Without
+  // a fresh snapshot (the drive unreachable, or its last answer older than DRIVE_STALE_MS) there is no
+  // telemetry to caption: a kept HOLDING snapshot would read '36 mm' for as long as the drive stays away
+  if (!driveFresh()) return `${side} jaw: no telemetry`;
+  const gs = (driveSt.grippers || {})[side];
+  if (!gs) return `${side} jaw: not on drive`;
+  if (gs.stale) return gs.age_s == null ? `${side} jaw: no telemetry` : `${side} jaw: telemetry stale`;
+  return gs.width_mm == null ? `${side} jaw: not homed` : `${side} jaw ${Math.round(gs.width_mm)} mm`;
+}
+// is the frame the pane shows live (captured within 2 s, and said so within HEAD_META_TTL_MS)?
+const frameLive = () => !!(_headMeta && _headMeta.live && Date.now() - (_headMeta.at || 0) <= HEAD_META_TTL_MS);
+function drawHead() {
+  const cv = $('prevheadov'), g = cv.getContext('2d'), pv = isGrasp(_headP) ? _headP.preview : null;
+  g.clearRect(0, 0, cv.width, cv.height);
+  if (!pv) {
+    // a jaw card without a grasp preview (a lift, a present, a release, the standalone gripper card): the
+    // live frame and the live jaw, no marks — nothing was predicted for this picture
+    if (_headP) $('prevheadcap').textContent = `HEAD CAM · ${frameLive() ? 'live' : 'no live frame'} · ${jawCaption(jawSide(_headP))}`;
+    return;
+  }
+  const W = +pv.w || 1280, H = +pv.h || 800, side = pv.side === 'left' ? 'left' : 'right';
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const fit = !!_headFit && _headFit[1] > 0 && Math.abs(_headFit[0] / _headFit[1] - W / H) < 0.02;
+  const why = fit ? headMismatch(pv) : 'no frame';
+  $('prevheadcap').textContent = `HEAD CAM · ${why ? why + ': jaws not drawn' : 'card jaws'} · ${jawCaption(side)}`;
+  if (why) return;
+  const P = q => (Array.isArray(q) && q.length >= 2 && isFinite(q[0]) && isFinite(q[1])) ? [+q[0], +q[1]] : null;
+  // a polyline is [[u,v],...] (head_view's pad_a + pad_b make one bracket); a list of them is [[[u,v],...],...]
+  const polys = x => !Array.isArray(x) || !x.length ? [] : (Array.isArray(x[0]) && Array.isArray(x[0][0]) ? x : [x]);
+  const path = (pts, col, w, dash) => {
+    const q = pts.map(P).filter(Boolean); if (q.length < 2) return;
+    g.beginPath(); g.setLineDash(dash || []); g.lineWidth = w; g.strokeStyle = col;
+    q.forEach((pt, i) => { if (i) g.lineTo(pt[0], pt[1]); else g.moveTo(pt[0], pt[1]); }); g.stroke(); g.setLineDash([]);
+  };
+  const ring = (q, col, r, fill) => { q = P(q); if (!q) return; g.beginPath(); g.arc(q[0], q[1], r, 0, 2 * Math.PI); g.lineWidth = 6; g.strokeStyle = col; if (fill) { g.fillStyle = col; g.fill(); } g.stroke(); };
+  // head_look's colours (head_view GRIP_*), so the person and the agent name the same marks alike
+  polys(pv.approach).forEach(l => path(l, 'rgb(255,170,235)', 6, [18, 12]));
+  polys(pv.jaw_closed).forEach(l => path(l, 'rgb(170,120,255)', 6, [14, 10]));
+  polys(pv.jaw_open).forEach(l => path(l, 'rgb(255,80,200)', 8));
+  ring(pv.wrist_px, 'rgb(255,80,200)', 12, false);
+  ring(pv.tip_px, 'rgb(255,80,200)', 6, true);
+  ring(pv.grip_px, 'rgb(255,80,200)', 16, false);
+  const t = P(pv.target_px);
+  if (t) { g.beginPath(); g.lineWidth = 6; g.strokeStyle = '#9be22b'; g.moveTo(t[0] - 22, t[1]); g.lineTo(t[0] + 22, t[1]); g.moveTo(t[0], t[1] - 22); g.lineTo(t[0], t[1] + 22); g.stroke(); }
+  // the card's line, on a band across the top; a waist that moves drags the camera with it
+  const lines = [], fs = 38; g.font = `${fs}px ui-monospace, Menlo, monospace`;
+  let cur = '';
+  for (const w of String(pv.text || '').slice(0, 160).split(/\s+/).filter(Boolean)) {
+    const nx = cur ? cur + ' ' + w : w;
+    if (cur && g.measureText(nx).width > W - 48) { lines.push(cur); cur = w; } else cur = nx;
+  }
+  if (cur) lines.push(cur);
+  const wd = +pv.waist_moved_deg;
+  const warn = isFinite(wd) && wd > 1 ? `waist moves ${wd.toFixed(1)}°: the camera moves with it, these marks do not` : '';
+  const rows = lines.slice(0, 3).concat(warn ? [warn] : []);
+  if (!rows.length) return;
+  g.fillStyle = 'rgba(9,10,12,.72)'; g.fillRect(0, 0, W, 20 + rows.length * (fs + 10));
+  rows.forEach((s, i) => { g.fillStyle = s === warn ? '#f0b840' : '#e8e9ee'; g.fillText(s, 24, 14 + fs + i * (fs + 10)); });
+}
+function demoHeadFrame() {
+  // a counter under a wall, a box near the demo target: the page's own stand-in for /frame/oak
+  const c = document.createElement('canvas'); c.width = 640; c.height = 400; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 400); gr.addColorStop(0, '#39404a'); gr.addColorStop(.3, '#5b626c'); gr.addColorStop(.31, '#8a7a62'); gr.addColorStop(1, '#4f4334');
+  g.fillStyle = gr; g.fillRect(0, 0, 640, 400);
+  g.fillStyle = '#c9b48a'; g.fillRect(432, 128, 40, 30); g.strokeStyle = '#6d5c40'; g.lineWidth = 2; g.strokeRect(432, 128, 40, 30);
+  g.fillStyle = '#e6e6e9'; g.font = '14px monospace'; g.fillText('demo head camera placeholder', 12, 330);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+// the demo grasp card (?demo=grasp): a right-hand reach whose grip lands 8 mm from a box on the counter
+const demoGraspProp = () => ({state: 'proposed', t: Date.now() / 1000 - 4, x: 0, y: 0, range_m: 0, turn_deg: 0,
+  route: {status: 'upper_body', reason: 'grasp right: grip 8 mm from target (along 3 / across 5 / up 6) · jaws straddle · reach the box on the counter, 5 cm short'},
+  preview: {kind: 'grasp', v: 1, side: 'right', w: 1280, h: 800, calib_id: 'demo', text: 'grasp right: grip 8 mm from target (along 3 / across 5 / up 6) · jaws straddle',
+    target_px: [903.0, 301.0], grip_px: [899.2, 296.2], tip_px: [902.5, 285.2], wrist_px: [880.2, 360.2],
+    jaw_open: [[867.7, 295.2], [864.4, 306.2], [860.4, 319.7], [935.1, 298.2], [939.1, 284.7], [942.4, 273.7]],
+    jaw_closed: [[902.5, 285.2], [899.2, 296.2], [895.2, 309.7], [895.2, 309.7], [899.2, 296.2], [902.5, 285.2]],
+    approach: [[880.2, 360.2], [886.4, 339.4], [892.6, 318.5], [898.8, 297.7], [905.0, 276.9], [911.2, 256.0]],
+    cam: {t: 0, waist: [-0.0136, 0.0262, 0.1345], quat: [1, 0, 0, 0]},
+    width_mm: null, waist_moved_deg: 0.0}});
+// the demo stage cards (?demo=reach|close|lift|present|release|gripper|sidestep): the records the facade
+// writes for chain A (reach, close, lift), chain B (present, release), the standalone gripper card and the
+// sidestep, with the demo drive set to what that card would see (a close counting the reach's keep down
+// over the reach's marks — off the demo drive's KEEPING job, the snapshot the countdown reads; a lift,
+// a present or a release carrying)
+function demoStageProp(kind) {
+  const now = Date.now() / 1000, t = now - 4, grasp = demoGraspProp(), gp = grasp.preview;
+  const A = [{k: 1, name: 'reach', kind: 'arm', side: 'right'}, {k: 2, name: 'close', kind: 'gripper', side: 'right', action: 'close', hold_nm: 0.5}, {k: 3, name: 'lift', kind: 'arm', side: 'right'}];
+  const B = [{k: 1, name: 'present', kind: 'arm', side: 'right'}, {k: 2, name: 'release', kind: 'gripper', side: 'right', action: 'release'}];
+  const holding = {...demoSt.grippers.right, state: 'HOLDING', width_mm: 36.2, held_width_mm: 36.2, hold_nm: 0.5, tau_fb: -0.46};
+  // the demo drive's job: a card under a kept arm sees the kept stage's KEEPING job (demoPoll counts it down), the others none
+  demoSt.job = null; demoSt.job_active = false; _demoTickMs = null;
+  const keep = (k, name, left) => { demoSt.job_active = true; demoSt.job = {type: 'upper_body', tag: `stage:${t}:${k}:${name}`, phase: 'keeping', hold: false, elapsed_s: Math.round((4.6 + 15 - left) * 10) / 10, keep_s: 15, keep_left_s: left}; };
+  const chain = (stages, k, reason, extra) => ({state: 'proposed', t, x: 0, y: 0, range_m: 0, turn_deg: 0, src: 'upper_body', rows: [], hold: false,
+      route: {status: 'upper_body', reason, waypoints: [], length_m: 0},
+      stages: stages.map(sg => sg.k < k ? {...sg, state: 'done', t_resp: t + 2 * sg.k, outcome: sg.kind === 'arm' ? `${sg.name} played 4.2 s` : 'HOLDING right 36 mm at 0.50 Nm'} : {...sg, state: 'pending', t_resp: null, outcome: ''}),
+      stage: {n: stages.length, ...stages[k - 1]}, stage_pending: k > 1, keep_s: 15, t_stage: k > 1 ? now - 1.5 : t, ...extra});
+  switch (kind) {
+    case 'reach': return chain(A, 1, `REACH 1/3 · upper body: 22 rows over 4.2 s, largest joint move 61° — ${gp.text} · reach the box on the counter, 5 cm short`, {preview: gp});
+    case 'close': keep(1, 'reach', 12); return chain(A, 2, 'CLOSE 2/3 · close at 0.50 Nm (expect ~36 mm) · arm held at the reach pose: GO before it relaxes · gripper right READY 84 mm', {t_keep_until: now + 12, preview: gp});
+    case 'lift': demoSt.grippers.right = holding; keep(1, 'reach', 9); return chain(A, 3, 'LIFT 3/3 · upper body: 8 rows over 2.0 s, largest joint move 18°, hold the final pose · arm held at the reach pose: GO before it relaxes · gripper right HOLDING 36 mm', {t_keep_until: now + 9, hold: true});
+    case 'present': demoSt.grippers.right = holding; return chain(B, 1, 'PRESENT 1/2 · upper body: 30 rows over 3.1 s, largest joint move 44° — saved motion present_right: right hand out ahead at shoulder height to the person, for a hand-off — ends there (no return) · gripper right HOLDING 36 mm', {});
+    case 'release': demoSt.grippers.right = holding; keep(1, 'present', 12); return chain(B, 2, 'RELEASE 2/2 · open fully · arm held at the present pose: GO before it relaxes · gripper right HOLDING 36 mm', {t_keep_until: now + 12});
+    case 'gripper': return {state: 'proposed', t: now - 4, x: 0, y: 0, range_m: 0, turn_deg: 0, src: 'gripper',
+      gripper: {side: 'right', action: 'close', width_mm: null, hold_nm: 0.5, expect_width_mm: 36},
+      route: {status: 'gripper', reason: 'GRIPPER right · CLOSE at 0.50 Nm (expect ~36 mm) — from 84 mm READY; HOLDING if the jaws stop above the empty width + 4 mm · close on the box', waypoints: [], length_m: 0}};
+    default: return {state: 'proposed', t: now - 4, x: 0, y: 0, range_m: 0.2, turn_deg: 0, src: 'sidestep', sideways_m: 0.2, leg_target: [1.2, -0.4],
+      route: {status: 'sidestep', reason: 'SIDESTEP 0.20 m to your LEFT — heading held (±4°) · strip beside you clear 0.31 m in the map (3 cells unseen — the lidar is blind inside 0.55 m: look at the floor by the left foot)', waypoints: [], length_m: 0.2, min_clearance_m: 0.31}};
+  }
+}
+async function pollPose() {
+  if (DEMO) return;
+  // the read-only get_state must stay on the viewer's probe allowlist (_PROBE_ACTIONS): answered 400,
+  // _mapPose stays null and the BEV overlay above draws nothing. With a map pose, the NO_GOAL guard
+  // above keeps a card that walks nowhere from drawing a goal ring.
+  const r = await probe('get_state', {});
+  const mp = r && r.status === 'ok' && r.map_pose;
+  _mapPose = mp ? {x: mp.position[0], y: mp.position[1], h: mp.heading_deg} : _mapPose;
+}
+function goHold(down) {
+  const b = $('propgo');
+  if (!_prop || _prop.state !== 'proposed') return;
+  if (down) { b.classList.add('holding'); $('gohint').textContent = 'hold…'; _goT = setTimeout(go, 250); }
+  else { b.classList.remove('holding'); if (_goT) { clearTimeout(_goT); _goT = null; $('gohint').textContent = ''; } }
+}
+async function go() {
+  _goT = null; $('propgo').classList.remove('holding');
+  const p = _prop; if (!p || p.state !== 'proposed') return;
+  $('gohint').textContent = 'sending GO…';
+  let r;
+  if (p.campaign) r = await navCall('nav_campaign_go', {approved_by: 'agent_deck_human'});
+  // stage_k / t_stage: the card identity this GO is for — a stage chain re-uses t
+  // for every card, so the facade refuses a GO whose stage is not the one the card shows (undefined = not sent)
+  else r = await navCall('nav_leg', {x: p.x || 0, y: p.y || 0, turn_deg: p.turn_deg || 0, execute: true, stamp: true, approved_by: 'agent_deck_human',
+                                     stage_k: p.stage ? p.stage.k : undefined, t_stage: p.t_stage});
+  const ex = (r || {}).execute || {};
+  $('gohint').textContent = r && r.status === 'ok' && (ex.status === 'ok' || !r.execute) ? 'GO sent' : ('GO failed — ' + (ex.message || (r || {}).message || '?'));
+  sysLine('GO → ' + JSON.stringify(r).slice(0, 200));
+  if (DEMO && demoProp) { demoProp = {...demoProp, state: 'approved', approved_by: 'agent_deck_human'}; }
+  pollProp();
+}
+async function deny() {
+  const why = $('propwhy_in').value.trim();
+  if (!why) { $('propwhy_in').focus(); $('propwhy_in').placeholder = 'a reason is required — it is what the agent learns from'; $('propwhy_in').style.borderColor = 'var(--red)'; return; }
+  $('propwhy_in').style.borderColor = '';
+  const r = DEMO ? {status: 'ok'} : await probe('pixel_proposal_respond', {decision: 'deny', denied_by: 'agent_deck_human', reason: why});
+  sysLine('DENY (' + why + ') → ' + (r.status || '?'));
+  if (DEMO && demoProp) demoProp = {...demoProp, state: 'denied', denied_by: 'agent_deck_human', deny_reason: 'operator DECLINED: ' + why};
+  $('propwhy_in').value = ''; pollProp();
+}
+$('propwhy_in').addEventListener('keydown', e => { if (e.key === 'Enter') deny(); });
+
+// ---- the task lane
+let _task = {id: '', text: '', t0: null, declared: null, verdict: null};
+function renderTask() {
+  const t = _task;
+  $('taskid').textContent = t.id || '—';
+  const nm = $('taskname'); nm.textContent = t.text || 'no task open'; nm.className = 'name' + (t.text ? '' : ' empty');
+  const finished = !!t.verdict;
+  $('task').classList.toggle('finished', finished);
+  const tt = $('tasktext'); if (t.text) { tt.textContent = t.text; tt.className = 't' + (finished && !tt.dataset.open ? ' clamp' : ''); tt.title = finished ? 'click to expand' : ''; } else { tt.innerHTML = 'no task open — write one below'; tt.className = 't empty'; }
+  const st = $('taskstate'); st.innerHTML = '';
+  const chip = (cls, txt) => { const s = document.createElement('span'); s.className = 'chip ' + cls; s.textContent = txt; st.appendChild(s); };
+  if (t.id) chip('', `since ${fmtT(t.t0)}${t.model ? ' · ' + t.model : ''}${t.effort ? ' · effort ' + t.effort : ''}`);
+  if (t.declared) chip('done', `declared done after ${Math.round(t.declared.elapsed_s || 0)} s — your verdict?`);
+  if (t.verdict) chip('verdict', `verdict ${t.verdict.verdict}${t.verdict.feedback ? ' — ' + t.verdict.feedback : ''}`);
+  const phase = $('phasepill');
+  const ph = !t.id ? ['idle', ''] : t.reflected ? ['done', ''] : t.verdict ? ['reflecting', 'ok'] : t.declared ? ['awaiting verdict', 'warn'] : ['task open', 'ok'];
+  phase.innerHTML = '<i></i>' + ph[0]; phase.className = 'pill ' + ph[1];
+  document.querySelectorAll('#task .row button').forEach(b => { if (b.id !== 'newtask_go') b.disabled = !t.id; });
+  const running = !!t.id && !t.verdict;
+  $('newtask').style.display = running ? 'none' : 'block';
+  $('notebox').style.display = running && !t.declared ? 'flex' : 'none';
+}
+// reasoning effort per task: each runtime's own levels, its top as the default; the choice rides
+// the launch and the task_start event, so the transcript and the bag say what thought went in
+const EFFORTS = {claude: ['low', 'medium', 'high', 'max'], codex: ['low', 'medium', 'high', 'xhigh']};
+let _effortPicked = false;
+function fillEfforts() {
+  const rt = ($('newtask_runtime') || {}).value || 'claude', sel = $('newtask_effort'); if (!sel) return;
+  const keep = _effortPicked ? sel.value : null, levels = EFFORTS[rt] || EFFORTS.claude;
+  sel.innerHTML = levels.map(l => `<option value="${l}">${l}</option>`).join('');
+  sel.value = (keep && levels.includes(keep)) ? keep : levels[levels.length - 1];
+}
+if ($('newtask_runtime')) { $('newtask_runtime').addEventListener('change', fillEfforts); fillEfforts(); }
+async function startTask() {
+  const text = $('newtask_text').value.trim(); const note = $('newtask_note');
+  if (text.length < 8) { note.textContent = 'write the task as you would brief a person'; return; }
+  if (DEMO) { note.textContent = 'demo: would start the harness'; return; }
+  let tok = gateToken(); if (!tok) { tok = prompt('gate token (printed by `just groot-up`):'); if (!tok) return; sessionStorage.setItem('gate_token', tok.trim()); tok = tok.trim(); }
+  note.textContent = 'starting…'; $('newtask_go').disabled = true;
+  try {
+    const runtime = ($('newtask_runtime') || {}).value || 'claude';
+    const effort = ($('newtask_effort') || {}).value || '';
+    const r = await post('/api/agent/task', {task: text, token: tok, runtime, effort}, 70000);
+    if (r.error === 'auth') { sessionStorage.removeItem('gate_token'); note.textContent = 'wrong gate token — try again'; }
+    else if (r.status === 'ok') { note.textContent = 'started (' + runtime + ' · ' + effort + '): ' + (r.detached || ''); $('newtask_text').value = ''; sysLine('task started from the deck [' + runtime + ']: ' + text.slice(0, 120)); }
+    else note.textContent = 'failed: ' + (r.message || JSON.stringify(r).slice(0, 160));
+  } catch (e) { note.textContent = 'failed: ' + e; }
+  $('newtask_go').disabled = false;
+}
+async function sendNote() {
+  const text = $('note_text').value.trim(); if (!text) return;
+  if (DEMO) { record({kind: 'human_note', task_id: _task.id, text, by: 'deck_human', t: Date.now() / 1000}); $('note_text').value = ''; return; }
+  try { const r = await post('/api/agent/note', {text, task_id: _task.id}); if (r.status === 'ok') $('note_text').value = ''; else sysLine('note failed: ' + (r.message || '?')); }
+  catch (e) { sysLine('note failed: ' + e); }
+}
+$('note_text').addEventListener('keydown', e => { if (e.key === 'Enter') sendNote(); });
+$('tasktext').addEventListener('click', () => { const tt = $('tasktext'); tt.dataset.open = tt.dataset.open ? '' : '1'; renderTask(); });
+$('taskrefl').addEventListener('click', () => $('taskrefl').classList.toggle('open'));
+function tickElapsed() {
+  const t = _task; if (!t.t0) { $('elapsed').textContent = ''; return; }
+  const end = t.declared ? (t.declared.t || t.t0 + (t.declared.elapsed_s || 0)) : Date.now() / 1000;
+  const s = Math.max(0, Math.round(end - t.t0)); $('elapsed').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+setInterval(tickElapsed, 1000);
+async function verdict(v) {
+  const fb = $('taskfb').value.trim(); $('tasknote').textContent = 'sending…';
+  try {
+    const r = DEMO ? {status: 'ok'} : await post('/api/task/verdict', {verdict: v, feedback: fb, task_id: _task.id});
+    $('tasknote').textContent = r.status === 'ok' ? `recorded: ${v}${fb ? ' — ' + fb : ''}` : ('failed: ' + (r.message || JSON.stringify(r).slice(0, 120)));
+    if (r.status === 'ok') { $('taskfb').value = ''; if (DEMO) record({kind: 'task_verdict', task_id: _task.id, verdict: v, feedback: fb, by: 'deck_human', t: Date.now() / 1000}); }
+  } catch (e) { $('tasknote').textContent = 'failed: ' + e; }
+}
+
+// ---- the timeline
+const events = []; let lastSeq = 0; const seen = new Set(); let lineCount = 0;
+const artifacts = []; const images = []; let twinLatest = null, reportLatest = null;
+const filt = {say: true, tool: true, res: true, art: true};
+document.querySelectorAll('#filters .chip').forEach(c => c.onclick = () => { filt[c.dataset.f] = !filt[c.dataset.f]; c.classList.toggle('on', filt[c.dataset.f]); document.querySelectorAll(`#log .tl.${c.dataset.f}`).forEach(e => e.style.display = filt[c.dataset.f] ? '' : 'none'); });
+function sysLine(text) { line({kind: '_sys', text, t: Date.now() / 1000}); }
+function row(cls, ts, ico, html) {
+  const d = document.createElement('div'); d.className = 'tl ' + cls;
+  d.innerHTML = `<span class="ts">${ts}</span><span class="ico">${ico}</span><div class="body">${html}</div>`;
+  return d;
+}
+const TOOL_ICO = t => t.startsWith('mcp__device__') ? '🤖' : ({Read: '📄', Write: '✎', Edit: '✎', MultiEdit: '✎', Bash: '❯', Grep: '⌕', Glob: '⌕', TodoWrite: '☑', ToolSearch: '⚙'}[t] || '⚙');
+function line(e) {
+  const k = e.kind || '?'; const ts = fmtT(e.t); const log = $('log'); let d = null;
+  if (k === 'agent_text') d = row('say', ts, '◉', esc(e.text));
+  else if (k === 'tool_call') {
+    const tool = String(e.tool || e.name || ''); const inp = String(e.input || JSON.stringify(e.params || e.args || ''));
+    d = row('tool', ts, TOOL_ICO(tool), `<b>${esc(tool.replace('mcp__device__', 'device·'))}</b>${esc(inp)}`);
+    d.querySelector('.body').onclick = ev => ev.currentTarget.classList.toggle('open');
+  }
+  else if (k === 'device_result') d = row('res' + (e.ok === false ? ' bad' : ''), ts, e.ok === false ? '✗' : '✓', `${esc(e.tool)} ${e.ok === false ? 'refused — ' + esc(e.refused || e.message || '') : 'ok'}${e.chars ? ' · ' + e.chars + ' chars' : ''}${e.duration_s ? ' · ' + e.duration_s + ' s' : ''}`);
+  else if (k === 'proposal_resolved') d = row('mark prop', ts, '⚖', `proposal ${esc(e.tool)} → ${esc(e.verdict)} by ${esc(e.by)}${e.reason ? ' — ' + esc(e.reason) : ''}`);
+  else if (k === 'artifact') {
+    const a = addArtifact(e);
+    const html = a.src ? `<img src="${a.src}" alt="${esc(a.name)}"/><span>${esc(a.name)} <small>· ${fmtBytes(e.bytes)}</small></span>` : `<span>${esc(e.kind_of || 'file')} · ${esc(a.name || e.command || '')}${e.bytes ? ' · ' + fmtBytes(e.bytes) : ''}</span>`;
+    d = row('art', ts, a.src ? '🖼' : '▤', html);
+    if (a.src) d.querySelector('img').onclick = () => lbOpen(a.idx);
+  }
+  else if (k === 'task_start') {
+    _task = {id: e.task_id || '', text: e.task || '', t0: e.t || Date.now() / 1000, declared: null, verdict: null, model: e.model, effort: e.effort};
+    $('taskrefl').style.display = 'none'; $('tasknote').textContent = ''; renderTask();
+    d = row('mark start', ts, '▶', `TASK ${esc(_task.id)} — ${esc(e.task)}`);
+  }
+  else if (k === 'task_declared_done') { _task.declared = e; renderTask(); d = row('mark done', ts, '◆', `DECLARED DONE — ${esc(e.text)}`); }
+  else if (k === 'task_verdict') { _task.verdict = e; renderTask(); d = row('mark verdict', ts, '✓', `VERDICT ${esc(e.verdict)} by ${esc(e.by)}${e.feedback ? ' — ' + esc(e.feedback) : ''}`); }
+  else if (k === 'human_note') d = row('mark note', ts, '✉', `YOU → agent: ${esc(e.text)}`);
+  else if (k === 'reflection') { _task.reflected = true; renderTask(); const r = $('taskrefl'); r.textContent = 'reflection: ' + (e.text || ''); r.style.display = 'block'; d = row('say', ts, '✎', `<i>reflection —</i> ${esc(e.text)}`); }
+  else if (k === '_sys') d = row('sys', ts, '·', esc(e.text));
+  else if (k === 'phase') d = row('sys', ts, '·', `${esc(k)} ${esc(JSON.stringify(e).slice(0, 140))}`);
+  else return;
+  const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 60;
+  for (const c of ['say', 'tool', 'res', 'art']) if (d.classList.contains(c) && !filt[c]) d.style.display = 'none';
+  log.appendChild(d); $('logn').textContent = String(++lineCount);
+  if (atBottom) log.scrollTop = log.scrollHeight; else $('jump').style.display = 'block';
+}
+$('log').addEventListener('scroll', () => { const l = $('log'); if (l.scrollTop + l.clientHeight >= l.scrollHeight - 60) $('jump').style.display = 'none'; });
+function jumpLatest() { const l = $('log'); l.scrollTop = l.scrollHeight; $('jump').style.display = 'none'; }
+
+// ---- artifacts, twin, report
+let galFilter = 'all';
+document.querySelectorAll('#galfilters .chip').forEach(c => c.onclick = () => { galFilter = c.dataset.g; document.querySelectorAll('#galfilters .chip').forEach(x => x.classList.toggle('on', x === c)); document.querySelectorAll('#gallery figure').forEach(f => f.style.display = (galFilter === 'all' || f.dataset.cls === galFilter) ? '' : 'none'); });
+const classify = (e, name) => /\.(png|jpe?g|gif|webp)$/i.test(name) || (e.mime || '').startsWith('image/') ? 'image' : e.kind_of === 'run' ? 'run' : /\.(md|txt|json)$/i.test(name) ? 'doc' : 'code';
+function addArtifact(e) {
+  const name = base(e.path) || (e.kind_of === 'run' ? 'run' : 'artifact'); const cls = classify(e, name);
+  const isImg = e.inline_b64 && (e.mime || '').startsWith('image/');
+  const a = {e, name, cls, src: isImg ? `data:${e.mime};base64,${e.inline_b64}` : null, idx: -1};
+  artifacts.push(a); if (a.src) { a.idx = images.length; images.push(a); }
+  $('galempty').style.display = 'none'; $('tabn').textContent = `${artifacts.length} artifacts`;
+  const f = document.createElement('figure'); f.dataset.cls = cls;
+  if (a.src) { const im = document.createElement('img'); im.src = a.src; im.alt = name; im.loading = 'lazy'; f.appendChild(im); f.onclick = () => lbOpen(a.idx); }
+  else { const fd = document.createElement('div'); fd.className = 'file'; fd.innerHTML = `<span class="ext">${esc((name.split('.').pop() || e.kind_of || '?').slice(0, 5))}</span><span>${e.inline_dropped ? 'not cached' : esc(e.kind_of || '')}</span>`; f.appendChild(fd); f.style.cursor = 'default'; }
+  const c = document.createElement('figcaption'); c.innerHTML = `${esc(name)} <small>${fmtT(e.t)}${e.bytes ? ' · ' + fmtBytes(e.bytes) : ''}</small>`; f.appendChild(c);
+  if (galFilter !== 'all' && cls !== galFilter) f.style.display = 'none';
+  $('gallery').prepend(f);
+  if (a.src && /sheet|top|render|twin|model|map|annot|overview/i.test(name)) { $('twinimg').src = a.src; $('twinimg').style.display = 'block'; $('twinimg').onclick = () => lbOpen(a.idx); }
+  if (e.inline_b64 && /\.json$/i.test(name)) { try { const j = JSON.parse(atob(e.inline_b64)); if (j && (j.primitives || j.cards)) { twinLatest = j; renderTwin(j, e); } } catch (err) {} }
+  if (e.inline_b64 && /\.md$/i.test(name) && e.kind_of !== 'read') { try { reportLatest = {text: decodeURIComponent(escape(atob(e.inline_b64))), name, t: e.t}; renderReport(reportLatest); } catch (err) {} }
+  return a;
+}
+function renderTwin(t, e) {
+  const prims = t.primitives || [], cards = t.cards || {}, areas = t.areas || [];
+  const kinds = {}; prims.forEach(p => { kinds[p.kind] = (kinds[p.kind] || 0) + 1; });
+  $('twinempty').style.display = 'none';
+  const kv = $('twinkv'); kv.innerHTML = '';
+  const put = (k, v) => { const a = document.createElement('span'); a.textContent = k; const b = document.createElement('span'); b.textContent = v; kv.append(a, b); };
+  put('updated', `${fmtT(e.t)} · ${base(e.path)}`);
+  put('primitives', `${prims.length} — ` + (Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(' · ') || '—'));
+  put('cards', `${Object.keys(cards).length} (${Object.values(cards).filter(c => String(c.description || '').length > 80).length} detailed)`);
+  put('areas', areas.map(a => a.name || a.id).join(', ') || '—');
+  const log = t.log || []; if (log.length) put('last edit', `${log[log.length - 1].edit || ''} — ${log[log.length - 1].why || ''}`.slice(0, 160));
+  if (t.robot) put('robot', `(${(+t.robot.x).toFixed(2)}, ${(+t.robot.y).toFixed(2)}) yaw ${(+(t.robot.yaw_deg || 0)).toFixed(0)}°`);
+  const cc = $('twincards'); cc.innerHTML = '';
+  Object.entries(cards).slice(-60).reverse().forEach(([id, c]) => { const d = document.createElement('div'); d.className = 'c'; d.innerHTML = `<b>${esc(id)}</b>${esc(c.name || '')} <i>${esc(String(c.description || '').slice(0, 160))}</i>`; cc.appendChild(d); });
+}
+function md(text) {
+  const lines = esc(text).split('\n'); let out = '', inList = false;
+  const inline = s => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  for (const l of lines) {
+    const m = /^(#{1,3})\s+(.*)$/.exec(l); const b = /^\s*[-*]\s+(.*)$/.exec(l);
+    if (b) { if (!inList) { out += '<ul>'; inList = true; } out += `<li>${inline(b[1])}</li>`; continue; }
+    if (inList) { out += '</ul>'; inList = false; }
+    if (m) out += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`;
+    else if (l.trim()) out += `<p>${inline(l)}</p>`;
+  }
+  if (inList) out += '</ul>';
+  return out;
+}
+function renderReport(r) { $('repempty').style.display = 'none'; $('repsrc').textContent = `${r.name} · ${fmtT(r.t)}`; $('report').innerHTML = md(r.text); }
+function tab(n) { document.querySelectorAll('#tabs .tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === n)); document.querySelectorAll('#tabs .tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + n)); }
+// ---- lightbox
+let lbIdx = -1;
+function lbOpen(i) { if (i < 0 || i >= images.length) return; lbIdx = i; const a = images[i]; $('lbimg').src = a.src; $('lbcap').textContent = `${a.e.path || a.name} · ${fmtBytes(a.e.bytes)} · ${fmtT(a.e.t)} · ${i + 1}/${images.length}`; $('lightbox').style.display = 'flex'; }
+function lbStep(d, ev) { ev.stopPropagation(); lbOpen((lbIdx + d + images.length) % images.length); }
+function lbClose(ev) { if (ev.target.classList.contains('nav')) return; $('lightbox').style.display = 'none'; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('lightbox').style.display = 'none'; if ($('lightbox').style.display === 'flex') { if (e.key === 'ArrowLeft') lbOpen((lbIdx + images.length - 1) % images.length); if (e.key === 'ArrowRight') lbOpen((lbIdx + 1) % images.length); } });
+
+function record(e) {
+  if (e._seq) { if (seen.has(e._seq)) return; seen.add(e._seq); if (e._seq > lastSeq) lastSeq = e._seq; }
+  events.push(e); line(e);
+}
+$('dl').onclick = ev => { ev.preventDefault(); const blob = new Blob([JSON.stringify(events, null, 1)], {type: 'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'agent-deck-events.json'; a.click(); };
+
+// ---- robot status: drive state + sensor ages + mode
+const ageCls = (a, warn, bad) => a == null ? '' : a < warn ? 'ok' : a < bad ? 'warn' : 'bad';
+// the job row: get_state.job is an object {type, phase, …}, printed field by field (printed whole it
+// reads '[object Object]'); an arm job KEEPING a stage's pose says so with the seconds it has left
+const isKeeping = d => !!(d && d.job && typeof d.job === 'object' && d.job.type === 'upper_body' && d.job.phase === 'keeping');
+function jobRow(d) {
+  if (!d.job_active) return 'idle';
+  const j = d.job && typeof d.job === 'object' ? d.job : {};
+  return 'RUNNING ' + (j.type || (typeof d.job === 'string' ? d.job : '?')) + (j.phase ? ' · ' + j.phase : '');
+}
+function armsRow(d) {
+  if (isKeeping(d)) { const left = d.job.keep_left_s; return 'KEEPING the pose' + (left != null ? ` · ${Math.max(0, Math.round(+left))} s left` : ''); }
+  return d.upper_body_hold ? (d.upper_body_hold_live ? 'HOLD streaming now' : 'hold armed for the next motion (relaxed now)') : 'default';
+}
+// the last result as fields: a chain's stage tag ('stage:<t>:<k>:<name>', ~33 chars) would push
+// elapsed_s and held off a 70-char JSON slice
+function resultRow(lr) {
+  if (!lr || typeof lr !== 'object') return String(lr == null ? '' : lr);
+  const out = [lr.status || '?'];
+  if (lr.tag) out.push(String(lr.tag));
+  if (lr.elapsed_s != null) out.push(`${(+lr.elapsed_s).toFixed(1)} s`);
+  if (lr.held) out.push('held');
+  if (lr.keep_ended) out.push(`keep ${lr.keep_ended}`);
+  if (lr.reason) out.push(String(lr.reason));
+  if (lr.source) out.push(`by ${lr.source}`);
+  for (const k of ['err_m', 'err_yaw_deg', 'traveled_m']) if (lr[k] != null) out.push(`${k} ${lr[k]}`);
+  return out.join(' · ').slice(0, 120);
+}
+// the gripper row: one per side, from the drive's get_state grippers block as the link reports
+// it (state, width_mm, hold_nm, tau_fb, fault, frozen, stale/age_s, last_command)
+function gripRow(gs, side) {
+  const S = side === 'left' ? 'L' : 'R';
+  if (!gs) return `${S}: not on drive`;
+  if (gs.stale) return gs.age_s == null ? `${S}: no telemetry` : `${S}: telemetry stale ${(+gs.age_s).toFixed(1)} s`;
+  let s = `${S} ${gs.state || 'UNKNOWN'} ${gs.width_mm == null ? 'not homed' : Math.round(gs.width_mm) + ' mm'}`;
+  if (gs.state === 'HOLDING') s += ` · ${(+gs.hold_nm || 0).toFixed(2)} Nm cmd${gs.tau_fb != null ? ' · ' + Math.abs(+gs.tau_fb).toFixed(2) + ' meas' : ''}`;
+  if (gs.state === 'FAULT') s += ` — ${gs.fault || gs.reason || 'latched until a person resets it'}`;
+  else if (gs.frozen) s += ' · frozen by a stop';
+  const lc = gs.last_command;
+  if (lc && lc.status && lc.status !== 'ok') s += ` · last ${lc.action || 'command'}: ${lc.status}${lc.reason ? ' (' + lc.reason + ')' : ''}`;
+  return s;
+}
+const gripCls = gs => !gs ? 'off' : gs.stale ? (gs.age_s == null ? 'off' : 'warn') : gs.state === 'FAULT' ? 'bad' : (gs.frozen || ['HOLDING', 'FROZEN', 'MOVING', 'GRASPING', 'RELEASING', 'HOMING', 'CALIBRATING'].includes(gs.state)) ? 'warn' : gs.width_mm == null ? 'off' : 'on';
+// the demo drive's clock: between the deck's own polls a demo keeping
+// job's keep_left_s falls as the drive's would, and at 0 the job ends (last_result keep_ended 'expired'),
+// so ?demo=close|lift|release count down off the same snapshot fields the real drive serves — the card
+// reads 'GO within N s', then 'keep window over'
+let _demoTickMs = null;
+function demoPoll() {
+  const now = performance.now(), dt = _demoTickMs == null ? 0 : (now - _demoTickMs) / 1000;
+  _demoTickMs = now;
+  if (isKeeping(demoSt)) {
+    const j = demoSt.job, left = Math.max(0, +j.keep_left_s - dt);
+    j.elapsed_s = Math.round((+j.elapsed_s + dt) * 100) / 100;
+    if (left > 0) j.keep_left_s = Math.round(left * 100) / 100;
+    else { demoSt.job = null; demoSt.job_active = false; demoSt.last_result = {status: 'done', tag: j.tag, elapsed_s: j.elapsed_s, held: j.hold, keep_s: j.keep_s, kept_s: j.keep_s, keep_ended: 'expired'}; }
+  }
+  return demoSt;
+}
+async function pollStatus() {
+  const kv = $('statuskv'); const rows = [];
+  let d = DEMO ? demoPoll() : await driveCall('get_state', {});
+  const put = (k, v, cls) => rows.push([k, v, cls || '']);
+  if (d && d.status === 'ok') {
+    driveSt = d; _driveAtMs = performance.now(); renderChain();
+    put('armed', d.armed ? 'YES' : 'no', d.armed ? 'bad' : 'on');
+    put('motion', d.motion_allowed ? 'PERMITTED (drive_motion unit)' : 'refused (telemetry-only drive unit)', d.motion_allowed ? 'bad' : 'on');
+    put('SONIC', d.sonic_started ? 'started' : d.sonic_connected ? 'connected, not started' : 'not running', d.sonic_started ? 'warn' : 'off');
+    put('job', jobRow(d), d.job_active ? 'warn' : 'off');
+    put('arms', armsRow(d), isKeeping(d) || d.upper_body_hold ? 'warn' : 'off');
+    // one gripper row per side: the right one always — 'not on drive' says the drive runs without
+    // --grippers right, so every jaw card will refuse — and a left one when the drive has it
+    const gr = d.grippers || {};
+    for (const sd of ['right', ...Object.keys(gr).filter(x => x !== 'right')]) put('gripper ' + (sd === 'left' ? 'L' : 'R'), gripRow(gr[sd], sd), gripCls(gr[sd]));
+    put('gait', `${d.gait || '?'} · ${d.walk_speed != null ? d.walk_speed + ' m/s' : ''}`);
+    const bms = (d.odom && d.odom.bms) || d.bms || null;
+    if (bms && bms.soc != null) {
+      const soc = +bms.soc, cls = soc < 20 ? 'bad' : soc < 40 ? 'warn' : 'on';
+      put('battery', `${soc} %${bms.current_a != null ? ' · ' + (+bms.current_a).toFixed(1) + ' A' : ''}${bms.temp_c != null ? ' · ' + bms.temp_c + ' °C' : ''}${d.battery_floor ? ' · BELOW THE FLOOR — motion refused' : ''}`, d.battery_floor ? 'bad' : cls);
+      const bp = $('battpill'); bp.innerHTML = `<i></i>batt ${soc}%${bms.current_a != null && +bms.current_a > 0.5 ? ' ⚡' : ''}`; bp.className = 'pill ' + (d.battery_floor ? 'bad' : cls);
+    } else { $('battpill').innerHTML = '<i></i>batt ?'; $('battpill').className = 'pill'; }
+    if (d.last_result) put('last result', resultRow(d.last_result));
+    const dp = $('drivepill'); dp.innerHTML = '<i></i>' + (d.armed ? (d.motion_allowed ? 'drive ARMED · motion permitted' : 'drive armed · motion refused') : 'drive disarmed'); dp.className = 'pill ' + (d.armed ? (d.motion_allowed ? 'bad' : 'warn') : 'ok');
+  } else {
+    // no answer: the last snapshot is DROPPED, not kept — kept, a HOLDING snapshot would read
+    // 'carrying: right HOLDING 36 mm' and 'right jaw 36 mm' on the card for as long as the drive stays
+    // away, its stale:false never ageing here. The card re-renders at once so its live lines go with the
+    // snapshot; the chain shows what the deck knows (ARM alone enabled — the safe direction: one failed
+    // poll on a standing robot turns the chain's ticks and lock into a lone '1 · ARM' until the next
+    // answer, and a click there sends `arm` to an armed drive, a no-op; a chain kept as it was would vouch
+    // for a drive that may be gone — an accepted trade)
+    driveSt = null; renderChain(); renderProp(_prop);
+    put('drive', 'unreachable', 'bad'); $('drivepill').innerHTML = '<i></i>drive ?'; $('drivepill').className = 'pill';
+  }
+  let ages = {}, meta = null, sub = null;
+  if (!DEMO) { try { const f = await (await fetch('/api/frame', {cache: 'no-store'})).json(); ages = f.ages || {}; meta = f.rgb360_meta; sub = (f.sysstatus || {}).subsystems; floorAlignment.paint(f.floor_alignment); } catch (e) {} }
+  else ages = {lidar: 0.06, slam_pose: 0.04, rgb360: 0.16, status: 1.3, slam_map: 0.5};
+  const ov = $('ages'); ov.innerHTML = '';
+  for (const k of ['lidar', 'slam_pose', 'rgb360', 'slam_map', 'status']) { if (ages[k] == null) continue; const s = document.createElement('span'); s.className = 'pill ' + ageCls(ages[k], 1.0, 5.0); s.innerHTML = `<i></i>${k} ${ages[k].toFixed(1)} s`; ov.appendChild(s); }
+  if (meta) $('livecap').textContent = `live panorama · ${meta.camera || ''} ${meta.w}×${meta.h}`;
+  if (sub) put('camera', Object.entries(sub).map(([k, v]) => `${k} ${v}`).join(' · '));
+  kv.innerHTML = '';
+  rows.forEach(([k, v, cls]) => { const a = document.createElement('span'); a.textContent = k; const b = document.createElement('span'); b.textContent = v; b.className = cls; kv.append(a, b); });
+}
+async function pollMode() {
+  if (DEMO) { $('modepill').innerHTML = '<i></i>mode coding_agent'; $('modepill').className = 'pill ok'; return; }
+  try { const d = await (await fetch('/api/mode', {cache: 'no-store'})).json(); $('modepill').innerHTML = '<i></i>mode ' + (d.mode || '?'); $('modepill').className = 'pill ' + (d.mode === 'coding_agent' ? 'ok' : d.mode === 'MIXED' ? 'bad' : 'warn'); } catch (e) {}
+}
+
+// ---- the STACK tab: the supervisor's units (start / stop / restart / log) and the Thor's load. No
+// unit grants motion implicitly, and there is no SONIC unit — SONIC keeps its own path.
+function stackCall(action, unit) {
+  return fetch('/api/stack', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({action: action, unit: unit || ''})})
+    .then(r => r.json());
+}
+function stackTail(unit) {
+  stackCall('tail', unit).then(d => {
+    const el = $('stacklog');
+    el.style.display = '';
+    const lines = d.lines || [];
+    // An empty log rendered as nothing at all reads as "the logs are broken"
+    // when the real answer may be "this process is not ours". The supervisor
+    // says which; show it rather than an empty box.
+    el.textContent = lines.length ? `— ${unit} —\n` + lines.join('\n')
+                                  : `— ${unit} —\n(${d.note || 'no log'})`;
+    el.scrollTop = el.scrollHeight;
+  });
+}
+function renderStack(units) {
+  const box = $('stackrows');
+  box.innerHTML = '';
+  for (const [name, u] of Object.entries(units)) {
+    const row = document.createElement('div');
+    row.className = 'srow' + (u.running ? ' on' : '');
+    // EXTERNAL means running but started outside the supervisor: it cannot be
+    // stopped from here and has no log here. Saying so on the row is the whole
+    // point — a green dot with a dead `log` button is worse than a labelled one.
+    const tag = u.external ? '<i class="ext" title="started outside the supervisor">ext</i>'
+              : (u.adopted ? '<i class="ext" title="adopted after a supervisor restart">adopt</i>' : '');
+    const ex = (!u.running && u.exit != null)
+             ? `<i class="bad">exit ${esc(u.exit)}</i>` : '';
+    row.innerHTML = `<b class="dot"></b><span class="nm">${esc(name)}</span>` +
+                    `<span class="ab" title="${esc(u.about)}">${esc(u.about)}</span>${tag}${ex}`;
+    const acts = document.createElement('span');
+    acts.className = 'acts';
+    for (const act of ['start', 'stop', 'restart', 'log']) {
+      const b = document.createElement('button');
+      b.textContent = act;
+      // stop/restart on an external process cannot work — the supervisor
+      // refuses to kill what it did not spawn. Disable rather than let it fail.
+      if (u.external && (act === 'stop' || act === 'restart')) {
+        b.disabled = true; b.title = 'started outside the supervisor';
+      }
+      if (act === 'log') b.onclick = () => stackTail(name);
+      else b.onclick = () => { b.disabled = true;
+        stackCall(act, name).then(d => { b.disabled = false;
+          if (d.units) renderStack(d.units);
+          // SHOW the verdict. A failure that is not shown (a start that dies
+          // on a bound port) surfaces at some later poll and gets blamed on
+          // the next click. Successes with a side effect say so too
+          // ("stopped lidar first — shared port").
+          const el = $('stacklog');
+          const lines = [];
+          if (d.status === 'error') lines.push(`${name} ${act}: ${d.message || 'failed'}`);
+          if (d.log && d.log.length) lines.push(...d.log);
+          if (d.note) lines.push(`${name} ${act}: ${d.note}`);
+          if (lines.length) { el.style.display = ''; el.textContent = lines.join('\n'); }
+        }); };
+      acts.appendChild(b);
+    }
+    row.appendChild(acts);
+    box.appendChild(row);
+  }
+}
+let _stackUnits = null;   // last good render, kept through transient failures
+let _stackFails = 0;
+function pollStack() {
+  if (DEMO) return;
+  stackCall('status').then(d => {
+    if (d.host) {
+      // load gauges: green until busy, amber when contended, red when the
+      // stack is fighting itself for the box
+      const setg = (el, vEl, bEl, pct, warn, bad) => {
+        if (pct == null) return;
+        $(el).style.display = '';
+        $(el).classList.remove('ok', 'warn', 'bad'); $(el).classList.add(pct < warn ? 'ok' : pct < bad ? 'warn' : 'bad');
+        $(vEl).innerHTML = `${Math.round(pct)}<small>%</small>`;
+        $(bEl).style.width = Math.max(2, Math.min(100, pct)) + '%';
+      };
+      setg('cpuled', 'cpuv', 'cpubar', d.host.cpu_pct, 70, 90);
+      setg('gpuled', 'gpuv', 'gpubar', d.host.gpu_pct, 70, 92);
+      if (d.host.mem_total_gb) {
+        const pct = 100 * d.host.mem_used_gb / d.host.mem_total_gb;
+        setg('memled', 'memv', 'membar', pct, 75, 90);
+        $('memsub').textContent = `${d.host.mem_used_gb.toFixed(0)}G`;
+      }
+      if (d.host.temp_c != null) {
+        const t = +d.host.temp_c, th = $('thorled');
+        th.style.display = '';
+        th.classList.remove('ok', 'warn', 'bad'); th.classList.add(t < 75 ? 'ok' : t < 90 ? 'warn' : 'bad');
+        th.title = `Thor hottest zone: ${d.host.temp_zone || '?'} (throttles ~95°C)`;
+        $('thorv').innerHTML = `${t.toFixed(0)}<small>°C</small>`;
+        // bar spans 30-95 C: the range that actually means something
+        $('thorbar').style.width =
+          Math.max(2, Math.min(100, (t - 30) / 65 * 100)) + '%';
+        $('thorsub').textContent = '';   // zone name is in the tooltip
+      }
+    }
+    if (d.units) {
+      _stackUnits = d.units; _stackFails = 0;
+      $('stackempty').style.display = 'none'; renderStack(d.units); return;
+    }
+    // SAY the supervisor is down instead of vanishing — but only when it IS
+    // down. The supervisor's REP loop is single-threaded, so a status poll
+    // that lands while a stop is waiting out its 5-12 s grace times out and
+    // then backs off; replacing every row with a DOWN banner for that would
+    // make healthy green units flicker away whenever anything else is
+    // mid-action. Transient failure keeps the last-known rows; only a run of
+    // failures with nothing to show degrades to the banner.
+    if (d.message && d.message.includes('without --stack')) {
+      $('stackrows').innerHTML = ''; $('stackempty').style.display = '';
+      $('stackempty').textContent = 'the deck was started without --stack: no supervisor to show';
+      return;
+    }
+    _stackFails += 1;
+    if (_stackUnits && _stackFails < 4) {
+      renderStack(_stackUnits);   // last known state, briefly stale
+      return;
+    }
+    $('stackempty').style.display = 'none';
+    $('stackrows').innerHTML =
+      '<div class="srow"><span class="dot"></span><span class="nm">supervisor</span>' +
+      '<span class="ab">not answering on :5564 — start it: just groot-svc-stack</span>' +
+      '<i class="bad">down</i></div>';
+  }).catch(() => {});
+}
+
+// ---- seed + stream
+function connect() {
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/mission');
+  ws.onopen = () => { ws.send(JSON.stringify({since: lastSeq})); $('wspill').innerHTML = '<i></i>events live'; $('wspill').className = 'pill ok'; };
+  ws.onmessage = m => { try { const j = JSON.parse(m.data); (j.events || []).forEach(record); } catch (e) {} };
+  ws.onclose = () => { $('wspill').innerHTML = '<i></i>events reconnecting'; $('wspill').className = 'pill warn'; setTimeout(connect, 1500); };
+  ws.onerror = () => ws.close();
+}
+function boot() {
+  renderTask();
+  const t0 = new URLSearchParams(location.search).get('tab'); if (t0) tab(t0);   // dev aid: ?tab=twin|rep
+  if (DEMO) {
+    $('demopill').style.display = ''; $('wspill').innerHTML = '<i></i>demo events'; $('wspill').className = 'pill demo';
+    $('stackempty').textContent = 'no supervisor in the demo';
+    const cv = $('livecv'); cv.style.display = 'block'; $('liveimg').style.display = 'none'; cv.width = 880; cv.height = 440;
+    const g = cv.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 440); gr.addColorStop(0, '#3a4756'); gr.addColorStop(.5, '#6d7684'); gr.addColorStop(.51, '#4a4238'); gr.addColorStop(1, '#2a2520'); g.fillStyle = gr; g.fillRect(0, 0, 880, 440);
+    g.fillStyle = '#e6e6e9'; g.font = '16px monospace'; g.fillText('demo panorama placeholder', 20, 420);
+    const s = document.createElement('script'); s.src = 'agent_deck_demo.js';
+    // the demo polls on as the live deck does: the keep and the waiting line count on the card
+    s.onload = () => { (window.AGENT_DECK_DEMO || []).forEach((e, i) => record({...e, _seq: i + 1})); demoProp = DEMO_KIND === 'grasp' ? demoGraspProp() : DEMO_STAGE_KINDS.includes(DEMO_KIND) ? demoStageProp(DEMO_KIND) : {state: 'proposed', t: Date.now() / 1000 - 4, x: 1.8, y: 0.3, range_m: 1.83, turn_deg: 0, route: {status: 'planned', reason: 'one leg to the whiteboard; 1.8 m, clear'}}; pollProp(); pollStatus(); pollMode(); setInterval(pollProp, 1000); setInterval(pollStatus, 2000); setTimeout(jumpLatest, 50); };
+    document.body.appendChild(s);
+    return;
+  }
+  $('liveimg').src = '/mjpeg/rgb360';
+  fetch('/api/mission/recent').then(r => r.json()).then(j => {
+    (j.events || []).forEach(record);
+    const st = (j.state || {}).task;
+    if (st && st.task_id && !_task.id) {
+      // the ring may not reach back to task_start: seed from the reducer state, keeping what the
+      // replayed events already told us (a reflection seen = the task is done)
+      const reflected = !!st.reflected || events.some(e => e.kind === 'reflection' && (!e.task_id || e.task_id === st.task_id));
+      _task = {id: st.task_id, text: st.task || '', t0: st.t || null, declared: st.declared || null, verdict: st.verdict || null, reflected};
+      if (st.reflection) { const r = $('taskrefl'); r.textContent = 'reflection: ' + st.reflection; r.style.display = 'block'; }
+      renderTask();
+    }
+  }).catch(() => {}).finally(() => { connect(); setTimeout(jumpLatest, 50); });
+  setInterval(pollProp, 1000); pollProp();
+  setInterval(pollStatus, 2000); pollStatus();
+  setInterval(pollMode, 5000); pollMode();
+  // 5 s: process state changes on human timescales, and a status round trip
+  // crosses the wire to the robot when the deck runs on the Mac
+  setInterval(pollStack, 5000); pollStack();
+}
+boot();
+</script>
+</body>
+</html>
