@@ -38,10 +38,10 @@ This repository contains the real-robot system of ASENA on a Unitree G1 humanoid
 - **A coding agent on the robot.** Claude Code (through the Claude Agent SDK) or Codex runs on the
   robot's Jetson AGX Thor. Its commands run as a separate UNIX user, under a seccomp wrapper and a
   per-user firewall.
-- **Raw sensors, primitives and a few pre-built skills.** The agent reads the 360° panorama, the
+- **Raw sensors, primitives and two pre-built skills.** The agent reads the 360° panorama, the
   lidar scan and the SLAM pose, the body state and the head camera. It acts through primitives
-  (look, walk, move the arms and the grippers, speak, listen, halt) and a few pre-built skills
-  (`observe`, `goto`, and a grasp skill). Everything else it writes itself.
+  (look, walk, move the arms and the grippers, speak, listen, halt) and two pre-built skills:
+  grasping, and a library of saved arm motions. Everything else it writes itself.
 - **A person approves every motion.** Each motion is a card on a web page, the deck. Only a person's
   GO, with a gate token that the agent cannot read, makes the robot move.
 - **Grasping.** SAM 2.1 segments the object, GraspGenX proposes grasps, and the robot model checks
@@ -107,11 +107,16 @@ The agent's tools:
 
 | Kind | Tools |
 |---|---|
-| Primitives: sense | `state`, `pano`, `head_look`, `point_to_3d` |
-| Primitives: act | `walk` (a path of its own), `nudge`, `upper_body` (a trajectory of its own), `gripper` |
+| Primitives: sense | `state`, `pano`, `observe`, `head_look`, `point_to_3d` |
+| Primitives: act | `goto`, `walk`, `nudge`, `upper_body`, `gripper` |
 | Primitives: talk and stop | `say`, `listen`, `halt`, `escalate` |
-| Pre-built skills | `observe` (pose, nearest obstacles and views in one call); `goto` (a walk that the platform's route planner plans); `grasp_look` → `grasp_plan` → `grasp_post` (segment the object with SAM 2.1, plan with GraspGenX on the robot model, post the grasp as a chain of cards); the saved motions that `upper_body` replays (`refs/robot/motions/`) |
+| Pre-built skills | Grasping: `grasp_look` → `grasp_plan` → `grasp_post` (SAM 2.1 segments the object, GraspGenX proposes grasps, a planner solves the arm path on the robot model, and the grasp goes on the deck as a chain of cards). The saved arm motions that `upper_body` replays by name (`refs/robot/motions/`) |
 | Twin tools | Nine `twin_*` tools that act on the physics twin. They refuse while the twin is down |
+
+`pano` returns the raw panorama; `observe` bundles the pose, the nearest obstacles from the scan and
+levelled views from the panorama into one call. `goto` and `walk` send the same walk proposal: with
+`goto`, the platform's route planner chooses the line; with `walk`, the agent gives its own
+waypoints.
 
 The agent's own skills are code that it writes and keeps in its workspace (`skills/`). The workspace
 carries over between tasks.

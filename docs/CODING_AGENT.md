@@ -135,8 +135,10 @@ state observe pano head_look point_to_3d goto walk nudge upper_body gripper
 grasp_look grasp_plan grasp_post halt say listen escalate
 ```
 
-Most of them are primitives. `observe`, `goto` and the three grasp tools are pre-built skills:
-compositions that the platform ships over the primitives, the route planner and the robot model.
+Most of them are primitives. `observe` bundles the pose, the scan and views of the panorama into
+one call. `goto` and `walk` send the same walk proposal: with `goto`, the route planner chooses the
+line. The three grasp tools are a pre-built skill: two pretrained models (SAM 2.1 and GraspGenX)
+and a planner on the robot model, which end in a chain of cards.
 
 The nine `twin_*` tools join them if the unit carries the twin flags (toolset `raw+twin`, 26 tools).
 The head, gripper and grasp tools are in the list only where their wires exist in the configuration.
