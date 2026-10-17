@@ -13,7 +13,7 @@ import math
 
 import numpy as np
 
-from capra.nav.map.lidar_obstacles import ObstacleParams, band_mask
+from asena.nav.map.lidar_obstacles import ObstacleParams, band_mask
 
 
 def _pts(rows):

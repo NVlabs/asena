@@ -59,7 +59,7 @@ def test_every_drive_launch_passes_the_flag():
 
 
 def test_the_deck_never_offers_to_load_an_external_sonic():
-    deck = (REPO / "capra/web/static/g1_agent_deck.html").read_text()
+    deck = (REPO / "asena/web/static/g1_agent_deck.html").read_text()
     body = deck[deck.index("function toggleLoad()") :][:600]
     assert re.search(r"sonic_external && !driveSt\.sonic_loaded\) \{ sysLine\(", body)
     assert "START SONIC IN ITS TERMINAL" in deck

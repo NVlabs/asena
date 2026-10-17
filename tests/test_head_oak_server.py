@@ -416,7 +416,7 @@ def test_oak_holders_skips_this_process_and_its_parent(monkeypatch, tmp_path):
     assert calls[0] == ["pgrep", "-af", cam_a.HOLDERS]
 
 
-HC = "/home/unitree/Capra/backends/g1_real/head_calib"
+HC = "/home/unitree/asena/backends/g1_real/head_calib"
 # (argv, cwd or None for an unreadable one, holds the OAK)
 PROCS = [
     (["python3", "capture.py", "--side", "left"], HC, True),  # run from head_calib/
@@ -426,7 +426,7 @@ PROCS = [
     (["python", "-X", "importtime", "-m", "capture"], HC, True),  # -X takes the next token
     (["python", "-Xfrozen_modules=off", "-m", "capture"], HC, True),  # ... or its own rest
     (["python", "-m", "head_calib.capture"], HC.rsplit("/", 1)[0], True),
-    (["python", "-u", "-m", "backends.g1_real.head_calib.capture"], "/home/unitree/Capra", True),
+    (["python", "-u", "-m", "backends.g1_real.head_calib.capture"], "/home/unitree/asena", True),
     (["python", "../head_calib/capture.py"], HC.replace("head_calib", "stream"), True),
     (["/x/venv/bin/python", f"{HC}/capture.py", "--side", "left"], "/home/unitree", True),
     (["python", "-m", "pdb", "capture.py"], HC, True),  # a runner executes the script it is given
@@ -507,8 +507,8 @@ def test_subpixel_and_extended_are_refused_together():
     )
 
 
-def test_the_unit_imports_no_capra(tmp_path):
-    # statically: no capra or cv2 import anywhere in the unit or cam_a, lazy imports included
+def test_the_unit_imports_no_asena(tmp_path):
+    # statically: no asena or cv2 import anywhere in the unit or cam_a, lazy imports included
     for path in (SERVER, HEAD_CALIB / "cam_a.py"):
         for node in ast.walk(ast.parse(path.read_text())):
             names = []
@@ -517,18 +517,18 @@ def test_the_unit_imports_no_capra(tmp_path):
             elif isinstance(node, ast.ImportFrom):
                 names = [node.module or ""]
             for n in names:
-                assert n.split(".")[0] not in ("capra", "cv2"), (path.name, n)
-    # and at run time, from a foreign cwd with no PYTHONPATH and capra / cv2 made unimportable
+                assert n.split(".")[0] not in ("asena", "cv2"), (path.name, n)
+    # and at run time, from a foreign cwd with no PYTHONPATH and asena / cv2 made unimportable
     code = f"""
 import sys
-for m in ("capra", "cv2", "scipy", "mujoco"):
+for m in ("asena", "cv2", "scipy", "mujoco"):
     sys.modules[m] = None
 sys.path.insert(0, {str(STREAM)!r})
 import head_oak_server as h
 src = h.FakeSource(h.parse_args(["--source", "fake", "--depth", "--depth-size", "64", "40"]))
 fr = src.read(2.0)
 assert fr["jpeg"][:2] == b"\\xff\\xd8" and len(fr["depth"]) == 64 * 40 * 2
-print("imported", sorted(m for m in sys.modules if m.split(".")[0] in ("capra", "cv2")
+print("imported", sorted(m for m in sys.modules if m.split(".")[0] in ("asena", "cv2")
                          and sys.modules[m] is not None))
 """
     out = subprocess.run(

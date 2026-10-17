@@ -13,8 +13,8 @@ import math
 import numpy as np
 import pytest
 
-from capra.nav.geometry.equirect import equirect_to_pinhole
-from capra.nav.geometry.pano import (
+from asena.nav.geometry.equirect import equirect_to_pinhole
+from asena.nav.geometry.pano import (
     CYL_VFOV_DEG,
     box_outline,
     cyl_focal,

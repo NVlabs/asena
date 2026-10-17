@@ -14,7 +14,7 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _fresh_image_slot():
-    from capra.device import tools
+    from asena.device import tools
     tools._CALL_IMAGES.set(None)
     yield
     tools._CALL_IMAGES.set(None)

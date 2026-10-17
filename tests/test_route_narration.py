@@ -8,7 +8,7 @@ exists to prevent.
 
 from __future__ import annotations
 
-from capra.nav.planner.astar import narrate
+from asena.nav.planner.astar import narrate
 
 
 def test_clear_route_narrates_length():

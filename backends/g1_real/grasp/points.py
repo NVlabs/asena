@@ -6,7 +6,7 @@ only, no torch, so it imports anywhere the repo does.
 
 Frames. Everything returned is in torso_link (x forward, y left, z up of the chest, metres),
 through the head-OAK calibration's T_torso_cam_optical (p_torso = T @ [p_cam; 1]). Pixels are the
-RAW (lens-distorted) 1280x800 CAM_A image; capra.sensors.oak_geometry turns them into rays with
+RAW (lens-distorted) 1280x800 CAM_A image; asena.sensors.oak_geometry turns them into rays with
 OpenCV's 14-coefficient model, so no lens math is re-derived here. depth_m is metres along the
 optical axis, 0 or NaN = none.
 
@@ -55,7 +55,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO))
-from capra.sensors import oak_geometry as og  # noqa: E402
+from asena.sensors import oak_geometry as og  # noqa: E402
 
 __all__ = [
     "PlaneError",
@@ -1160,7 +1160,7 @@ def save_cloud(path, cloud: dict, scene: dict | None = None) -> Path:
             scripts/demo_object_pc.py reads (a top-level "pc"), the cloud's other fields beside it
     .npz    points (N, 3) float32 — the same array again as pc —, pc_color, meta (the other fields
             as a JSON string) and, with `scene` (scene_cloud's result), scene (M, 3) and
-            scene_color: `points` and `scene` are what ~/.capra/src/graspgenx_tools/
+            scene_color: `points` and `scene` are what ~/.asena/src/graspgenx_tools/
             ggx_infer_npz.py takes (the object, and everything else for its collision filter)
     .ply    ASCII, coloured (the object only)
 
@@ -1215,7 +1215,7 @@ def summary(obj: dict) -> dict:
 
 def load_calib(path) -> np.ndarray:
     """T_torso_cam_optical (4, 4) from the installed head-OAK calibration file
-    (~/.capra/head_oak_calib.json on the Thor, schema capra.head_oak_calib/1; the device serves
+    (~/.asena/head_oak_calib.json on the Thor, schema asena.head_oak_calib/1; the device serves
     the same JSON at /raw/oak_calib)."""
     doc = json.loads(Path(path).expanduser().read_text())
     return np.asarray(doc["T_torso_cam_optical"], dtype=np.float64).reshape(4, 4)

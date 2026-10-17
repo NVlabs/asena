@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-This file gives guidance to Claude Code for work in this repository: a platform on which a jailed
-coding agent operates a Unitree G1 humanoid with a Jetson AGX Thor. Every motion is a card that a
-person approves on the deck.
+This file gives guidance to Claude Code for work in this repository: the real-robot system of
+ASENA (<https://asena-bot.github.io/>), in which a jailed coding agent operates a Unitree G1 humanoid
+with a Jetson AGX Thor. Every motion is a card that a person approves on the deck.
 
 ## Read first
 
@@ -17,7 +17,7 @@ person approves on the deck.
 
 ## Layout
 
-- `capra/`: the installable package (Python 3.12). `device/` holds the device server and the coding
+- `asena/`: the installable package (Python 3.12). `device/` holds the device server and the coding
   agent's tools. `web/` holds the deck (`g1_real_viewer.py`, `static/g1_agent_deck.html`) and the
   bag replay. `nav/` holds the terrain map and the planners. Also `sensors/`, `twin/`, `eval/`,
   `utils/`.
@@ -42,9 +42,9 @@ just test · just lint · just fmt
 just --list            # every recipe; each groot-* recipe prints the command it runs
 ```
 
-The recipes reach the Thor through environment variables: `CAPRA_THOR_HOST` (the ssh alias, default
-`thor`), `CAPRA_THOR_IP` (default `192.168.123.166`), `CAPRA_HOME` (default `/home/unitree/capra`),
-`CAPRA_ROOT`, `CAPRA_PY`, `CAPRA_DDS_PY`. `docs/DEPLOYMENT_G1_THOR.md` §2.2 lists them all.
+The recipes reach the Thor through environment variables: `ASENA_THOR_HOST` (the ssh alias, default
+`thor`), `ASENA_THOR_IP` (default `192.168.123.166`), `ASENA_HOME` (default `/home/unitree/asena`),
+`ASENA_ROOT`, `ASENA_PY`, `ASENA_DDS_PY`. `docs/DEPLOYMENT_G1_THOR.md` §2.2 lists them all.
 
 ## The robot
 
@@ -64,8 +64,8 @@ The recipes reach the Thor through environment variables: `CAPRA_THOR_HOST` (the
 - Approve the coding agent's cards on the deck. GO is a 250 ms hold. A chain card lives 30 s.
 - **WARNING:** Never override the 20 % battery floor. Never return the arm to idle without consent.
   The jaws open only inside a grasp. They rest at 26 mm. A width of 20 mm freezes the motor.
-- Never commit a key, the gate token (`~/.capra/gate_token` on the Thor, pulled with
-  `just groot-token-pull`, passed as `CAPRA_TOK`), a wifi passphrase or a sudo password. The operator
+- Never commit a key, the gate token (`~/.asena/gate_token` on the Thor, pulled with
+  `just groot-token-pull`, passed as `ASENA_TOK`), a wifi passphrase or a sudo password. The operator
   runs sudo on the Thor by hand (`ssh -t <thor> 'sudo …'`).
 
 ## Conventions

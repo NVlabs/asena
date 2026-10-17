@@ -4,14 +4,14 @@
 # destination dir, and must survive a sync.
 #
 # Usage: scripts/g1_real_sync.sh [wheels_dir]
-#   CAPRA_THOR_HOST  the ssh host alias of the Thor (default: thor)
-#   CAPRA_ROOT       the robot-side repo root; backends/g1_real is appended to it
-#                    (default: $CAPRA_HOME/Capra, with CAPRA_HOME=/home/unitree/capra)
+#   ASENA_THOR_HOST  the ssh host alias of the Thor (default: thor)
+#   ASENA_ROOT       the robot-side repo root; backends/g1_real is appended to it
+#                    (default: $ASENA_HOME/asena, with ASENA_HOME=/home/unitree/asena)
 #   `just groot-sync` is the recipe that calls this with both set.
 set -euo pipefail
 
-HOST="${CAPRA_THOR_HOST:-thor}"
-ROOT="${CAPRA_ROOT:-${CAPRA_HOME:-/home/unitree/capra}/Capra}"
+HOST="${ASENA_THOR_HOST:-thor}"
+ROOT="${ASENA_ROOT:-${ASENA_HOME:-/home/unitree/asena}/asena}"
 DEST="$ROOT/backends/g1_real"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WHEELS="${1:-}"

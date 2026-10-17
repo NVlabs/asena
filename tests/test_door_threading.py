@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from capra.nav.planner import global_route as gr_mod
-from capra.nav.planner.global_route import (
+from asena.nav.planner import global_route as gr_mod
+from asena.nav.planner.global_route import (
     leg_target,
     leg_target_clear,
     plan_route,
@@ -77,7 +77,7 @@ def _aisle():
 
 
 def test_a_leg_may_end_inside_a_passage_but_not_in_a_doorway():
-    from capra.nav.planner.global_route import leg_target, leg_target_clear
+    from asena.nav.planner.global_route import leg_target, leg_target_clear
 
     wps, clr = _aisle()
     # the nominal 4 m target sits inside the aisle: a doorway rule would pull it back to the
@@ -103,7 +103,7 @@ def test_a_leg_that_reaches_the_goal_ends_at_the_goal_even_beside_a_wall():
     """The goal sat 0.5 m from a wall; the doorway rule pulled the leg
     target back to the last roomy waypoint — the robot's own spot — and the walk ended in 0.1 m
     stubs, "0.65 m short". The goal is where the agent asked to stop; the card is the judgment."""
-    from capra.nav.planner.global_route import leg_target_clear
+    from asena.nav.planner.global_route import leg_target_clear
 
     wps = [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [2.7, 0.0]]
     clr = [1.0, 1.0, 0.8, 0.5]  # the goal cell is tight (0.5 < LEG_END_CLEAR_M)

@@ -22,7 +22,7 @@ GAIN = re.compile(r"\bgain\b[^\d\n]{0,16}?(\d+(?:\.\d+)?)(?:\s*[–-]\s*(\d+(?:\
 
 def _texts() -> dict[str, str]:
     files = sorted((REPO / "refs").rglob("*.md")) + sorted((REPO / "refs").rglob("*.py"))
-    files.append(REPO / "capra/device/upper_body.py")
+    files.append(REPO / "asena/device/upper_body.py")
     return {str(p.relative_to(REPO)): " ".join(p.read_text().split()) for p in files}
 
 
@@ -46,5 +46,5 @@ def test_the_refs_carry_the_measured_tracking_and_the_default_gain():
     robot = " ".join((REPO / "refs/robot.md").read_text().split())
     assert "86 % to 111 %" in robot and "gain 1.3 overshot" in robot
     assert "gain=1.0" in robot  # the worked example
-    doc = " ".join((REPO / "capra/device/upper_body.py").read_text().split())
+    doc = " ".join((REPO / "asena/device/upper_body.py").read_text().split())
     assert "keep it at 1.0" in doc and "86–111 %" in doc

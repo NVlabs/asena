@@ -13,10 +13,10 @@ It owns the side's CAN bus for its whole life (the side lock), and every 5 ms:
     PUB  right tcp://127.0.0.1:5576  left :5578   b"gripper" <json snapshot> | b"event" <json>
 
 Tokenless, for everyone, always: get_state, ping, stop, halt (freeze), kill (limp), release (open).
-Token-gated (~/.capra/gate_token, the drive's): home, calibrate, open, close, reset. Without
+Token-gated (~/.asena/gate_token, the drive's): home, calibrate, open, close, reset. Without
 --allow-motion the service never enables the motor: telemetry only.
 
-    python3 gripper_server.py right [--allow-motion] [--auth-token-file ~/.capra/gate_token]
+    python3 gripper_server.py right [--allow-motion] [--auth-token-file ~/.asena/gate_token]
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ BLOCKING_WATCHDOG_S = 3.0  # around enable / disable, which wait on the motor fo
 FEEDBACK_WAIT_S = 0.004
 PUB_EVERY = 4  # 200 Hz / 4 = 50 Hz telemetry
 MAX_REQUESTS_PER_TICK = 8
-CAL_DIR = Path("~/.capra/grippers").expanduser()
+CAL_DIR = Path("~/.asena/grippers").expanduser()
 
 
 def _hard_exit(signum, frame):

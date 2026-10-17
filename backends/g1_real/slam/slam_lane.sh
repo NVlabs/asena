@@ -14,7 +14,7 @@
 #   bash slam_lane.sh            # foreground; Ctrl-C stops all three
 set -eo pipefail
 
-SYS=${SYSNAV_ROOT:-${CAPRA_HOME:-/home/unitree/capra}/SysNav}
+SYS=${SYSNAV_ROOT:-${ASENA_HOME:-/home/unitree/asena}/SysNav}
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if ss -ulpn 2>/dev/null | grep -q ':56301 '; then
@@ -57,10 +57,10 @@ sleep 3
 # nodes alive, so the lane looked up with no scan or pose on the wire (a whole
 # recorded session ran that way; RESET MAP was the only cure). The bridge sees the message ages and relaunches it; the launch
 # output goes to a persistent log (/tmp is wiped by a reboot).
-mkdir -p "$HOME/.capra/logs"
+mkdir -p "$HOME/.asena/logs"
 echo "[slam-lane] bridge (ROS -> ZMQ :5561 lidar + slam_pose) + supervised arise_slam"
 python3 "$HERE/ros_zmq_bridge.py" --pub-port 5561 \
     --slam-launch "ros2 launch arise_slam_mid360 arize_slam.launch.py" \
-    --slam-log "$HOME/.capra/logs/arise_slam.log" &
+    --slam-log "$HOME/.asena/logs/arise_slam.log" &
 
 wait

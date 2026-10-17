@@ -13,7 +13,7 @@ import math
 
 import pytest
 
-from capra.nav.planner.one_shot import (
+from asena.nav.planner.one_shot import (
     ARRIVE_M,
     LEG_MAX_M,
     clip_polyline,
@@ -105,7 +105,7 @@ def test_a_route_of_only_the_robots_own_position_is_refused() -> None:
 def test_the_arrive_threshold_matches_the_other_pipeline() -> None:
     """Two planners that disagree about "arrived" would hand the robot back and
     forth at the goal."""
-    from capra.nav.planner.nav_fsm import ARRIVE_THRESH_M
+    from asena.nav.planner.nav_fsm import ARRIVE_THRESH_M
     assert ARRIVE_M == ARRIVE_THRESH_M
 
 
@@ -129,7 +129,7 @@ def _facade_src() -> str:
 def test_the_receding_horizon_pipeline_is_still_there() -> None:
     """"Keep the old one, maybe someday revisit." Both must remain importable
     and wired — this is the test that fails if a later cleanup deletes them."""
-    from capra.nav.planner import nav_fsm, route_keeper
+    from asena.nav.planner import nav_fsm, route_keeper
     assert hasattr(nav_fsm, "NavFSM") and hasattr(route_keeper, "RouteKeeper")
     src = _facade_src()
     for action in ('"nav_set_goal"', '"nav_tick"', '"nav_leg"'):

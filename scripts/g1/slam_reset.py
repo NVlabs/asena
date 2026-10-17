@@ -10,7 +10,7 @@ Consumers first, THEN the lane: clearing the map while the dying lane still
 publishes would let it re-learn the very cells we are trying to drop.
 
 Run ON the Thor (the recipe `just groot-slam-reset` does that for you):
-    $CAPRA_PY scripts/g1/slam_reset.py      # the runtime venv's python
+    $ASENA_PY scripts/g1/slam_reset.py      # the runtime venv's python
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def call(port: int, body: dict, timeout_ms: int = 8000) -> dict:
 def _token() -> str:
     from pathlib import Path
     try:
-        return Path("~/.capra/gate_token").expanduser().read_text().strip()
+        return Path("~/.asena/gate_token").expanduser().read_text().strip()
     except OSError:
         return ""
 
@@ -45,7 +45,7 @@ def _token() -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     # the NAV socket (the full-authority:5569 is loopback-only; reset_map
-    # is a token-gated nav-write, so it needs ~/.capra/gate_token)
+    # is a token-gated nav-write, so it needs ~/.asena/gate_token)
     ap.add_argument("--facade-port", type=int, default=5568)
     a = ap.parse_args()
 

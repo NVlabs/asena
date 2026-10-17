@@ -47,7 +47,7 @@ point port. So the failure is loud, and two processes do not split the packets i
 the lidar again by hand:
 
 ```bash
-just thor 'cd $CAPRA_ROOT/backends/g1_real && python3 livox/mid360.py claim --assume-crc --force'
+just thor 'cd $ASENA_ROOT/backends/g1_real && python3 livox/mid360.py claim --assume-crc --force'
 ```
 
 `--assume-crc` is necessary for this reason: the beacon that normally calibrates the CRC is an
@@ -71,8 +71,8 @@ implies.
 
 The sensor sits on the head, inverted, with the dome down. It is 1.24 m above the floor with the robot
 standing and its feet loaded. The numbers below come from one measurement, with the robot standing
-under SONIC. They are the constants of the planner (`capra/nav/map/terrain_map.py`,
-`capra/nav/map/footprint.py`). They are not values to apply again after the neck moves. If the
+under SONIC. They are the constants of the planner (`asena/nav/map/terrain_map.py`,
+`asena/nav/map/footprint.py`). They are not values to apply again after the neck moves. If the
 mount changes, measure it again in each session with §7.
 
 **The measurement needs the robot standing, with its feet loaded.** A robot on a rope, or a crouched
@@ -133,7 +133,7 @@ mount live on the robot. Its inputs are the DDS cloud that Unitree republishes, 
 in lowstate. The test applies its correction and then *measures again*. So a sign error shows as a
 doubled residual, not as a plausible number. `tests/test_lidar_overlay.py` imports this test.
 
-The lidar extrinsic that the facade applies at runtime lives in `capra/nav/map/lidar_obstacles.py`.
+The lidar extrinsic that the facade applies at runtime lives in `asena/nav/map/lidar_obstacles.py`.
 The floor fit below corrects it in each session.
 
 ---
@@ -184,7 +184,7 @@ and a stream gap over 3 seconds. Then the status returns to `uncalibrated`, and 
 it. Inspect the result first. Then turn ARM on for navigation again, as a separate action.
 
 The reusable entry point, with no I/O, is
-`capra.nav.geometry.floor_alignment.fit_floor_alignment(samples)`. Each sample is
+`asena.nav.geometry.floor_alignment.fit_floor_alignment(samples)`. Each sample is
 `(metadata, points)` from a sweep in the sensor-origin FLU frame. The function needs at least five
 distinct timestamps, and they must increase. The live worker collects at least eight fresh sweeps
 that span 1.5 seconds, after the robot settles.
@@ -230,7 +230,7 @@ larger blind zone, does not enlarge this clearance radius.
 The offline regression command, with no robot connection:
 
 ```bash
-CAPRA_VIEWER_TAPS=0 uv run --extra dev --extra web --extra viz --with httpx \
+ASENA_VIEWER_TAPS=0 uv run --extra dev --extra web --extra viz --with httpx \
   python -m pytest tests/test_floor_alignment.py tests/test_lidar_floor_facade.py \
   tests/test_lidar_alignment_app.py tests/test_lidar_obstacles.py tests/test_terrain_map.py
 ```

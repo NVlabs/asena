@@ -56,7 +56,7 @@ def test_zero_velocity_and_yaw_rate_are_valid():
 
 
 def test_success_changes_obstacle_geometry_and_discards_old_evidence():
-    from capra.nav.map.lidar_obstacles import LidarExtrinsic, lidar_to_body
+    from asena.nav.map.lidar_obstacles import LidarExtrinsic, lidar_to_body
     f = facade()
     f._pixel_proposal = {"state": "proposed", "id": "old"}
     f._last_plan = {"decision": "clear"}
@@ -207,7 +207,7 @@ def test_full_capture_fit_commit_without_hardware(monkeypatch):
 
 @pytest.mark.parametrize("failure", ["motion", "armed", "stale", "epoch", "nan", "posture"])
 def test_post_fit_changes_refuse_commit(monkeypatch, failure):
-    from capra.nav.geometry import floor_alignment
+    from asena.nav.geometry import floor_alignment
     f, clock = capture_facade(monkeypatch)
     fit = floor_alignment.fit_floor_alignment
     original_latest = f.lidar.latest
@@ -256,7 +256,7 @@ def test_commit_revalidates_after_waiting_for_map_lock():
 
 
 def test_calibrated_map_uses_current_height_and_conservative_visibility():
-    from capra.nav.map.terrain_map import LocalTerrainMap
+    from asena.nav.map.terrain_map import LocalTerrainMap
     f = facade()
     meta = {"t": time.time(), "frame": "flu"}
     values = {**VALUES, "pitch_deg": 20., "tz": 1.33}

@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from capra.nav.planner.global_route import leg_target, plan_route
+from asena.nav.planner.global_route import leg_target, plan_route
 
 
 def _grid(n=200):

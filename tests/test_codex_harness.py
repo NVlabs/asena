@@ -109,34 +109,34 @@ def test_jail_argv_goes_through_the_one_sudoers_rule(tmp_path):
 
     argv = rc.jail_argv(
         "/home/unitree/.local/bin/codex",
-        "capra-agent",
-        "capra",
+        "asena-agent",
+        "asena",
         tmp_path / "scratch",
-        "/srv/capra_agent/codex_home",
+        "/srv/asena_agent/codex_home",
         rc.config_flags("gpt-6-astra", "xhigh", "http://127.0.0.1:5580"),
         api_proxy="http://127.0.0.1:3128",
         task_id="task-20260909-1",
-        python_bin="/home/unitree/capra/.venv/bin/python",
+        python_bin="/home/unitree/asena/.venv/bin/python",
     )
     # the one sudoers rule names the seccomp wrapper, never /bin/bash
     assert argv[:7] == [
-        "/usr/bin/sudo", "-n", "-u", "capra-agent", "-g", "capra", rc.harness.JAIL_EXEC
+        "/usr/bin/sudo", "-n", "-u", "asena-agent", "-g", "asena", rc.harness.JAIL_EXEC
     ]
     assert argv[7] == "-c" and "-lc" not in argv  # a login shell's profile would talk on stdout
     cmd = argv[-1]
     # the venv leads the PATH (the agent's `python`), then the runtime's own directory
     assert (
-        "PATH=/home/unitree/capra/.venv/bin:"
+        "PATH=/home/unitree/asena/.venv/bin:"
         '/home/unitree/.local/bin:"$PATH"' in cmd
     )
-    assert "CAPRA_AGENT_TASK=task-20260909-1" in cmd  # the agent's skills read it
+    assert "ASENA_AGENT_TASK=task-20260909-1" in cmd  # the agent's skills read it
     # parity with the Claude lane: no hosted web search, no plugin marketplace
     assert "'web_search=\"disabled\"'" in cmd
     assert "mcp_servers.device.tool_timeout_sec=1800" in cmd  # a card can wait for minutes
     assert 'mcp_servers.device.omit_tools_from=["code_mode"]' in cmd  # direct calls only
     assert "features.plugins=false" in cmd
     assert (
-        "CODEX_HOME=/srv/capra_agent/codex_home" in cmd
+        "CODEX_HOME=/srv/asena_agent/codex_home" in cmd
         and "HTTPS_PROXY=http://127.0.0.1:3128" in cmd
     )
     assert "exec /home/unitree/.local/bin/codex --config 'model=\"gpt-6-astra\"'" in cmd
@@ -230,7 +230,7 @@ def test_a_task_runs_end_to_end_on_the_fake_runtime(monkeypatch, tmp_path):
         effort="xhigh",
         codex_bin="codex",
         jail_user="",
-        jail_group="capra",
+        jail_group="asena",
         codex_home="",
         api_proxy="",
         gate_token_file="x",
@@ -292,7 +292,7 @@ def test_a_human_note_is_steered_into_the_running_turn(monkeypatch, tmp_path):
         effort="xhigh",
         codex_bin="codex",
         jail_user="",
-        jail_group="capra",
+        jail_group="asena",
         codex_home="",
         api_proxy="",
         _phase="task",
@@ -324,9 +324,9 @@ def test_resume_reopens_the_saved_thread(monkeypatch, tmp_path):
         model="m",
         effort="xhigh",
         codex_bin="codex",
-        jail_user="capra-agent",
-        jail_group="capra",
-        codex_home="/srv/capra_agent/codex_home",
+        jail_user="asena-agent",
+        jail_group="asena",
+        codex_home="/srv/asena_agent/codex_home",
         api_proxy="",
         _phase="task",
     )
@@ -354,7 +354,7 @@ def _ns(tmp_path, **over):
         effort="xhigh",
         codex_bin="codex",
         jail_user="",
-        jail_group="capra",
+        jail_group="asena",
         codex_home="",
         api_proxy="",
         gate_token_file="x",

@@ -212,7 +212,7 @@ TUNE_LIMITS = {
 
 
 #: the robot's workspace root (the piper binary and voices live under it)
-CAPRA_HOME = os.environ.get("CAPRA_HOME") or "/home/unitree/capra"
+ASENA_HOME = os.environ.get("ASENA_HOME") or "/home/unitree/asena"
 
 
 def wrap(a: float) -> float:
@@ -305,7 +305,7 @@ UB_HOLD: dict = {"pose": None}
 UB_SENT: dict = {"pose": None, "t": None}
 UB_SLEW_RAD_S = 2.5
 #: rt/lowstate motor_state[:29] -> SONIC's 17 upper_body_position slots. The same map as
-#: capra/device/upper_body.UB_FROM_BODY, which this process cannot import (a test pins them equal).
+#: asena/device/upper_body.UB_FROM_BODY, which this process cannot import (a test pins them equal).
 UB_FROM_BODY = (12, 13, 14, 15, 22, 16, 23, 17, 24, 18, 25, 19, 26, 20, 27, 21, 28)
 #: a lowstate sample older than the slew's own step window cannot say where the arms are now
 UB_SEED_MAX_AGE_S = 0.25
@@ -321,7 +321,7 @@ UB_REGRAB: dict = {"why": "", "last_log": 0.0, "hold_blocked_since": None}
 UB_REGRAB_GRACE_S = 0.5
 UB_REGRAB_LOG_EVERY_S = 2.0
 #: SONIC's own resting upper body (SONIC order), MEASURED: the pose its native idle holds once no
-#: upper body streams (capra/device/upper_body.SONIC_IDLE, which this process cannot import; a
+#: upper body streams (asena/device/upper_body.SONIC_IDLE, which this process cannot import; a
 #: test pins them equal)
 SONIC_IDLE_UB = (
     -0.018,
@@ -1877,36 +1877,36 @@ class DriveServer:
         return None
 
     #: Thor-side neural TTS (piper). Missing binary/model = None = firmware
-    #: fallback; the binary and the voices live under CAPRA_HOME (the robot's
-    #: workspace, default /home/unitree/capra), and CAPRA_PIPER_BIN /
-    #: CAPRA_PIPER_MODEL override them for other rigs.
+    #: fallback; the binary and the voices live under ASENA_HOME (the robot's
+    #: workspace, default /home/unitree/asena), and ASENA_PIPER_BIN /
+    #: ASENA_PIPER_MODEL override them for other rigs.
     PIPER_BIN = os.environ.get(
-        "CAPRA_PIPER_BIN", os.path.join(CAPRA_HOME, "piper-venv/bin/piper"))
-    #: voice models by gender; CAPRA_PIPER_MODEL overrides the default pick
+        "ASENA_PIPER_BIN", os.path.join(ASENA_HOME, "piper-venv/bin/piper"))
+    #: voice models by gender; ASENA_PIPER_MODEL overrides the default pick
     #: voice name -> model: amy is the female voice, ryan the male one, and
     #: lessac a third choice. All three stay selectable so the operator can
     #: judge.
     PIPER_VOICES = {
-        "female": os.path.join(CAPRA_HOME, "piper/en_US-amy-medium.onnx"),
-        "amy": os.path.join(CAPRA_HOME, "piper/en_US-amy-medium.onnx"),
-        "male": os.path.join(CAPRA_HOME, "piper/en_US-ryan-medium.onnx"),
-        "ryan": os.path.join(CAPRA_HOME, "piper/en_US-ryan-medium.onnx"),
-        "lessac": os.path.join(CAPRA_HOME, "piper/en_US-lessac-medium.onnx"),
+        "female": os.path.join(ASENA_HOME, "piper/en_US-amy-medium.onnx"),
+        "amy": os.path.join(ASENA_HOME, "piper/en_US-amy-medium.onnx"),
+        "male": os.path.join(ASENA_HOME, "piper/en_US-ryan-medium.onnx"),
+        "ryan": os.path.join(ASENA_HOME, "piper/en_US-ryan-medium.onnx"),
+        "lessac": os.path.join(ASENA_HOME, "piper/en_US-lessac-medium.onnx"),
     }
     PIPER_MODEL = os.environ.get(
-        "CAPRA_PIPER_MODEL", os.path.join(CAPRA_HOME, "piper/en_US-ryan-medium.onnx"))
+        "ASENA_PIPER_MODEL", os.path.join(ASENA_HOME, "piper/en_US-ryan-medium.onnx"))
     #: length-scale: higher = slower. 1.0: with the PCM resampled to the
     #: hub's 16 kHz (_piper_pcm), 0.8 is 25 % rushed. 0.8 only sounds right
     #: when 22.05 kHz PCM plays as 16 kHz — the TEMPO comes out right and the
     #: pitch a third low.
-    PIPER_SPEED = float(os.environ.get("CAPRA_PIPER_SPEED", "1.0"))
+    PIPER_SPEED = float(os.environ.get("ASENA_PIPER_SPEED", "1.0"))
 
-    #: DEFAULT ENGINE: piper (CAPRA_TTS_ENGINE overrides; a say may pass
+    #: DEFAULT ENGINE: piper (ASENA_TTS_ENGINE overrides; a say may pass
     #: engine="firmware"). The firmware's TtsMaker is the fallback when piper
     #: is missing or its synthesis fails. A piper stream needs a fresh stream
     #: id per utterance (_play_pcm): with a reused id it plays twice and then
     #: goes silent while the service keeps acking.
-    tts_engine = os.environ.get("CAPRA_TTS_ENGINE", "piper")
+    tts_engine = os.environ.get("ASENA_TTS_ENGINE", "piper")
 
     #: voice settings (the voice_cfg action): sticky for the session,
     #: applied to say/announce alike so the robot sounds the same throughout.
@@ -2000,7 +2000,7 @@ class DriveServer:
         # couple of clips and then goes permanently silent while the
         # service keeps acking every chunk. In a tone A/B, fresh ids
         # play every time.
-        meta = _json.dumps({"app_name": "capra",
+        meta = _json.dumps({"app_name": "asena",
                             "stream_id": f"say{time.time():.3f}"})
         chunk = 88200                             # 2 s at 22.05 kHz s16
         for i in range(0, len(pcm), chunk):
@@ -2880,7 +2880,7 @@ def main() -> None:
     ap.add_argument("--auth-token-file", default="",
                     help="capability token gating the escalation verbs "
                          "(DRIVE_TOKEN_REQUIRED). Absent/missing = gating "
-                         "disabled (sim/dev). Real stack: ~/.capra/gate_token")
+                         "disabled (sim/dev). Real stack: ~/.asena/gate_token")
     ap.add_argument("--grippers", default="",
                     help="YAM gripper services this drive gateways, e.g. 'right' or 'right,left'"
                          ": the stop tiers reach them and get_state reports them")
@@ -2892,7 +2892,7 @@ def main() -> None:
     ap.add_argument("--sim", default=None, metavar="MUJOCO_SOCKET",
                     help="digital-twin mode: read odometry from the MuJoCo "
                          "twin's sim loop at this ZMQ socket (e.g. "
-                         "ipc:///tmp/capra-simloop.sock) instead of DDS; no "
+                         "ipc:///tmp/asena-simloop.sock) instead of DDS; no "
                          "remote. The twin's SONIC subscribes to --sonic-port.")
     ap.add_argument("--profile", default=None,
                     help="tunables profile: a name under profiles/ or a path "

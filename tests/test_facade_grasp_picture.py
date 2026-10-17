@@ -18,7 +18,7 @@ import time
 import pytest
 from test_upper_body_trajectories import ROWS, _facade
 
-from capra.device import tools
+from asena.device import tools
 
 nav_facade = importlib.import_module("nav_facade")
 

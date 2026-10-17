@@ -7,7 +7,7 @@ jailed user cannot reach anything but the device server — only the process tha
 `codex app-server` (the official Python SDK `openai-codex`) instead of the Claude Agent SDK.
 
     run_agent_codex.py --task "…" [--model gpt-6-astra] [--effort xhigh] [--detach]
-        [--jail-user capra-agent --jail-group capra --codex-home /srv/capra_agent/codex_home
+        [--jail-user asena-agent --jail-group asena --codex-home /srv/asena_agent/codex_home
          --api-proxy http://127.0.0.1:3128]
     run_agent_codex.py --resume <task id>
 
@@ -143,7 +143,7 @@ def jail_argv(
     python_bin: str = "",
 ) -> list[str]:
     """The app-server as the jailed user through the one sudoers rule (`unitree` may run
-    exactly the seccomp wrapper as capra-agent, which execs bash with the filter attached,
+    exactly the seccomp wrapper as asena-agent, which execs bash with the filter attached,
     so the app-server and every tool it runs carry it). CODEX_HOME carries the jailed user's own
     auth and config; HTTPS_PROXY (an allow-listed CONNECT proxy on loopback) is the only road to
     the model API the nftables jail leaves open."""
@@ -151,12 +151,12 @@ def jail_argv(
     env = f"umask 002; export HOME=/home/{user} CODEX_HOME={shlex.quote(codex_home)} TMPDIR={tmp}"
     if task_id:
         env += (
-            f" CAPRA_AGENT_TASK={shlex.quote(task_id)}"  # the agent's skills read it (harness.py)
+            f" ASENA_AGENT_TASK={shlex.quote(task_id)}"  # the agent's skills read it (harness.py)
         )
     path_dirs = []
     if python_bin and "/" in python_bin:
         # the runtime venv first, so the agent's `python` is the one with numpy, PIL, mujoco and the
-        # capra package — what the preamble promises and what the Claude lane's jailed Bash gets
+        # asena package — what the preamble promises and what the Claude lane's jailed Bash gets
         path_dirs.append(str(Path(python_bin).parent))
     if "/" in codex_bin:
         path_dirs.append(str(Path(codex_bin).parent))  # an npm wrapper finds its `node` beside it
@@ -254,7 +254,7 @@ class CodexLane:
                 env={
                     **os.environ,
                     "TMPDIR": str(scratch / "tmp"),
-                    "CAPRA_AGENT_TASK": layout.task_id,
+                    "ASENA_AGENT_TASK": layout.task_id,
                 },
             )
             self.sandbox = oc.Sandbox.workspace_write  # laptop dry run: scratch only, no network
@@ -643,7 +643,7 @@ def run(args) -> int:
 def _detach(argv: list[str]) -> int:
     import subprocess
 
-    root = Path(os.environ.get("CAPRA_AGENT_ROOT", "~/capra_agent")).expanduser()
+    root = Path(os.environ.get("ASENA_AGENT_ROOT", "~/asena_agent")).expanduser()
     for i, a in enumerate(argv):
         if a == "--root" and i + 1 < len(argv):
             root = Path(argv[i + 1]).expanduser()
@@ -692,7 +692,7 @@ def preflight(args) -> str | None:
             "pass --codex-bin"
         )
     if getattr(args, "jail_user", ""):
-        return harness.jail_preflight(args.jail_user, getattr(args, "jail_group", "") or "capra")
+        return harness.jail_preflight(args.jail_user, getattr(args, "jail_group", "") or "asena")
     return None
 
 
@@ -703,7 +703,7 @@ def main() -> int:
     ap.add_argument("--task", default="")
     ap.add_argument("--task-id", default="")
     ap.add_argument("--resume", default="", help="task id whose Codex thread to reopen")
-    ap.add_argument("--root", default=os.environ.get("CAPRA_AGENT_ROOT", "~/capra_agent"))
+    ap.add_argument("--root", default=os.environ.get("ASENA_AGENT_ROOT", "~/asena_agent"))
     ap.add_argument("--device", default="http://127.0.0.1:5580")
     ap.add_argument("--events-sub", default="tcp://127.0.0.1:5581")
     ap.add_argument("--model", default=DEFAULT_MODEL)
@@ -716,16 +716,16 @@ def main() -> int:
         help="the codex binary; default: the runtime bundled with the openai-codex SDK",
     )
     ap.add_argument("--jail-user", default="")
-    ap.add_argument("--jail-group", default="capra")
+    ap.add_argument("--jail-group", default="asena")
     ap.add_argument(
         "--python-bin",
         default=sys.executable,
-        help="the runtime venv's python; its bin/ leads the jailed PATH (numpy, PIL, mujoco, capra "
+        help="the runtime venv's python; its bin/ leads the jailed PATH (numpy, PIL, mujoco, asena "
         "package)",
     )
     ap.add_argument(
         "--codex-home",
-        default="/srv/capra_agent/codex_home",
+        default="/srv/asena_agent/codex_home",
         help="CODEX_HOME for the jailed user (its auth.json and config.toml)",
     )
     ap.add_argument(
@@ -740,7 +740,7 @@ def main() -> int:
         metavar="KEY=TOML",
         help="extra `--config` for the runtime (repeatable), e.g. features.code_mode_host=false",
     )
-    ap.add_argument("--gate-token-file", default="~/.capra/gate_token")
+    ap.add_argument("--gate-token-file", default="~/.asena/gate_token")
     ap.add_argument("--verdict-timeout-s", type=float, default=900.0)
     ap.add_argument("--reflection-timeout-s", type=float, default=600.0)
     ap.add_argument("--detach", action="store_true")

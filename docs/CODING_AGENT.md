@@ -52,12 +52,12 @@ map render finds a frame error in one round.
 
 The boundary is the operating system, not the tool list:
 
-- The agent's Bash runs as its own UNIX user, `capra-agent`, through `sudo -n` and a seccomp exec
-  wrapper (`scripts/g1/jail/capra_agent_exec.c`). The wrapper denies raw CAN and packet sockets,
+- The agent's Bash runs as its own UNIX user, `asena-agent`, through `sudo -n` and a seccomp exec
+  wrapper (`scripts/g1/jail/asena_agent_exec.c`). The wrapper denies raw CAN and packet sockets,
   io_uring and namespaces.
 - A per-user egress firewall allows only the device server (`127.0.0.1:5580`) and the model-API proxy
   (`127.0.0.1:3128`). The proxy (`scripts/coding_agent/api_proxy.py`) allows only the model API hosts.
-- The agent cannot read `~/.capra/gate_token`. So, with full Bash, it can **propose, but it can never
+- The agent cannot read `~/.asena/gate_token`. So, with full Bash, it can **propose, but it can never
   run a proposal, turn ARM on, reset the map or remove a brake.** Every GO verb needs the token at the
   facade and at the drive. HALT stays open to the agent.
 - rlimits cap the jailed user's processes (1024) and open files (4096). The jail sets no memory
@@ -81,7 +81,7 @@ platform code read-only, and every motion still needs a GO.
 The agent's code and figures go into the bag:
 
 1. **Location.** The system prompt names a scratch directory per task
-   (`/srv/capra_agent/scratch/<task_id>/`). The process starts with `cwd` and `TMPDIR` set to it, so
+   (`/srv/asena_agent/scratch/<task_id>/`). The process starts with `cwd` and `TMPDIR` set to it, so
    `tempfile` and matplotlib land there.
 2. **Time-aligned artifacts.** After every Write, Edit, Read or Bash, a hook publishes an artifact
    record on the `/operator/events` stream. The recorder records this stream. A file record holds
@@ -90,9 +90,9 @@ The agent's code and figures go into the bag:
    looked at, next to the pose and the scan of the robot at that instant. The bag replay of the deck
    (`/bags/`) shows these rows.
 3. **The transcript.** The agent harness writes the transcript to
-   `/srv/capra_agent/transcripts/<task_id>.md`.
+   `/srv/asena_agent/transcripts/<task_id>.md`.
 
-The workspace (`/srv/capra_agent/workspace`: the notes, `normal.md`, the skills) carries over
+The workspace (`/srv/asena_agent/workspace`: the notes, `normal.md`, the skills) carries over
 between tasks. Its own git commits it after each task. The day-zero workspace is
 `refs/workspace_template/`.
 
@@ -101,7 +101,7 @@ between tasks. Its own git commits it after each task. The day-zero workspace is
 ### 5.1 The robot model (read-only, `refs/robot/`)
 
 - The Menagerie G1 MJCF with the YAM grippers (`g1_with_yam.xml`, built by
-  `capra/device/robot_model.py`).
+  `asena/device/robot_model.py`).
 - The 27-DoF GR00T `g1_puppet.xml`: the joint set of SONIC.
 - `backends/g1_mujoco/g1_joints.py`: the Unitree motor order equals the MuJoCo hinge order, so the
   live joint vector maps by name.
@@ -137,7 +137,7 @@ grasp_look grasp_plan grasp_post halt say listen escalate
 
 The nine `twin_*` tools join them if the unit carries the twin flags (toolset `raw+twin`, 26 tools).
 The head, gripper and grasp tools are in the list only where their wires exist in the configuration.
-They refuse while their units are down. `capra/device/server.py` (`build_toolbox`, `tool_names`)
+They refuse while their units are down. `asena/device/server.py` (`build_toolbox`, `tool_names`)
 builds the list.
 
 - `goto(x, y, arrival_m, timeout_s)` and `walk(waypoints)` propose a walk: one card per leg of up
@@ -160,9 +160,9 @@ The APIs for the agent's own code:
 
 - The device HTTP API on loopback: `/raw/*`, `/tool/{name}`, `/tools`.
 - The same tools over MCP (`/mcp`).
-- `capra.device.client.Robot`.
+- `asena.device.client.Robot`.
 - `numpy`, `matplotlib` and `mujoco` in the sandbox. There is no OpenCV on the Thor: the lens model
-  of the head camera is numpy (`capra.sensors.oak_geometry`).
+  of the head camera is numpy (`asena.sensors.oak_geometry`).
 
 ### 5.4 Never reachable
 

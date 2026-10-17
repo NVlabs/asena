@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Talk to a gripper service by hand, on the Thor. The token-gated verbs read the gate
-token from ~/.capra/gate_token; the stop tiers and reads need none.
+token from ~/.asena/gate_token; the stop tiers and reads need none.
 
     gripper_ctl.py right state
     gripper_ctl.py right home                       # opens to the open stop (motion)
@@ -43,7 +43,7 @@ def main(argv=None) -> int:
     ap.add_argument("--width-mm", type=float)
     ap.add_argument("--w-stroke-mm", type=float)
     ap.add_argument("--yes", action="store_true", help="calibrate: the jaws are clear")
-    ap.add_argument("--token-file", default="~/.capra/gate_token")
+    ap.add_argument("--token-file", default="~/.asena/gate_token")
     a = ap.parse_args(argv)
     token = None
     if a.verb in GATED:

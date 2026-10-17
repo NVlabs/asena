@@ -22,9 +22,9 @@ import pytest
 sys.path.insert(0, os.path.dirname(__file__))
 from fakes import FakeEndpoint, FakeEvents  # noqa: E402
 
-from capra.device.config import DeviceConfig  # noqa: E402
-from capra.device.server import RAW_STALE_S, build_app, build_toolbox, tool_names  # noqa: E402
-from capra.device.tap import WireTap  # noqa: E402
+from asena.device.config import DeviceConfig  # noqa: E402
+from asena.device.server import RAW_STALE_S, build_app, build_toolbox, tool_names  # noqa: E402
+from asena.device.tap import WireTap  # noqa: E402
 
 RAWNAV_TOOLS = {
     "pano",
@@ -244,8 +244,8 @@ def test_raw_pano_is_the_wire_frame_untouched_and_falls_back_to_the_facade():
 async def test_walk_proposes_the_agents_line_through_the_campaign_and_reads_the_outcome():
     """Walk is goto with the agent's own corridor — the same nav_campaign proposal on the
     probe port, the same wait on the person's card, never a GO from here."""
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_toolbox, tool_names
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_toolbox, tool_names
 
     box = build_toolbox(DeviceConfig(events_pub="", toolset="raw"))
     assert "walk" in tool_names(box)

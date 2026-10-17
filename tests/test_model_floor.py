@@ -20,7 +20,7 @@ import pytest
 
 mujoco = pytest.importorskip("mujoco")
 REPO = Path(__file__).resolve().parents[1]
-from capra.device import upper_body as ub  # noqa: E402
+from asena.device import upper_body as ub  # noqa: E402
 
 MODEL = REPO / ub.DEFAULT_MODEL
 needs_model = pytest.mark.skipif(not MODEL.exists(), reason="Menagerie G1 model not fetched")
@@ -156,7 +156,7 @@ def test_a_box_standing_on_the_floor_has_its_bottom_on_the_soles():
 
 @needs_model
 def test_a_twin_object_reaches_the_validator_at_its_height_above_the_soles():
-    from capra.device.twin import to_validator_scene
+    from asena.device.twin import to_validator_scene
 
     twin = {
         "objects": [

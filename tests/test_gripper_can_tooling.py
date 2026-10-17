@@ -71,7 +71,7 @@ def test_register_reply_is_never_mistaken_for_feedback():
 
 
 # The dongle serials are this robot's, so the code reads them from the environment (or
-# ~/.capra/grippers.json). The tests give each side the serial it had when the rules were
+# ~/.asena/grippers.json). The tests give each side the serial it had when the rules were
 # first generated, so every generated text below is the one the Thor has installed.
 SERIALS = {"right": "003C005C594E501820313332", "left": "00510031594E501820313332"}
 
@@ -79,14 +79,14 @@ SERIALS = {"right": "003C005C594E501820313332", "left": "00510031594E50182031333
 @pytest.fixture(autouse=True)
 def _dongle_serials(monkeypatch):
     for side, serial in SERIALS.items():
-        monkeypatch.setenv(f"CAPRA_GRIPPER_SERIAL_{side.upper()}", serial)
+        monkeypatch.setenv(f"ASENA_GRIPPER_SERIAL_{side.upper()}", serial)
 
 
 def test_the_serial_comes_from_the_environment_then_the_file(monkeypatch, tmp_path):
     f = tmp_path / "grippers.json"
     f.write_text('{"right": "FILE0001", "left": "FILE0002"}')
     assert dmcan.gripper_serial("right", path=f) == SERIALS["right"]
-    monkeypatch.delenv("CAPRA_GRIPPER_SERIAL_RIGHT")
+    monkeypatch.delenv("ASENA_GRIPPER_SERIAL_RIGHT")
     assert dmcan.gripper_serial("right", path=f) == "FILE0001"
     assert dmcan.gripper_serial("left", env={}, path=f) == "FILE0002"
 
@@ -94,14 +94,14 @@ def test_the_serial_comes_from_the_environment_then_the_file(monkeypatch, tmp_pa
 def test_an_unset_serial_is_a_clear_refusal_not_a_guess(monkeypatch, tmp_path):
     with pytest.raises(dmcan.SerialUnset) as e:
         dmcan.gripper_serial("left", env={}, path=tmp_path / "absent.json")
-    assert "CAPRA_GRIPPER_SERIAL_LEFT" in str(e.value) and "absent.json" in str(e.value)
+    assert "ASENA_GRIPPER_SERIAL_LEFT" in str(e.value) and "absent.json" in str(e.value)
     for bad in ('x"; rm -rf /', "abc", "a" * 65):
         with pytest.raises(ValueError):
-            dmcan.gripper_serial("right", env={"CAPRA_GRIPPER_SERIAL_RIGHT": bad})
+            dmcan.gripper_serial("right", env={"ASENA_GRIPPER_SERIAL_RIGHT": bad})
     with pytest.raises(KeyError):
         dmcan.gripper_serial("middle", env={})
     # the generators refuse rather than write a rule that pins no dongle
-    monkeypatch.delenv("CAPRA_GRIPPER_SERIAL_RIGHT")
+    monkeypatch.delenv("ASENA_GRIPPER_SERIAL_RIGHT")
     monkeypatch.setattr(dmcan, "SERIALS_FILE", tmp_path / "absent.json")
     for gen in (dmcan.udev_rules, dmcan.can_up_helper):
         with pytest.raises(dmcan.SerialUnset):
@@ -630,7 +630,7 @@ def test_coexistence_flags_a_dongle_without_its_name(monkeypatch, tmp_path, ifac
 
 def test_without_serials_the_rules_are_checked_by_name_and_it_says_so(monkeypatch, tmp_path):
     for side in SERIALS:
-        monkeypatch.delenv(f"CAPRA_GRIPPER_SERIAL_{side.upper()}")
+        monkeypatch.delenv(f"ASENA_GRIPPER_SERIAL_{side.upper()}")
     monkeypatch.setattr(dmcan, "SERIALS_FILE", tmp_path / "absent.json")
     ours = 'SUBSYSTEM=="net", ATTRS{serial}=="whatever", NAME="can_right"\n'
     hits = stars(coexistence(monkeypatch, tmp_path, rules={

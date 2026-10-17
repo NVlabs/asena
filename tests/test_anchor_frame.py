@@ -20,7 +20,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backends/g1_mujoco"))
 from nav_facade import NavFacade  # noqa: E402
 
-from capra.nav.geometry import frames  # noqa: E402
+from asena.nav.geometry import frames  # noqa: E402
 
 
 def T(xy, anchor, cur):
@@ -105,7 +105,7 @@ def test_yaw_delta_wraps_rather_than_accumulating() -> None:
     assert abs(out[0, 1]) < 0.05
 
 
-# --- the tag itself, which is the point of capra.nav.geometry.frames -----------------
+# --- the tag itself, which is the point of asena.nav.geometry.frames -----------------
 
 def test_transform_REFUSES_a_cloud_that_is_not_body_framed() -> None:
     """The whole reason frames.Framed exists.
@@ -129,7 +129,7 @@ def test_require_passes_through_the_matching_frame() -> None:
 
 def test_obstacle_cloud_declares_the_frame_it_produces() -> None:
     """lidar_obstacles levels and lifts about the CURRENT pose, so BODY."""
-    from capra.nav.map.lidar_obstacles import ObstacleCloud
+    from asena.nav.map.lidar_obstacles import ObstacleCloud
     c = ObstacleCloud(xy=np.empty((0, 2)))
     assert c.frame == frames.BODY
     assert c.framed().frame == frames.BODY

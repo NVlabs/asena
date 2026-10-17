@@ -1,5 +1,5 @@
-""": the head camera's picture and pins (capra/device/head_view.py), and the
-head_look tool that shows them (capra/device/tools.py).
+""": the head camera's picture and pins (asena/device/head_view.py), and the
+head_look tool that shows them (asena/device/tools.py).
 
 The window math must be exact, because the agent reads a pixel off the rulers and hands it to
 point_to_3d: a dot read off the ATTACHED picture (_attach's JPEG q80 included) has to map back to
@@ -38,11 +38,11 @@ from PIL import Image  # noqa: E402
 sys.path.insert(0, os.path.dirname(__file__))
 from fakes import FakeEndpoint, FakeEvents  # noqa: E402
 
-from capra.device import head_view as hv  # noqa: E402
-from capra.device.tools import Toolbox  # noqa: E402
-from capra.sensors import head_oak_calib as hoc  # noqa: E402
-from capra.sensors import oak_geometry as og  # noqa: E402
-from capra.sensors.oak import OAK_DIST  # noqa: E402
+from asena.device import head_view as hv  # noqa: E402
+from asena.device.tools import Toolbox  # noqa: E402
+from asena.sensors import head_oak_calib as hoc  # noqa: E402
+from asena.sensors import oak_geometry as og  # noqa: E402
+from asena.sensors.oak import OAK_DIST  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -680,7 +680,7 @@ def test_head_view_imports_without_mujoco():
         "import sys\n"
         "for m in ('cv2', 'mujoco'):\n"
         "    sys.modules[m] = None\n"
-        "import capra.device.head_view\n"
+        "import asena.device.head_view\n"
         "print('ok')\n"
     )
     out = subprocess.run(
@@ -763,9 +763,9 @@ def _offer(
 def _look_box(tmp_path: Path, oak_wire: bool = True, depth_wire: bool = True):
     """The raw arm as build_toolbox makes it, with a hand-fed tap (wires configured, never
     started), the calibration slot in tmp and the agent's scratch in tmp."""
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_toolbox
-    from capra.device.tap import WireTap
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_toolbox
+    from asena.device.tap import WireTap
 
     box = build_toolbox(DeviceConfig(events_pub="", toolset="raw"))
     box.probe, box.main = FakeEndpoint({}), FakeEndpoint({})
@@ -776,7 +776,7 @@ def _look_box(tmp_path: Path, oak_wire: bool = True, depth_wire: bool = True):
         oak_wire="tcp://127.0.0.1:1" if oak_wire else None,
         oak_depth_wire="tcp://127.0.0.1:2" if depth_wire else None,
     )
-    box.head_calib_path = str(tmp_path / "head_oak_calib.json")  # never the real ~/.capra
+    box.head_calib_path = str(tmp_path / "head_oak_calib.json")  # never the real ~/.asena
     (tmp_path / "scratch").mkdir(exist_ok=True)
     box.agent_scratch_root = str(tmp_path / "scratch")
     return box
@@ -1224,7 +1224,7 @@ async def test_each_look_saves_into_a_folder_of_its_own(tmp_path, _fresh_calib_c
 
 def test_the_save_folder_name_keeps_only_safe_letters_of_the_run():
     """The run is the wire's text: it never makes a path of the folder name."""
-    from capra.device.tools import _head_save_dir
+    from asena.device.tools import _head_save_dir
 
     assert _head_save_dir(_pin(3, run="../../etc")) == "frame_3_etc"
     assert _head_save_dir(_pin(3, run="ab/cd-ef_gh")) == "frame_3_abcd-ef_"
@@ -1233,7 +1233,7 @@ def test_the_save_folder_name_keeps_only_safe_letters_of_the_run():
 
 
 async def test_head_look_emits_the_pinned_jpeg_as_an_artifact_event(tmp_path):
-    from capra.device.events import EventPublisher
+    from asena.device.events import EventPublisher
 
     class Lane(EventPublisher):
         """The real publisher, socketless, keeping what it stamped."""
@@ -1439,7 +1439,7 @@ needs_model = pytest.mark.skipif(
 async def test_twin_upper_body_record_dir_is_the_one_scratch_rule(tmp_path, monkeypatch):
     """twin_upper_body(record_dir) checked and opened its directory by name on its own: it now goes through _scratch_dir, so the swap after the
     check writes nothing outside, and a directory outside is said in the same words."""
-    from capra.device.upper_body import SONIC_IDLE
+    from asena.device.upper_body import SONIC_IDLE
 
     idle = list(SONIC_IDLE)
 
@@ -1490,9 +1490,9 @@ async def test_twin_upper_body_record_dir_is_the_one_scratch_rule(tmp_path, monk
 
 
 def test_head_tools_ride_the_rawnav_lane_only_and_only_with_an_oak_wire():
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_toolbox, tool_names
-    from capra.device.tools import HEAD_TOOLS, LANE_TOOLS, TWIN_TOOLS
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_toolbox, tool_names
+    from asena.device.tools import HEAD_TOOLS, LANE_TOOLS, TWIN_TOOLS
 
     assert HEAD_TOOLS == {"head_look", "point_to_3d"} and HEAD_TOOLS <= LANE_TOOLS
     for name in sorted(HEAD_TOOLS):  # both are tools: public coroutines of the Toolbox
@@ -1525,7 +1525,7 @@ def test_mcp_head_look_returns_exactly_one_image_block(tmp_path):
     pytest.importorskip("mcp")
     from starlette.testclient import TestClient
 
-    from capra.device.server import build_app
+    from asena.device.server import build_app
 
     box = _look_box(tmp_path)
     _offer(box.tap, 21, time.time() - 0.2, depth=True)  # fresh; the look falls back to it
@@ -1567,9 +1567,9 @@ def test_head_tool_docstrings_and_refusals_name_no_withheld_tool():
 
     from test_no_tool_name_leaks import NEVER_NAME, _hits
 
-    from capra.device import tools as tl
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_toolbox, tool_names
+    from asena.device import tools as tl
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_toolbox, tool_names
 
     served = set(tool_names(build_toolbox(DeviceConfig(events_pub="", toolset="raw"))))
     withheld = set(NEVER_NAME) - served

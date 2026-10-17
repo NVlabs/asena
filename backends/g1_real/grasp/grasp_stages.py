@@ -2,7 +2,7 @@
 """From a grasp candidate to a stage chain the platform accepts: PRE-GRASP, SLIDE IN, close, LIFT,
 CARRY.
 
-The arm half of grasp_plan.py. It needs mujoco and capra.device.upper_body (the platform's model,
+The arm half of grasp_plan.py. It needs mujoco and asena.device.upper_body (the platform's model,
 its trajectory builder, its validator and its contact rules); the candidates, the desk and the
 corrections come from grasp_candidates.py. Ported from the first grasp session's planner so that it plans ANY candidate — GraspGenX's or the geometric fallback's — the
 same way:
@@ -184,7 +184,7 @@ FINGERS_GEOM = "real_{side}_fingers"
 
 
 def _ub():
-    from capra.device import upper_body as ub
+    from asena.device import upper_body as ub
 
     return ub
 

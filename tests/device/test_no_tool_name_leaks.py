@@ -10,7 +10,7 @@ The agent-visible surfaces, exhaustively:
   2. refs/ — the told-surface the read gate allows (brief, frames,
      missions, the workspace template that seeds day-zero notes);
   3. the brief the harness preamble (scripts/coding_agent/preamble.py) builds;
-  4. the jail-staged client (capra/device/client.py): its PUBLIC attribute
+  4. the jail-staged client (asena/device/client.py): its PUBLIC attribute
      names and docstrings — an agent can dir() it, and a name there reads as
      a method the facade serves.
 
@@ -26,9 +26,9 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from fakes import FakeEndpoint, FakeEvents  # noqa: E402
 
-from capra.device.config import DeviceConfig  # noqa: E402
-from capra.device.server import build_toolbox, tool_names  # noqa: E402
-from capra.device.tools import Toolbox  # noqa: E402
+from asena.device.config import DeviceConfig  # noqa: E402
+from asena.device.server import build_toolbox, tool_names  # noqa: E402
+from asena.device.tools import Toolbox  # noqa: E402
 
 REPO = os.path.join(os.path.dirname(__file__), "..", "..")
 
@@ -161,9 +161,9 @@ def test_everything_the_read_gate_allows_is_scanned():
 
 
 def test_the_jail_staged_library_never_names_a_withheld_tool():
-    """The jail stages capra/nav/geometry/equirect.py and the client into
-    /srv/capra/bin — the agent can read either."""
-    staged = ["capra/device/client.py", "capra/nav/geometry/equirect.py"]
+    """The jail stages asena/nav/geometry/equirect.py and the client into
+    /srv/asena/bin — the agent can read either."""
+    staged = ["asena/device/client.py", "asena/nav/geometry/equirect.py"]
     for rel in staged:
         text = open(os.path.join(REPO, rel), encoding="utf-8").read()
         hits = _hits(text, NEVER_NAME)
@@ -174,7 +174,7 @@ def test_the_jail_client_exposes_only_the_arm_invariant_core():
     """An agent that dir()s Robot must learn no name the facade does not
     serve. The client's public surface is the generic call() plus the raw
     sensor reads — nothing else."""
-    from capra.device import client as cl
+    from asena.device import client as cl
     public = {n for n in dir(cl.Robot) if not n.startswith("_")}
     allowed = {"call", "raw_grid", "raw_pano", "base",
                "timeout_s",
@@ -187,7 +187,7 @@ def test_the_jail_client_exposes_only_the_arm_invariant_core():
     assert not extras, (f"Robot exposes {sorted(extras)} — named wrappers "
                         "teach tool names the arm may withhold; call() is "
                         "the generic path")
-    src = open(os.path.join(REPO, "capra/device/client.py"),
+    src = open(os.path.join(REPO, "asena/device/client.py"),
                encoding="utf-8").read()
     hits = _hits(src, NEVER_NAME)
     assert not hits, f"client.py mentions {hits}"
@@ -199,7 +199,7 @@ def test_the_client_dispatches_generically_without_becoming_an_oracle():
     platform fault. Generic __getattr__ dispatch does that — but it must
     NOT become an oracle: a WITHHELD name and a name that NEVER EXISTED
     must fail identically."""
-    from capra.device.client import DeviceError, Robot
+    from asena.device.client import DeviceError, Robot
     r = Robot(base="http://127.0.0.1:59999")     # nothing listening
     kinds = {}
     for name in ("views", "look_closer", "never_a_tool_at_all"):

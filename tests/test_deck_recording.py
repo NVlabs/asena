@@ -14,12 +14,12 @@ from fastapi.testclient import TestClient
     ("camera-host:6501", "tcp://depth-host:6503"),
 ])
 def test_rec_passes_the_configured_oak_endpoints(monkeypatch, tmp_path, oak_pub, oak_depth_pub):
-    monkeypatch.setenv("CAPRA_VIEWER_TAPS", "0")
-    from capra.web import g1_real_viewer as viewer
+    monkeypatch.setenv("ASENA_VIEWER_TAPS", "0")
+    from asena.web import g1_real_viewer as viewer
 
     tap = SimpleNamespace(_host="robot-host")
     app = viewer.build_app(tap, oak_pub=oak_pub, oak_depth_pub=oak_depth_pub)
-    monkeypatch.setattr(viewer, "__file__", str(tmp_path / "capra/web/g1_real_viewer.py"))
+    monkeypatch.setattr(viewer, "__file__", str(tmp_path / "asena/web/g1_real_viewer.py"))
     calls = []
 
     def start(argv, **kwargs):

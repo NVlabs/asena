@@ -8,7 +8,7 @@ whole rendered world upside down AND silently corrupts the slam_map grid
 (the bridge's floor/band/height math is z-down-specific).
 
 The two outcomes differ by a rotation of pi about x — the same involution as
-capra.nav.slam_frame's FLU flip: (x, -y, -z). This module is the pure math;
+asena.nav.slam_frame's FLU flip: (x, -y, -z). This module is the pure math;
 the bridge detects the landed orientation once from early registered scans
 (the floor dominates returns on this mount, so the median z sits at ~+0.5 in
 the canonical frame and ~-0.5 when the init landed z-up) and, when flipped,

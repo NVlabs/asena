@@ -21,7 +21,7 @@ the gripper telemetry on :5576/:5578: it is two-part `[topic, json]` with no pay
 | 5565 | facade plan PUB | the `facade` unit |
 | 5566 | facade probe REP (`PROBE_OK`) | the `facade` unit |
 | 5568 | facade nav ROUTER (`NAV_WRITE`) | the `facade` unit |
-| `ipc:///tmp/capra-g1-nav.sock` | facade agent socket (full dispatch) | the `facade` unit |
+| `ipc:///tmp/asena-g1-nav.sock` | facade agent socket (full dispatch) | the `facade` unit |
 | 5570 / 5571 | camera REP / camera PUB | the `theta` or `insta` unit |
 | 5573 | body PUB | the drive |
 | 5575 / 5576 | right gripper REP / PUB | `gripper_server.py right` |
@@ -56,7 +56,7 @@ The SLAM-lane bridge adds these topics. They are absent if `stream_server` owns 
 | `slam_scan` | `{t, n, fmt:"f32x3", frame:"slam_raw"}` | float32 (N,3) registered scan, decimated to ≤1500 points, in the **RAW map frame** |
 | `slam_map` | `{t, res, half, n, floor_z, planes:4, pose:[x,y] RAW, path:[[x,y]...] RAW}` | **4 concatenated uint8 (n,n) planes**: hit counts (the obstacle band), seen counts (any return), the height of the top of the structure above the floor in **decimeters**, and the height of its underside in decimeters (0 = no data). Readers index the planes by size, so a reader of the first two or three planes still works |
 
-**Frame rule:** convert anything in the RAW map frame to FLU with `capra.nav.slam_frame`. The
+**Frame rule:** convert anything in the RAW map frame to FLU with `asena.nav.slam_frame`. The
 conversion is `(x,-y,-z)` with the yaw negated. Never inline this conversion.
 
 ## :5571, the camera wire (owner: the `theta` or `insta` unit, stream_server --theta | --insta)
@@ -141,7 +141,7 @@ The frames are two-part `[topic, json]`, bound on 127.0.0.1:
 - A consumer that merges both sides keys the topic as `gripper:<side>` (the device server's
   tap).
 - REP:5575 (right) /:5577 (left). Tokenless verbs: `get_state`, `ping`, `stop`, `halt`,
-  `kill`, `release`. Token-gated verbs (`~/.capra/gate_token`): `home`, `calibrate`, `open`,
+  `kill`, `release`. Token-gated verbs (`~/.asena/gate_token`): `home`, `calibrate`, `open`,
   `close`, `reset`. The drive's `--grippers` link is the gateway of this REP.
 - **The drive's gateway (:5562).** The verb `gripper` (token-gated) takes
   `{side, verb: home | calibrate | open | close | reset, width_mm? (open), hold_nm? (0.05..0.5) and expect_width_mm? (close), confirm_clear: true and w_stroke_mm? (calibrate)}`.
@@ -360,7 +360,7 @@ carries `job.phase`, `keep_left_s` and `grippers`.
 - `:5564`: the supervisor REP (`start/stop/restart/status/tail {name}`).
 - `:5580` / `:5581`: the device server's HTTP and MCP, and its events PUB. `/tools`, `/tool/{name}`
   and `/mcp` carry no token: every tool only reads or proposes. `/raw/*` is open on loopback, and a
-  caller from the network needs the token (`?token=` or the `X-Capra-Token` header).
+  caller from the network needs the token (`?token=` or the `X-Asena-Token` header).
 - `:5565`: the facade plan PUB (`plan` decisions and live frames).
 - `:5566`: the facade probe **REP**. It refuses every verb that is not in `PROBE_OK`:
   `nav_upper_body`, `nav_gripper`, `nav_upper_body_pose`, `set_lane`, `nav_plan_goal`, `get_state`,
@@ -370,7 +370,7 @@ carries `job.phase`, `keep_left_s` and `grippers`.
 - `:5568`: the facade nav **ROUTER**. It refuses every verb that is not in `NAV_WRITE`:
   `nav_set_goal`, `nav_tick`, `nav_abandon`, `nav_state`, `nav_leg`, `nav_campaign_go`, `nav_halt`,
   `reset_map`, `lidar_floor_align`.
-- `ipc:///tmp/capra-g1-nav.sock`: the facade agent socket (full dispatch, no allowlist). This is
+- `ipc:///tmp/asena-g1-nav.sock`: the facade agent socket (full dispatch, no allowlist). This is
   why the token boundary exists. `--socket-tcp` adds a loopback TCP port. It is off by default.
 - `:5662`: the twin drive REP. It speaks the drive's protocol, and it never moves a SONIC that
   listens on a real interface (`backends/g1_real/sonic/twin_guard.py`).
@@ -378,7 +378,7 @@ carries `job.phase`, `keep_left_s` and `grippers`.
 ### Capability token
 
 Escalation requires authentication. De-escalation is always open. The real stack passes
-`--auth-token-file` with `~/.capra/gate_token`. `just groot-up` generates and prints this token.
+`--auth-token-file` with `~/.asena/gate_token`. `just groot-up` generates and prints this token.
 With the token file set, the facade requires `params.token` on EVERY socket for the
 `TOKEN_REQUIRED` verbs: `nav_set_goal`, `nav_tick`, `nav_leg`, `nav_campaign_go`, `reset_map`,
 `lidar_floor_align`.

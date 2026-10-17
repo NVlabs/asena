@@ -46,11 +46,11 @@ def _sh(cmd: list[str], timeout: float = 30.0) -> tuple[int, str, str]:
 #: not change one byte on the robot, and a drift check that cries DIRTY over
 #: unrelated open work gets ignored. The `_groot-stamp` recipe scopes its
 #: `dirty` the same way.
-SYNCED_PATHS = ("capra", "backends/g1_real", "backends/g1_mujoco",
+SYNCED_PATHS = ("asena", "backends/g1_real", "backends/g1_mujoco",
                 "scripts/g1", "scripts/eval", "scripts/coding_agent", "refs")
 
-#: the Thor workspace (CAPRA_HOME) and the repo in it (CAPRA_ROOT), as the recipes read them
-CAPRA_HOME = os.environ.get("CAPRA_HOME", "/home/unitree/capra")
+#: the Thor workspace (ASENA_HOME) and the repo in it (ASENA_ROOT), as the recipes read them
+ASENA_HOME = os.environ.get("ASENA_HOME", "/home/unitree/asena")
 
 
 def local_head(repo: str = ".") -> tuple[str, bool]:
@@ -102,7 +102,7 @@ def check_running(host: str, root: str) -> tuple[bool, str]:
 
     TWO TRAPS:
 
-    * `pgrep -f capra.device.server` MATCHES ITS OWN ssh command line,
+    * `pgrep -f asena.device.server` MATCHES ITS OWN ssh command line,
       because the pattern is right there in the command being run. The
       bracket trick ([c]apra) makes the pattern not match the literal
       text of itself. The same self-match makes a `pkill -f` kill the
@@ -132,11 +132,11 @@ def check_running(host: str, root: str) -> tuple[bool, str]:
     # every long-running unit that loads synced code is listed: one left
     # out — the deck, the facade (the safety-ladder holder!), the drive
     # server, a sensor lane — is invisible to the staleness check entirely
-    UNIT_TREES = {"capra.device.server": ("capra", "refs"),
+    UNIT_TREES = {"asena.device.server": ("asena", "refs"),
                   "stack_supervisor": ("backends/g1_real",
                                        "backends/g1_mujoco"),
-                  "g1_real_viewer": ("capra",),
-                  "nav_facade": ("backends/g1_mujoco", "capra"),
+                  "g1_real_viewer": ("asena",),
+                  "nav_facade": ("backends/g1_mujoco", "asena"),
                   "drive_server": ("backends/g1_real",),
                   "stream_server": ("backends/g1_real",)}
     trees, units, synced = {}, {}, None
@@ -174,7 +174,7 @@ def check_running(host: str, root: str) -> tuple[bool, str]:
         """the unit, not the interpreter path — 'which process is stale'
         must be answerable from the verdict line (a bare '2 of 4' count
         sends the human to the robot to find out which pair is stale)"""
-        for tag in ("capra.device.server", "stack_supervisor",
+        for tag in ("asena.device.server", "stack_supervisor",
                     "g1_real_viewer", "nav_facade", "drive_server",
                     "stream_server"):
             if tag in cmd:
@@ -209,10 +209,10 @@ def check_running(host: str, root: str) -> tuple[bool, str]:
                   "started after the sync")
 
 
-#: the facade's read-only probe (capra/device/config.py facade_probe)
+#: the facade's read-only probe (asena/device/config.py facade_probe)
 FACADE_PROBE = "tcp://127.0.0.1:5566"
-#: the runtime venv's python on the Thor (CAPRA_PY, as the recipes read it)
-THOR_PY = os.environ.get("CAPRA_PY", f"{CAPRA_HOME}/.venv/bin/python")
+#: the runtime venv's python on the Thor (ASENA_PY, as the recipes read it)
+THOR_PY = os.environ.get("ASENA_PY", f"{ASENA_HOME}/.venv/bin/python")
 
 
 def check_guard(host: str) -> tuple[bool, str]:
@@ -276,10 +276,10 @@ def check_mode(host: str) -> tuple[bool, str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--host", default=os.environ.get("CAPRA_THOR_HOST", "thor"),
-                    help="the Thor's ssh alias (default: CAPRA_THOR_HOST, else thor)")
-    ap.add_argument("--root", default=os.environ.get("CAPRA_ROOT", f"{CAPRA_HOME}/Capra"),
-                    help="the repo on the Thor (default: CAPRA_ROOT, else $CAPRA_HOME/Capra)")
+    ap.add_argument("--host", default=os.environ.get("ASENA_THOR_HOST", "thor"),
+                    help="the Thor's ssh alias (default: ASENA_THOR_HOST, else thor)")
+    ap.add_argument("--root", default=os.environ.get("ASENA_ROOT", f"{ASENA_HOME}/asena"),
+                    help="the repo on the Thor (default: ASENA_ROOT, else $ASENA_HOME/asena)")
     ap.add_argument("--repo", default=".")
     a = ap.parse_args()
 

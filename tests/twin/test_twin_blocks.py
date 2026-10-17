@@ -1,4 +1,4 @@
-"""capra.twin: the confirmed building blocks — camera conventions, view cutting, rays and
+"""asena.twin: the confirmed building blocks — camera conventions, view cutting, rays and
 projection round trips, registration, the floor fit, the column map, ray-box hits."""
 
 from __future__ import annotations
@@ -8,8 +8,8 @@ import math
 import numpy as np
 import pytest
 
-from capra.twin import camera as cam
-from capra.twin import geometry as geo
+from asena.twin import camera as cam
+from asena.twin import geometry as geo
 
 W, H = 2880, 1440
 

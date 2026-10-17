@@ -40,7 +40,7 @@ MIN_CORNERS = 10
 MAX_PNP_RMS_PX = 2.0
 
 # result.json's name for T_torso_cam_optical: p_torso = T @ [p_cam; 1]. The installed file keeps
-# it (capra.sensors.head_oak_calib.FRAME), and its loader refuses any other.
+# it (asena.sensors.head_oak_calib.FRAME), and its loader refuses any other.
 FRAME = "T_torso_link<-oak_cam_a_optical (OpenCV optical axes: x right, y down, z forward)"
 
 # Priors for the report (not used by the solve). OpenCV optical frame: x right, y down, z forward.

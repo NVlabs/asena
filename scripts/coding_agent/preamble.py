@@ -48,7 +48,7 @@ NORMAL_TOKENS = 1000
 def _est(text: str) -> int:
     """The repo's own estimator (tiktoken when present, char fallback) so
     the budget here means the same thing it means everywhere else."""
-    from capra.utils.helpers import estimate_message_tokens
+    from asena.utils.helpers import estimate_message_tokens
     return estimate_message_tokens({"role": "user", "content": text})
 
 

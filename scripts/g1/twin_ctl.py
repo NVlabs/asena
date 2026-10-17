@@ -63,7 +63,7 @@ def main() -> int:
     ap.add_argument("--add", action="store_true", help="set: add to the scene, do not replace")
     ap.add_argument("--out", default="/tmp/twin_view.png", help="render: where the PNG goes")
     ap.add_argument("--view", default="third", help="render: third | front | side | top | head")
-    ap.add_argument("--socket", default="ipc:///tmp/capra-simloop.sock")
+    ap.add_argument("--socket", default="ipc:///tmp/asena-simloop.sock")
     ap.add_argument("--timeout", type=float, default=5.0)
     a = ap.parse_args()
 

@@ -207,7 +207,7 @@ def test_abandon_a_leg_and_a_frame_flip_all_end_the_campaign():
 
 
 def test_the_deck_starts_a_campaign_not_a_leg():
-    html = (Path(__file__).resolve().parents[1] / "capra/web/static/g1_agent_deck.html").read_text()
+    html = (Path(__file__).resolve().parents[1] / "asena/web/static/g1_agent_deck.html").read_text()
     i = html.index("async function go()")
     body = html[i : html.index("\n}", i)]
     assert "if (p.campaign) r = await navCall('nav_campaign_go'" in body
@@ -579,7 +579,7 @@ def test_legs_are_two_metres_whatever_the_lane(monkeypatch):
     """A card every 2 m is the walk's safety; the 4 m leg is gone."""
     import time as _time
 
-    import capra.nav.planner.global_route as groute
+    import asena.nav.planner.global_route as groute
 
     assert NavFacade.CAMPAIGN_LEG_M_AGENT == 2.0
     assert not hasattr(NavFacade, "CAMPAIGN_LEG_M") and not hasattr(NavFacade, "_leg_len_m")
@@ -643,7 +643,7 @@ def test_a_doorway_on_the_route_is_walked_as_an_ordinary_leg(monkeypatch):
     """No automatic door pass. The doorway on the route is walked as an ordinary leg (its
     own card after the first), never a face-the-door turn plus a straight at the pelvis radius —
     that pass overshot a 1 m goal and turned the robot around."""
-    import capra.nav.planner.global_route as groute
+    import asena.nav.planner.global_route as groute
 
     assert not hasattr(NavFacade, "_thread_door") and not hasattr(groute, "find_gap")
     f, call, calls = _lane_loop_facade(

@@ -20,13 +20,13 @@ no motion.
 ## 1. What runs where
 
 ```
- the Mac                                      the Thor ($CAPRA_THOR_HOST)
+ the Mac                                      the Thor ($ASENA_THOR_HOST)
  ───────                                      ─────────────────────────────────────────
- this repo, just groot-grasp-*                $CAPRA_ROOT                           the mirror (rsync)
- ~/.capra/weights        ── grasp-sync ──▶    ~/.capra/weights                      SAM + GraspGenX weights, wheels, the YAM gripper
- ~/.capra/src/GraspGenX  ── grasp-sync ──▶    ~/.capra/src/GraspGenX                the upstream clone, unmodified
- ~/.capra/venvs/sam          SAM (MPS)        the runtime venv ($CAPRA_PY)          SAM and the planner; the installer never writes to it
- ~/.capra/venvs/graspgenx    GraspGenX (CPU)  $CAPRA_HOME/.venv_graspgenx           GraspGenX: made by the installer, on the runtime venv's torch
+ this repo, just groot-grasp-*                $ASENA_ROOT                           the mirror (rsync)
+ ~/.asena/weights        ── grasp-sync ──▶    ~/.asena/weights                      SAM + GraspGenX weights, wheels, the YAM gripper
+ ~/.asena/src/GraspGenX  ── grasp-sync ──▶    ~/.asena/src/GraspGenX                the upstream clone, unmodified
+ ~/.asena/venvs/sam          SAM (MPS)        the runtime venv ($ASENA_PY)          SAM and the planner; the installer never writes to it
+ ~/.asena/venvs/graspgenx    GraspGenX (CPU)  $ASENA_HOME/.venv_graspgenx           GraspGenX: made by the installer, on the runtime venv's torch
  grasp_plan.py  (numpy, OpenCV, mujoco)       device server :5580                   the looks (/raw/oak…) and the cards (/tool/upper_body)
  browser ──▶ http://<thor-ip>:8092/           the deck: one card per stage
 ```
@@ -42,20 +42,20 @@ the work. `backends/g1_real/grasp/README.md` is the manual of the files.
 
 ### 2.1 What you need on the Mac
 
-The weights and the GraspGenX clone live outside the repo, under `~/.capra/`. `just
+The weights and the GraspGenX clone live outside the repo, under `~/.asena/`. `just
 groot-grasp-sync` copies them to the Thor. The Thor needs no Hugging Face token.
 
 | Item | Where on the Mac | Where it comes from |
 |---|---|---|
-| SAM 2.1 base | `~/.capra/weights/sam2.1_b.pt` (162 MB) | The ultralytics assets release (`https://github.com/ultralytics/assets/releases`). `sam2.1_l.pt` is optional |
-| The GraspGenX source | `~/.capra/src/GraspGenX` | `https://github.com/NVlabs/GraspGenX`. The installer reads its torch pin from its `pyproject.toml` |
-| The GraspGenX checkpoints | `~/.capra/weights/graspgenx/graspgenx_checkpoints/release/{gen/epoch_736.pth, dis/epoch_1056.pth}` | The release checkpoints of GraspGenX (its README says where to get them) |
-| aarch64 wheels for GraspGenX's imports | `~/.capra/weights/graspgenx/wheelhouse_linux_aarch64_cp312/` | Optional. Without them, stage `ggx` stops, unless `GRASP_ALLOW_PYPI=1` on a Thor with internet |
-| The YAM gripper for GraspGenX | `~/.capra/weights/graspgenx/custom_grippers/x_grippers/yam_finray/` | Generated from this repo by `yam_graspgenx.py`. The sync script writes it |
-| SAM 3 (text prompts, optional) | `~/.capra/weights/sam3.pt` | Gated on Hugging Face (§6) |
+| SAM 2.1 base | `~/.asena/weights/sam2.1_b.pt` (162 MB) | The ultralytics assets release (`https://github.com/ultralytics/assets/releases`). `sam2.1_l.pt` is optional |
+| The GraspGenX source | `~/.asena/src/GraspGenX` | `https://github.com/NVlabs/GraspGenX`. The installer reads its torch pin from its `pyproject.toml` |
+| The GraspGenX checkpoints | `~/.asena/weights/graspgenx/graspgenx_checkpoints/release/{gen/epoch_736.pth, dis/epoch_1056.pth}` | The release checkpoints of GraspGenX (its README says where to get them) |
+| aarch64 wheels for GraspGenX's imports | `~/.asena/weights/graspgenx/wheelhouse_linux_aarch64_cp312/` | Optional. Without them, stage `ggx` stops, unless `GRASP_ALLOW_PYPI=1` on a Thor with internet |
+| The YAM gripper for GraspGenX | `~/.asena/weights/graspgenx/custom_grippers/x_grippers/yam_finray/` | Generated from this repo by `yam_graspgenx.py`. The sync script writes it |
+| SAM 3 (text prompts, optional) | `~/.asena/weights/sam3.pt` | Gated on Hugging Face (§6) |
 
-The Mac's SAM venv is `~/.capra/venvs/sam`. `backends/g1_real/grasp/README.md` gives the two
-commands that make it. A GraspGenX venv on the Mac (`~/.capra/venvs/graspgenx`) is optional: it is
+The Mac's SAM venv is `~/.asena/venvs/sam`. `backends/g1_real/grasp/README.md` gives the two
+commands that make it. A GraspGenX venv on the Mac (`~/.asena/venvs/graspgenx`) is optional: it is
 row C of §3. Make it as the GraspGenX README says.
 
 ### 2.2 Sync, install and check
@@ -92,17 +92,17 @@ The installer runs these stages. `just groot-grasp-install ggx smoke` runs only 
   `backends/g1_real/grasp/selftest.py` and reports the compute device and the encode time.
 - **`sam3`**: This stage reports the gated checkpoint as absent. If the checkpoint is there, it
   reports what the venv lacks for it, then runs its selftest (§6).
-- **`ggx`**: This stage makes `$CAPRA_HOME/.venv_graspgenx` with uv on the interpreter of the
+- **`ggx`**: This stage makes `$ASENA_HOME/.venv_graspgenx` with uv on the interpreter of the
   runtime venv. It checks that the new venv is a tree of its own. It writes one `.pth` file that puts
   the packages of the runtime venv and the GraspGenX source on the new venv's path. It installs with
   `--no-deps`, from the wheelhouse, only the packages that do not import yet. It never installs from
   PyPI unless you set `GRASP_ALLOW_PYPI=1`. It links the checkpoints into the clone's `ext/`, so that
   `import graspgenx` never clones 1.6 GB. It writes the YAM gripper with
-  `yam_graspgenx.py --out ~/.capra/weights/graspgenx/custom_grippers`.
+  `yam_graspgenx.py --out ~/.asena/weights/graspgenx/custom_grippers`.
   **The stage does not honour GraspGenX's pins, on purpose.** GraspGenX asks for torch<2.7. That
   version does not exist for CUDA 13 on aarch64. So the stage does not pip-install GraspGenX, and
   GraspGenX runs on the torch of the runtime venv. The stage prints the pins that it found beside
-  what it runs on. It leaves the same text in `.venv_graspgenx/CAPRA_OVERLAY.txt`. It never writes
+  what it runs on. It leaves the same text in `.venv_graspgenx/ASENA_OVERLAY.txt`. It never writes
   into the runtime venv.
 - **`smoke`**: This stage sends a synthetic 12 × 4 × 2 cm box through GraspGenX on the GPU. It
   times a cold pass and a warm pass. It prints the counts beside the reference counts: 3008
@@ -120,7 +120,7 @@ stays on the Thor in `/tmp/grasp-install.log`.
 | `…/selftest.py is missing` | The mirror is old. | Run `just groot-sync-all`. |
 | `cuda: NONE` (SAM) or `torch reports no CUDA device` (GraspGenX) | The venv is not the expected one, or a plain ssh shell cannot see CUDA. | Check CUDA in the runtime venv from a login shell on the Thor. Until you have a fix, use §5. |
 | `no wheels at …` | The wheelhouse did not arrive. | Run `just groot-grasp-sync`. The installer never goes to PyPI by itself. |
-| `the wheels did not install` | A wheel does not fit the Thor. | Read uv's own message above the line. If the Thor has internet, run on the Thor: `GRASP_WHEELHOUSE=/nonexistent GRASP_ALLOW_PYPI=1 bash $CAPRA_ROOT/scripts/g1/install_grasp_thor.sh ggx`. This uses PyPI, the same versions, still with `--no-deps`. |
+| `the wheels did not install` | A wheel does not fit the Thor. | Read uv's own message above the line. If the Thor has internet, run on the Thor: `GRASP_WHEELHOUSE=/nonexistent GRASP_ALLOW_PYPI=1 bash $ASENA_ROOT/scripts/g1/install_grasp_thor.sh ggx`. This uses PyPI, the same versions, still with `--no-deps`. |
 | `… is not a venv of its own` / `would not load the synced clone` | `.venv_graspgenx` is an alias of the base venv, or another `graspgenx` sits before the clone on the path. The installer wrote nothing. | Move the venv away with `mv`. Run the stage again. |
 | `the base venv does not provide '…'` | The runtime venv is not what the script expected. | The line names the one `uv pip install` command that adds the package to `.venv_graspgenx`. |
 | `the numbers are not the Mac's` | GraspGenX runs on this GPU, but it returns other numbers. | Do not use it. Use `--generator geometric` (§5). Keep the log. |
@@ -134,15 +134,15 @@ The machine that runs the planner decides where the two models run:
 
 | | SAM | GraspGenX | To get it |
 |---|---|---|---|
-| A. Planner on the Mac, GraspGenX on the Thor | Mac (MPS) | **Thor (GPU)**, its server | On the Thor, in a tmux pane, run the server line that the installer printed (`… graspgenx_server.py … --host 127.0.0.1 --port 5791`). On the Mac, run `ssh -N -L 5791:127.0.0.1:5791 $CAPRA_THOR_HOST` in a second terminal, then `export CAPRA_GGX_SERVER=tcp://127.0.0.1:5791`. |
-| B. Everything on the Thor | **Thor (GPU)** | **Thor (GPU)**, one process per grasp | On the Thor, run `cd $CAPRA_ROOT`. Then run steps 1 and 3 of §4 with `$CAPRA_PY` in place of `uv run …`, with the look at `/tmp/grasp/g1`, and without `--base`. The default is this machine's device server. Copy `/tmp/grasp/g1_rulers.png` to the Mac to pick the pixel. Copy `/tmp/grasp/g1_plan/` to the Mac for the preview and the cards. |
+| A. Planner on the Mac, GraspGenX on the Thor | Mac (MPS) | **Thor (GPU)**, its server | On the Thor, in a tmux pane, run the server line that the installer printed (`… graspgenx_server.py … --host 127.0.0.1 --port 5791`). On the Mac, run `ssh -N -L 5791:127.0.0.1:5791 $ASENA_THOR_HOST` in a second terminal, then `export ASENA_GGX_SERVER=tcp://127.0.0.1:5791`. |
+| B. Everything on the Thor | **Thor (GPU)** | **Thor (GPU)**, one process per grasp | On the Thor, run `cd $ASENA_ROOT`. Then run steps 1 and 3 of §4 with `$ASENA_PY` in place of `uv run …`, with the look at `/tmp/grasp/g1`, and without `--base`. The default is this machine's device server. Copy `/tmp/grasp/g1_rulers.png` to the Mac to pick the pixel. Copy `/tmp/grasp/g1_plan/` to the Mac for the preview and the cards. |
 | C. Everything on the Mac | Mac (MPS) | Mac (CPU, about 0.8 s per pass) | Nothing. These are the defaults. |
 
 **WARNING:** Always start GraspGenX's server (row A) with `--host 127.0.0.1 --port 5791`, and always
 use the tunnel. The server has **no authentication, and its default port, 5556, is the SONIC
 planner's port**.
 
-The planner reads the rooms on a clearance model of the real fingers if `CAPRA_GRASP_REAL_MODEL` (or
+The planner reads the rooms on a clearance model of the real fingers if `ASENA_GRASP_REAL_MODEL` (or
 `--clearance-model`) names one. Otherwise it reads them on the platform's model, with the travel box
 of the real fingers added. Row B needs mujoco in the runtime venv. The installer's last lines say
 whether mujoco is there, and which interpreter and assets the planner will find.
@@ -272,7 +272,7 @@ post $P chain --base http://<thor-ip>:5580         # six cards: OPEN, PRE-GRASP,
 **Note:** `post` is a shell function on purpose. zsh does not split a command kept in a variable, so
 `POST="uv run …"; $POST …` ends in "no such file or directory".
 
-The gate token for the live-joints read comes from `$CAPRA_TOK`, or else from `~/.capra/gate_token`
+The gate token for the live-joints read comes from `$ASENA_TOK`, or else from `~/.asena/gate_token`
 (`just groot-token-pull`). The call waits for the person's decision on each card, and it prints where
 each stage landed.
 
@@ -353,7 +353,7 @@ can say "grasp the red can". The loop:
 
 The device server runs the planner and the poster under the robot's own user account. The jail
 cannot run them. The device server keeps the look and the plan under
-`/srv/capra_agent/scratch/grasp/`. The walk to the counter is the agent's own `goto` or `nudge`.
+`/srv/asena_agent/scratch/grasp/`. The walk to the counter is the agent's own `goto` or `nudge`.
 
 ## 5. When a piece is not usable
 
@@ -378,26 +378,26 @@ SAM 2.1 needs none of this section. Points and boxes work with it. SAM 3 adds a 
 1. **Request access. It is not instant.** Sign in on Hugging Face, open
    <https://huggingface.co/facebook/sam3> and fill in "Request access". Meta gates the repository
    with manual approval. Ultralytics never downloads this file.
-2. **After the approval, on the Mac**, put the file `sam3.pt` at `~/.capra/weights/sam3.pt`. The
+2. **After the approval, on the Mac**, put the file `sam3.pt` at `~/.asena/weights/sam3.pt`. The
    file is 3,450,062,241 bytes, and the listing's sha256 begins with `9999e2341cee`. Get the file from
    the page's "Files and versions" tab, or with a token of that account:
    ```bash
-   ~/.capra/venvs/sam/bin/hf auth login
-   ~/.capra/venvs/sam/bin/hf download facebook/sam3 sam3.pt --local-dir ~/.capra/weights
+   ~/.asena/venvs/sam/bin/hf auth login
+   ~/.asena/venvs/sam/bin/hf download facebook/sam3 sam3.pt --local-dir ~/.asena/weights
    ```
 3. **Try it on the Mac first.**
    ```bash
-   ~/.capra/venvs/sam/bin/python backends/g1_real/grasp/selftest.py --model sam3.pt
-   ~/.capra/venvs/sam/bin/python backends/g1_real/grasp/segment.py --model sam3.pt \
+   ~/.asena/venvs/sam/bin/python backends/g1_real/grasp/selftest.py --model sam3.pt
+   ~/.asena/venvs/sam/bin/python backends/g1_real/grasp/segment.py --model sam3.pt \
        --image $L/g1_rgb.jpg --text "snack bar" --overlay /tmp/sam3.jpg
    ```
-4. **To the Thor.** Run `just groot-grasp-sync`. It carries everything under `~/.capra/weights`, so
+4. **To the Thor.** Run `just groot-grasp-sync`. It carries everything under `~/.asena/weights`, so
    it moves 3.5 GB more. Then run `just groot-grasp-install sam3`. That stage checks the file. Then it
    checks whether the runtime venv has `timm` and ultralytics' CLIP fork. If not, it prints the two
    `uv pip install … --no-deps` lines and stops. A person must decide to add packages to that venv,
    because the stack's units run from it. One of the two lines needs internet on the Thor. If the
    venv has the packages, the stage runs the selftest with `sam3.pt`.
-5. **Use it.** Set `CAPRA_SAM_MODEL=sam3.pt` (or pass `--sam-model sam3.pt`) and give `--text "…"`.
+5. **Use it.** Set `ASENA_SAM_MODEL=sam3.pt` (or pass `--sam-model sam3.pt`) and give `--text "…"`.
    A point or a box given with the phrase picks among the instances that SAM 3 finds.
 
 If the gate stays shut, another route to text prompts is Grounding DINO, which gives SAM 2.1 a box.
@@ -449,18 +449,18 @@ Measured on the robot, right arm, at a desk:
 
 | | |
 |---|---|
-| SAM weights | `~/.capra/weights/sam2.1_b.pt` (162 MB, the one to use), `sam2.1_l.pt`, and `sam3.pt` once you have it. `$CAPRA_WEIGHTS` moves the directory. |
-| GraspGenX checkpoints | `~/.capra/weights/graspgenx/graspgenx_checkpoints/release/{gen/epoch_736.pth, dis/epoch_1056.pth}` |
-| The YAM gripper for GraspGenX | `~/.capra/weights/graspgenx/custom_grippers/x_grippers/yam_finray/`. To regenerate it, run `yam_graspgenx.py --out ~/.capra/weights/graspgenx/custom_grippers`. |
-| aarch64 wheels | `~/.capra/weights/graspgenx/wheelhouse_linux_aarch64_cp312/` |
-| The clone | `~/.capra/src/GraspGenX`. The installer makes its `ext/` links on the Thor. |
-| Venvs, Thor | the runtime venv (`$CAPRA_PY`: SAM, the planner), `$CAPRA_HOME/.venv_graspgenx` (GraspGenX) |
-| Venvs, Mac | `~/.capra/venvs/sam`, `~/.capra/venvs/graspgenx`. The planner uses the repo's venv. |
+| SAM weights | `~/.asena/weights/sam2.1_b.pt` (162 MB, the one to use), `sam2.1_l.pt`, and `sam3.pt` once you have it. `$ASENA_WEIGHTS` moves the directory. |
+| GraspGenX checkpoints | `~/.asena/weights/graspgenx/graspgenx_checkpoints/release/{gen/epoch_736.pth, dis/epoch_1056.pth}` |
+| The YAM gripper for GraspGenX | `~/.asena/weights/graspgenx/custom_grippers/x_grippers/yam_finray/`. To regenerate it, run `yam_graspgenx.py --out ~/.asena/weights/graspgenx/custom_grippers`. |
+| aarch64 wheels | `~/.asena/weights/graspgenx/wheelhouse_linux_aarch64_cp312/` |
+| The clone | `~/.asena/src/GraspGenX`. The installer makes its `ext/` links on the Thor. |
+| Venvs, Thor | the runtime venv (`$ASENA_PY`: SAM, the planner), `$ASENA_HOME/.venv_graspgenx` (GraspGenX) |
+| Venvs, Mac | `~/.asena/venvs/sam`, `~/.asena/venvs/graspgenx`. The planner uses the repo's venv. |
 | Logs, Thor | `/tmp/grasp-install.log`, and each run's own directory `/tmp/grasp-install.XXXXXX/` |
 
-**Environment variables that the planner reads**: `CAPRA_SAM_PYTHON`, `CAPRA_SAM_MODEL`,
-`CAPRA_SAM_DEVICE`, `CAPRA_WEIGHTS`, `CAPRA_GGX_PYTHON`, `CAPRA_GGX_ASSETS`, `CAPRA_GGX_SERVER`,
-`CAPRA_GGX_GRIPPER`, `CAPRA_GGX_TIMEOUT`, `CAPRA_GRASP_REAL_MODEL`. The docstring of `grasp_plan.py`
+**Environment variables that the planner reads**: `ASENA_SAM_PYTHON`, `ASENA_SAM_MODEL`,
+`ASENA_SAM_DEVICE`, `ASENA_WEIGHTS`, `ASENA_GGX_PYTHON`, `ASENA_GGX_ASSETS`, `ASENA_GGX_SERVER`,
+`ASENA_GGX_GRIPPER`, `ASENA_GGX_TIMEOUT`, `ASENA_GRASP_REAL_MODEL`. The docstring of `grasp_plan.py`
 describes them.
 
 **CAUTION:** On the Thor, in the shell that runs SAM, run
@@ -471,7 +471,7 @@ import, and it does not pip-install into the runtime venv what it finds missing.
 belongs to no unit. **WARNING:** **Never 5556**. Do not start the server on port 5556, because the
 drive publishes SONIC's planner frames on that port.
 
-**The installer's own switches**: `CAPRA_ROOT`, `CAPRA_HOME`, `CAPRA_PY`, `CAPRA_WEIGHTS`,
+**The installer's own switches**: `ASENA_ROOT`, `ASENA_HOME`, `ASENA_PY`, `ASENA_WEIGHTS`,
 `GRASP_GGX_VENV`, `GRASP_GGX_SRC`, `GRASP_WHEELHOUSE`, `GRASP_SAM_PY`.
 
 `GRASP_ALLOW_PYPI=1` lets stage `ggx` fetch from PyPI if there is no wheelhouse. `GRASP_ALLOW_CPU=1`

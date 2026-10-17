@@ -34,7 +34,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts/coding_agent"))
 import harness  # noqa: E402
 
-DEFAULT_ROOT = Path(os.environ.get("CAPRA_AGENT_ROOT") or "~/capra_agent").expanduser()
+DEFAULT_ROOT = Path(os.environ.get("ASENA_AGENT_ROOT") or "~/asena_agent").expanduser()
 
 
 class Tee:
@@ -278,7 +278,7 @@ def build_preamble(layout: harness.Layout, task_text: str, device_url: str) -> s
         "workspace_dir": str(layout.workspace),
         "refs_dir": str(refs),
         "repo_dir": str(REPO),
-        "run_code": "run scripts with `python` (numpy, scipy, PIL, mujoco and the capra package "
+        "run_code": "run scripts with `python` (numpy, scipy, PIL, mujoco and the asena package "
         "are "
         "installed; there is no network and nothing to install)",
         "robot_model": str(refs / "robot"),
@@ -364,7 +364,7 @@ async def run(args) -> int:
         max_turns=args.max_turns,
         max_buffer_size=512 * 1024 * 1024,
         cwd=str(cwd),
-        env={"TMPDIR": str(cwd), "CAPRA_AGENT_TASK": layout.task_id},
+        env={"TMPDIR": str(cwd), "ASENA_AGENT_TASK": layout.task_id},
         **({"cli_path": args.cli_path} if args.cli_path else {}),
         **({"resume": _seen_sid["v"]} if resuming else {}),
     )
@@ -513,9 +513,9 @@ def workspace_gitdir(root: Path) -> Path:
     """Where the workspace's history lives. Inside the root only while no other user can
     write the root: in the Thor's shared root (setgid, group-writable) the jailed user could plant
     hooks or config in a gitdir, or swap the whole gitdir, and the harness's git would run it as
-    the operator. There it lives under ~/.capra_agent (0700) instead. CAPRA_AGENT_GITDIR
+    the operator. There it lives under ~/.asena_agent (0700) instead. ASENA_AGENT_GITDIR
     overrides."""
-    env = os.environ.get("CAPRA_AGENT_GITDIR")
+    env = os.environ.get("ASENA_AGENT_GITDIR")
     if env:
         return Path(env).expanduser()
     try:
@@ -525,14 +525,14 @@ def workspace_gitdir(root: Path) -> Path:
     if not shared:
         return root / "workspace.git"
     slug = str(root.resolve()).strip("/").replace("/", "_") or "root"
-    return Path("~/.capra_agent").expanduser() / slug / "workspace.git"
+    return Path("~/.asena_agent").expanduser() / slug / "workspace.git"
 
 
 def _private_parent(gitdir: Path) -> None:
     """Create the gitdir's parents 0700 and refuse any that another user could write."""
     import workspace_git
 
-    home = Path("~/.capra_agent").expanduser()
+    home = Path("~/.asena_agent").expanduser()
     chain = [gitdir.parent]
     if home in gitdir.parents:
         chain = [p for p in reversed(gitdir.parents) if p == home or home in p.parents]
@@ -570,7 +570,7 @@ def _detach(argv: list[str]) -> int:
     the root."""
     import subprocess
 
-    root = Path(os.environ.get("CAPRA_AGENT_ROOT", "~/capra_agent")).expanduser()
+    root = Path(os.environ.get("ASENA_AGENT_ROOT", "~/asena_agent")).expanduser()
     for i, a in enumerate(argv):
         if a == "--root" and i + 1 < len(argv):
             root = Path(argv[i + 1]).expanduser()
@@ -608,7 +608,7 @@ def main() -> int:
     ap.add_argument(
         "--root",
         default=str(DEFAULT_ROOT),
-        help="CAPRA_AGENT_ROOT: workspace/, scratch/, transcripts/",
+        help="ASENA_AGENT_ROOT: workspace/, scratch/, transcripts/",
     )
     ap.add_argument(
         "--device", default="http://127.0.0.1:5580", help="device server HTTP (MCP at /mcp)"
@@ -631,20 +631,20 @@ def main() -> int:
     )
     ap.add_argument(
         "--jail-user",
-        default=os.environ.get("CAPRA_JAIL_USER", ""),
+        default=os.environ.get("ASENA_JAIL_USER", ""),
         help="run every agent Bash command as this UNIX user via sudo -n ("
-        "the Thor: capra-agent, set up by scripts/g1/thor_agent_jail.sh)",
+        "the Thor: asena-agent, set up by scripts/g1/thor_agent_jail.sh)",
     )
-    ap.add_argument("--jail-group", default="capra")
+    ap.add_argument("--jail-group", default="asena")
     ap.add_argument(
         "--cli-path",
-        default=os.environ.get("CAPRA_CLAUDE_CLI", ""),
+        default=os.environ.get("ASENA_CLAUDE_CLI", ""),
         help="the claude CLI binary when it is not on PATH (the Thor: ~/.local/bin/claude)",
     )
     ap.add_argument(
         "--python-bin",
         default=sys.executable,
-        help="the interpreter put first on the jailed PATH (has numpy/scipy/PIL/mujoco/capra)",
+        help="the interpreter put first on the jailed PATH (has numpy/scipy/PIL/mujoco/asena)",
     )
     ap.add_argument(
         "--detach", action="store_true", help="run as its own session; log and pid in the root"

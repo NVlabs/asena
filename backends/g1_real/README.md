@@ -3,10 +3,10 @@
 This document lists the programs in this directory and their units. All of them run on the Thor, the
 Jetson AGX Thor of the robot (a Unitree G1 EDU).
 
-`just groot-sync-all` mirrors them to `$CAPRA_ROOT` on the Thor (default `/home/unitree/capra/Capra`).
+`just groot-sync-all` mirrors them to `$ASENA_ROOT` on the Thor (default `/home/unitree/asena/asena`).
 `just groot-sync` syncs this directory alone. The sync script is `scripts/g1_real_sync.sh`: rsync,
 never `--delete`. The camera and lidar venv is `backends/g1_real/venv` (`just groot-env`). The other
-programs run from the runtime venv (`CAPRA_PY`) or from the DDS venv (`CAPRA_DDS_PY`)
+programs run from the runtime venv (`ASENA_PY`) or from the DDS venv (`ASENA_DDS_PY`)
 (`docs/DEPLOYMENT_G1_THOR.md` §2.2).
 
 Every program except SONIC is a unit of `stack_supervisor.py`, the allowlist of fixed command lines.

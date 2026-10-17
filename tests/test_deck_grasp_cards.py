@@ -759,7 +759,7 @@ def test_viewer_relays_release_and_get_state_but_never_gripper():
     gripper verbs and nudge are not probes."""
     from fastapi.testclient import TestClient
 
-    from capra.web.g1_real_viewer import build_app
+    from asena.web.g1_real_viewer import build_app
 
     class FakeDrive:
         def __init__(self):

@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from capra.web import g1_real_viewer as V
+from asena.web import g1_real_viewer as V
 
 _REPO = Path(__file__).resolve().parents[1]
 

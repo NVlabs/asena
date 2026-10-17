@@ -8,7 +8,7 @@ the eye-to-hand calibration uses torso_link as its base (pelvis sway and the
 waist joints drop out).
 
 The grip point between the YAM jaws is the solver's: the same
-refs/robot/gripper_yam.json capra/device/upper_body.py reads, with a copy
+refs/robot/gripper_yam.json asena/device/upper_body.py reads, with a copy
 vendored into g1_arm_chain.json for the Thor, where refs/ may not be synced.
 """
 

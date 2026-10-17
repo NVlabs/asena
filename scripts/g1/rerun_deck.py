@@ -15,7 +15,7 @@ Pure consumer (SUB only), run on the laptop:
     uv run python scripts/g1/rerun_deck.py --no-views # lidar/map only, no camera
 
 The SLAM map frame is raw-sensor z-down; everything is converted to the same
-FLU frame the rest of the stack reads ((x,-y,-z), yaw negated; capra/nav/slam_frame.py),
+FLU frame the rest of the stack reads ((x,-y,-z), yaw negated; asena/nav/slam_frame.py),
 so this scene, the deck's map and the facade agree about left and up.
 """
 
@@ -31,8 +31,8 @@ import time
 import numpy as np
 import zmq
 
-from capra.nav.slam_frame import flu_pose as _flu_pose
-from capra.nav.slam_frame import flu_pts as _flu_pts
+from asena.nav.slam_frame import flu_pose as _flu_pose
+from asena.nav.slam_frame import flu_pts as _flu_pts
 
 #: the four cardinal crops: pano longitude (deg, + = right), and the crop's lens
 VIEWS = ((0.0, "front"), (90.0, "right"), (180.0, "back"), (270.0, "left"))
@@ -54,8 +54,8 @@ def _turbo(t: np.ndarray) -> np.ndarray:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--host", default=os.environ.get("CAPRA_THOR_IP", "192.168.123.166"),
-                    help="the Thor's address (default: CAPRA_THOR_IP, else 192.168.123.166)")
+    ap.add_argument("--host", default=os.environ.get("ASENA_THOR_IP", "192.168.123.166"),
+                    help="the Thor's address (default: ASENA_THOR_IP, else 192.168.123.166)")
     ap.add_argument("--no-views", action="store_true",
                     help="skip the camera crops")
     ap.add_argument("--max-scan-pts", type=int, default=400_000,
@@ -66,7 +66,7 @@ def main() -> int:
 
     import rerun as rr
     import rerun.blueprint as rrb
-    rr.init("capra-g1")
+    rr.init("asena-g1")
     # HARD memory cap on the viewer (the default lets it grow toward most of
     # the machine's RAM before GC).
     rr.spawn(memory_limit=a.memory_limit,
@@ -175,7 +175,7 @@ def main() -> int:
             t_eq = now
             from PIL import Image
 
-            from capra.nav.geometry.equirect import equirect_to_pinhole
+            from asena.nav.geometry.equirect import equirect_to_pinhole
             eq = np.asarray(Image.open(io.BytesIO(payload)).convert("RGB"))
             for lon, name in VIEWS:
                 # +lon is image right; equirect_to_pinhole's +yaw looks left

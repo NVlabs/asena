@@ -4,7 +4,7 @@
 The head-camera unit's two wires are fed by hand with one painted frame (colour JPEG + stereo
 depth, as head_oak_server publishes them) and a body sample; a calibration is installed as
 `just groot-headcalib-install` writes it. grab_look.grab then reads the look through
-capra.device.client.Robot from the server's own /raw routes, points.load_look reads the files it
+asena.device.client.Robot from the server's own /raw routes, points.load_look reads the files it
 wrote, and locate.locate finds the painted bar where it was painted. What this cannot show is the
 camera, the stereo and SAM on the real desk — only that the plumbing between them is right."""
 
@@ -29,11 +29,11 @@ pytest.importorskip("fastapi")
 sys.path.insert(0, os.path.dirname(__file__))
 from fakes import FakeEndpoint, FakeEvents  # noqa: E402
 
-from capra.device import head_view as hv  # noqa: E402
-from capra.device.client import DeviceError, Robot  # noqa: E402
-from capra.device.config import DeviceConfig  # noqa: E402
-from capra.device.tap import WireTap  # noqa: E402
-from capra.sensors import head_oak_calib as hoc  # noqa: E402
+from asena.device import head_view as hv  # noqa: E402
+from asena.device.client import DeviceError, Robot  # noqa: E402
+from asena.device.config import DeviceConfig  # noqa: E402
+from asena.device.tap import WireTap  # noqa: E402
+from asena.sensors import head_oak_calib as hoc  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "backends/g1_real/grasp"))
@@ -90,7 +90,7 @@ def device(request, tmp_path, monkeypatch):
     carries its own lens."""
     from fastapi.testclient import TestClient
 
-    from capra.device.server import build_app, build_toolbox
+    from asena.device.server import build_app, build_toolbox
 
     hoc._CACHE.clear()
     own = request.param == "own lens"
@@ -247,7 +247,7 @@ def test_a_pinned_frame_is_not_paired_with_the_body_of_now(device, tmp_path):
     device serves the frame however old and only the NEWEST body sample: the two are not one
     look, and a plan made on them would put every arm target 33 mm off at 0.33 m."""
     robot, masks, truth = device
-    import capra.device.server as srv
+    import asena.device.server as srv
 
     later = truth["now"] + 300.0
     state = dict(truth["state"], t=later - 0.01, q=list(truth["state"]["q"]))
@@ -313,7 +313,7 @@ def test_the_live_chain_finds_the_painted_bar_where_it_is(device, tmp_path):
 
 def test_every_refusal_is_a_look_error_in_the_devices_words(device, tmp_path):
     robot, masks, truth = device
-    import capra.device.server as srv
+    import asena.device.server as srv
 
     # no calibration installed: the camera works, pointing does not, and nothing is written
     Path(truth["calib"]).unlink()

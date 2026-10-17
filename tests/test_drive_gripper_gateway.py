@@ -263,7 +263,7 @@ def test_the_gripper_units_mirror_the_drive_pair():
         for unit in (tele, motion):
             assert unit["argv"][2].endswith("grippers/gripper_server.py")
             assert unit["argv"][3] == side
-            assert "~/.capra/gate_token" in unit["argv"]  # token-gated even when permitted
+            assert "~/.asena/gate_token" in unit["argv"]  # token-gated even when permitted
             assert unit["match"] == f"gripper_server.py {side}"
         assert tele["excludes"] == [motion_name] and motion["excludes"] == [tele_name]
     for name in ("drive", "drive_motion"):

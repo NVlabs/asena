@@ -1,4 +1,4 @@
-"""B-spline smoothing (capra/nav/bspline.py).
+"""B-spline smoothing (asena/nav/bspline.py).
 
 The headline test is the refusal: smoothing a collision-free path can produce a
 colliding one, because a B-spline is pulled INSIDE its corners — toward
@@ -12,9 +12,9 @@ import math
 import numpy as np
 import pytest
 
-from capra.nav.map.footprint import AGENT_RADIUS_M
-from capra.nav.map.occupancy import build_occupancy
-from capra.nav.planner.bspline import bspline, max_turn_deg, smooth_path
+from asena.nav.map.footprint import AGENT_RADIUS_M
+from asena.nav.map.occupancy import build_occupancy
+from asena.nav.planner.bspline import bspline, max_turn_deg, smooth_path
 
 
 def _grid(pts=None, res=0.05, half=3.5):
@@ -131,7 +131,7 @@ def test_it_softens_a_sharp_corner_in_open_space():
 def test_the_output_keeps_the_waypoint_contract():
     """A smoothed chunk must be substitutable for an unsmoothed one: same
     spacing bound, same count bound."""
-    from capra.nav.planner.astar import STEP_M
+    from asena.nav.planner.astar import STEP_M
     grid = _grid()
     path = [(0.5, 0.0), (1.0, 0.0), (1.0, 0.5), (1.0, 1.0), (1.5, 1.0)]
     res = smooth_path(grid, path, agent_radius=AGENT_RADIUS_M, max_wp=32)
@@ -193,7 +193,7 @@ def test_clearance_is_measured_along_the_path_not_only_at_waypoints():
     the returned path must actually hold it EVERYWHERE, not just at its
     vertices.
     """
-    from capra.nav.planner.bspline import _densify
+    from asena.nav.planner.bspline import _densify
 
     rng = np.random.default_rng(3)
     worst_gap = 0.0

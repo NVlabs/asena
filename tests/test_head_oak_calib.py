@@ -16,9 +16,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from capra.sensors import head_oak_calib as hoc
-from capra.sensors import oak_geometry as og
-from capra.sensors.oak import OAK_DIST
+from asena.sensors import head_oak_calib as hoc
+from asena.sensors import oak_geometry as og
+from asena.sensors.oak import OAK_DIST
 
 W, H = 1280, 800
 K = [[567.18, 0.0, 639.5], [0.0, 567.06, 388.3], [0.0, 0.0, 1.0]]
@@ -126,8 +126,8 @@ REFUSALS = {
     "missing": (None, "not calibrated: no head-camera calibration is installed on this robot"),
     "not_json": ("{not json", "not calibrated: the installed file is not valid JSON"),
     "schema": (
-        _set("schema", value="capra.head_oak_calib/0"),
-        "not calibrated: unknown calibration schema capra.head_oak_calib/0",
+        _set("schema", value="asena.head_oak_calib/0"),
+        "not calibrated: unknown calibration schema asena.head_oak_calib/0",
     ),
     "untrustworthy": (
         _set("quality", "trustworthy", value=False),

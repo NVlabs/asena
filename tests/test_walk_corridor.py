@@ -16,7 +16,7 @@ sys.path.insert(0, str(REPO / "tests"))
 from nav_facade import NavFacade  # noqa: E402
 from test_campaign import _lane_loop_facade  # noqa: E402
 
-from capra.nav.planner.global_route import (  # noqa: E402
+from asena.nav.planner.global_route import (  # noqa: E402
     ROBOT_R_M,
     corridor_clearance,
     densify_polyline,

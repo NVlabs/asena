@@ -40,7 +40,7 @@ trunk. Its own `upper_body_check.py` skill validates and records it.
 
 ## Designed gestures (`gestures.json`, `designed_gestures.png`)
 
-`capra.device.upper_body.solve_hands` solved these gestures from the
+`asena.device.upper_body.solve_hands` solved these gestures from the
 MEASURED pose of SONIC at rest (`upper_body.SONIC_IDLE`). In that pose, the
 shoulders are vertical, rolled out 0.27 and yawed inward 0.55. The elbows
 are at 1.04 to 1.06, the wrists are turned, and the waist pitch is 0.14.

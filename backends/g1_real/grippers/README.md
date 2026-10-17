@@ -16,14 +16,14 @@ your robot, so set them on the Mac before the install:
 
 ```bash
 just thor 'lsusb -v -d 1d50:606f | grep iSerial'   # the serials of the plugged-in CANables
-export CAPRA_GRIPPER_SERIAL_RIGHT=<serial> CAPRA_GRIPPER_SERIAL_LEFT=<serial>
+export ASENA_GRIPPER_SERIAL_RIGHT=<serial> ASENA_GRIPPER_SERIAL_LEFT=<serial>
 ```
 
 `just groot-grippers-install` passes the two variables on the sudo command
 line, because sudo drops an exported variable and root does not read your
-`~/.capra/grippers.json`. The read-only probe (`just groot-grippers`) reads
+`~/.asena/grippers.json`. The read-only probe (`just groot-grippers`) reads
 the same variables from the Mac, or else `{"right": "<serial>", "left":
-"<serial>"}` in `~/.capra/grippers.json` on the Thor. The service and the
+"<serial>"}` in `~/.asena/grippers.json` on the Thor. The service and the
 motion test need no serial. They open the installed names `can_right` and
 `can_left`, and the udev rule gives each name only to the dongle with its serial.
 
@@ -47,7 +47,7 @@ just groot-gripper-left --kp 4 --kd 0.05 --max-torque 0.3   # gains / torque for
 ```bash
 just groot-gripper-service motion   # or: telemetry (never enables the motor)
 just groot-gripper home             # MOVES: opens to the open stop (every session: position is lost at power-off)
-just groot-gripper calibrate right --yes --w-stroke-mm 92.1   # MOVES end to end, jaws clear; stores ~/.capra/grippers/right.json
+just groot-gripper calibrate right --yes --w-stroke-mm 92.1   # MOVES end to end, jaws clear; stores ~/.asena/grippers/right.json
 just groot-gripper close right --hold-nm 0.4 --expect-mm 40   # HOLDING 40 mm / EMPTY
 just groot-gripper release          # opens (tokenless, like halt / kill)
 just groot-gripper watch            # the telemetry lane
@@ -101,10 +101,10 @@ the motion test need the installed names.
   still. It checks the disable against fresh feedback. The default gains are
   KP 6 / KD 0.08. The package's own gains (20 / 0.3) limit-cycled.
 - `install_grippers.sh`: the one-time root install. It generates
-  `/usr/local/sbin/capra-can-up.sh` from `dmcan.py`. The udev rule runs that
+  `/usr/local/sbin/asena-can-up.sh` from `dmcan.py`. The udev rule runs that
   helper to start a CAN link. The helper accepts only can_right / can_left.
   It checks the USB id and the serial of the dongle before it touches the
-  link. The installer also installs `/etc/tmpfiles.d/capra-grippers.conf`,
+  link. The installer also installs `/etc/tmpfiles.d/asena-grippers.conf`,
   which `dmcan.py --tmpfiles` generates.
 - `gs_usb/`: NVIDIA's L4T R38.2.1 `gs_usb.c`. The Thor kernel does not include
   it. The installer builds it out of tree. See `gs_usb/SOURCE.md`.
@@ -112,9 +112,9 @@ the motion test need the installed names.
 ## The per-side lock
 
 The probe, the motion test and the installer each hold a per-side `flock` on
-`/run/capra-grippers/capra-gripper-<side>.lock` while they use a gripper. The
+`/run/asena-grippers/asena-gripper-<side>.lock` while they use a gripper. The
 directory is `2770 root:unitree`, and systemd-tmpfiles creates it at every
-boot. The user of the coding agent (`capra-agent`) is not in the group
+boot. The user of the coding agent (`asena-agent`) is not in the group
 `unitree`. So the agent cannot enter the directory, cannot hold a lock, and
 cannot make every tool report Busy.
 
@@ -123,7 +123,7 @@ The tools refuse to run if the lock directory is unsafe. They report
 a directory, is open to all users, or does not belong to root. There is no
 fallback to the world-writable `/run/lock`.
 
-The lock only coordinates Capra's own tools. It is advisory and does nothing
+The lock only coordinates ASENA's own tools. It is advisory and does nothing
 against a raw socket. The seccomp filter of the agent's jail
 (`scripts/g1/jail/`) keeps the agent off the CAN buses. While the
 gripper service runs, it holds the lock of the right side. So
@@ -149,7 +149,7 @@ before its per-side rows. The operator reads it in `just groot-grippers`
 - `yam_gripper_server.service` or `.timer` is live. Stop and disable it
   before you power the grippers.
 - A `*.rules` file under `/etc/udev/rules.d` or `/lib/udev/rules.d`, other
-  than `90-capra-grippers.rules`, mentions a dongle serial or assigns
+  than `90-asena-grippers.rules`, mentions a dongle serial or assigns
   `can_right` / `can_left`. The installer refuses this only when it runs.
 - The serial of a dongle resolves to an interface that is not its name in the
   table above. Another rule renamed it, or the installer has not installed

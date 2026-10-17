@@ -22,7 +22,7 @@ its look was paired (one made by an older planner) is not posted: plan again.
         the platform finds that too abrupt, 3.5 s out and 1 s held.)
 
 --base is the device server and has no default on purpose: http://192.168.123.166:5580 from the
-Mac (the gate token for the live-joints read: $CAPRA_TOK, else ~/.capra/gate_token — `just
+Mac (the gate token for the live-joints read: $ASENA_TOK, else ~/.asena/gate_token — `just
 groot-token-pull`), http://127.0.0.1:5580 on the Thor. --dry reads the joints, rebuilds, validates
 and stops: nothing is posted. It needs mujoco: `uv run --no-sync --with mujoco python ...`.
 
@@ -88,14 +88,14 @@ def look_fault(plan: dict) -> str | None:
 def live_joints(base: str, timeout_s: float = 5.0) -> list[float]:
     """The 29 measured joints from the device's /raw/body (token-gated from the network)."""
     headers = {}
-    tok = os.environ.get("CAPRA_TOK")
+    tok = os.environ.get("ASENA_TOK")
     if not tok:
         try:
-            tok = Path("~/.capra/gate_token").expanduser().read_text().strip()
+            tok = Path("~/.asena/gate_token").expanduser().read_text().strip()
         except OSError:
             tok = ""
     if tok:
-        headers["X-Capra-Token"] = tok
+        headers["X-Asena-Token"] = tok
     req = urllib.request.Request(base.rstrip("/") + "/raw/body", headers=headers)
     with urllib.request.urlopen(req, timeout=timeout_s) as r:
         body = json.loads(r.read())
@@ -116,7 +116,7 @@ def build(plan: dict, q_live: list[float], mode: str) -> tuple[dict, list[str]]:
     carry its object and its cloud: grasp_plan.py's plans do)."""
     import grasp_stages as gs
 
-    from capra.device import upper_body as ub
+    from asena.device import upper_body as ub
 
     J = ub.UPPER_BODY_JOINTS
     side = plan.get("side", "right")
@@ -223,7 +223,7 @@ def main(argv=None) -> int:
         help=f"post although the waist has moved more than {WAIST_REFUSE_RAD} rad since the look",
     )
     a = ap.parse_args(argv)
-    from capra.device import upper_body as ub
+    from asena.device import upper_body as ub
 
     plan = json.loads(Path(a.plan).read_text())
     fault = look_fault(plan)

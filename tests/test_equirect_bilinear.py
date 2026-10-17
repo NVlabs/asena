@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from capra.nav.geometry.equirect import equirect_to_pinhole
+from asena.nav.geometry.equirect import equirect_to_pinhole
 
 
 def _gradient_pano(w=720, h=360):

@@ -1,6 +1,6 @@
 # The G1 local planner: a planner on the built-in lidar of the robot
 
-This document describes the design of the local planner that the facade runs (`capra/nav`). The
+This document describes the design of the local planner that the facade runs (`asena/nav`). The
 robot is a Unitree G1 EDU. The lidar is its built-in Livox Mid-360. The planner makes local plans
 only, within 10 m. Its map is robot-centric. The SLAM lane gives the pose. The goals come from the
 caller: the coding agent's `goto` and `walk`, or a person.
@@ -108,7 +108,7 @@ measurement above checked it to 0.22°.
 *Sign convention.* An accelerometer at rest measures the **specific force**, not gravity. The mean
 reading points along **+up**. A negated reading flips the frame. The flipped frame reads as "mounted
 upright", inverts the FOV, turns the floor into a ceiling, and lets a wall pass as the ground. The
-floor fit (`capra/nav/geometry/floor_alignment.py`) derives gravity first and checks the
+floor fit (`asena/nav/geometry/floor_alignment.py`) derives gravity first and checks the
 horizontality, so this error cannot recur.
 
 ### Why the pose quality is critical
@@ -126,7 +126,7 @@ that is not visible on the screen. Develop against a robot that walks, or agains
 
 The SLAM lane is ROS. It runs `livox_ros_driver2` and `arise_slam_mid360` on the Thor's native
 ROS 2 Jazzy, behind the ROS-to-ZMQ bridge of `backends/g1_real/slam/` (the `slamlane` unit).
-Everything from the terrain map up is pure numpy inside `capra/nav`: the map, the footprint, A* +
+Everything from the terrain map up is pure numpy inside `asena/nav`: the map, the footprint, A* +
 repair, the B-spline and the in-flight check. This code runs in-process in the facade
 (`backends/g1_mujoco/nav_facade.py`, the `facade` unit). Its unit tests run on the Mac without ROS.
 
@@ -264,7 +264,7 @@ deadline-based loop gives 10.1 Hz (p95 101.9 ms). This matters for safety, not f
 
 ### 6b. Radii
 
-`AGENT_RADIUS_M = 0.35` and `SELF_RADIUS_M = 0.50` live in `capra/nav/map/footprint.py`, the one
+`AGENT_RADIUS_M = 0.35` and `SELF_RADIUS_M = 0.50` live in `asena/nav/map/footprint.py`, the one
 place for both. Keep every radius there: a number that appears in several files gets revisited in
 some of them only.
 
@@ -353,7 +353,7 @@ repair at the full resolution.
 #### The output contract: 8 waypoints, at most 0.25 m apart
 
 `plan_to_goal` emits **8 cumulative body-frame waypoints, at most 0.25 m apart**. The constants
-are `STEP_M`, `MAX_WP` and `HORIZON_M = 2.0` in `capra/nav/planner/astar.py`. The whole stack below
+are `STEP_M`, `MAX_WP` and `HORIZON_M = 2.0` in `asena/nav/planner/astar.py`. The whole stack below
 the planner counts in waypoints of this size:
 
 * `travelled_fraction` and the splice threshold both count in waypoints. A count means a different
@@ -464,22 +464,22 @@ descent with 40 iterations. The distinction is where the iteration is useful:
 EGO-Planner always inherits, and it must satisfy the thrust and acceleration limits that a
 quadrotor has. SONIC owns the dynamics of this robot.
 
-### 6e. Extraction: `capra/nav` as a standalone planner
+### 6e. Extraction: `asena/nav` as a standalone planner
 
-The package is self-contained: **it has no imports outside `capra.nav`, and numpy is its only
+The package is self-contained: **it has no imports outside `asena.nav`, and numpy is its only
 third-party dependency**. To lift the directory out as a `g1_planner` distribution is a move and a
 pyproject, not a refactor.
 
 One careless import can end this property, and the failure is silent: the code still works here,
 but it is no longer liftable. So `tests/test_nav_boundary.py` enforces the property:
 
-- No foreign imports, and no `from capra.<anything-but-nav>`.
+- No foreign imports, and no `from asena.<anything-but-nav>`.
 - The mcap import is lazy, so that an extracted package installs without the dependencies of the
   bag reader.
 - The test pins the third-party set to exactly `{numpy}`, so that growth of the set is a decision
   and not a side effect.
 
-The public API is in `capra/nav/__init__.py`. The two entry points are
+The public API is in `asena/nav/__init__.py`. The two entry points are
 `plan_to_goal(grid, (x, y))` and `repair_trajectory(poses, grid)`. Both return body-frame
 cumulative waypoints.
 

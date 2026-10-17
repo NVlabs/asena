@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backends" / "g1_re
 
 from global_map import GlobalMap  # noqa: E402
 
-from capra.nav.map.walls import (  # noqa: E402
+from asena.nav.map.walls import (  # noqa: E402
     WALL_BASE_MAX_DM,
     architecture,
     blocking,

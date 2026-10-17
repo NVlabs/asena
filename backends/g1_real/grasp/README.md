@@ -35,10 +35,10 @@ routes of the device server, or files. The poster only proposes cards. Every ret
 
 ```bash
 # the SAM venv, once (uv refuses to make a venv where one exists)
-uv venv ~/.capra/venvs/sam --python 3.12
-uv pip install --python ~/.capra/venvs/sam/bin/python ultralytics==8.4.120 torch torchvision \
+uv venv ~/.asena/venvs/sam --python 3.12
+uv pip install --python ~/.asena/venvs/sam/bin/python ultralytics==8.4.120 torch torchvision \
     opencv-python numpy pillow timm git+https://github.com/ultralytics/CLIP.git pytest
-PY=~/.capra/venvs/sam/bin/python
+PY=~/.asena/venvs/sam/bin/python
 
 $PY backends/g1_real/grasp/selftest.py                       # a painted desk through the pipeline: ALL PASS
 $PY backends/g1_real/grasp/segment.py --image <look>_rgb.jpg \
@@ -67,11 +67,11 @@ gates the `/raw` routes from the network, so pull the token first:
 
 ```bash
 just groot-token-pull
-~/.capra/venvs/sam/bin/python backends/g1_real/grasp/locate.py \
+~/.asena/venvs/sam/bin/python backends/g1_real/grasp/locate.py \
     --live http://<thor-ip>:5580 --point 717 530 --height 0.02 --name bar
 ```
 
-On the Thor, the same command runs with `$CAPRA_PY` and `--live` (the default is this machine's
+On the Thor, the same command runs with `$ASENA_PY` and `--live` (the default is this machine's
 device server). `--seq N [--run R]` names the frame that a `head_look` pinned. The device server
 serves only the NEWEST body sample, so a pinned frame comes with the body of now. If the two are more
 than one second apart, the tool refuses the look, unless `--stale-body-ok` says that the robot has
@@ -83,7 +83,7 @@ recorded look:
 ```bash
 uv run --no-sync python backends/g1_real/grasp/replay_look.py <look> --calib <look>_calib.json &
 sleep 5    # until it says "serving ... on http://127.0.0.1:5599"
-~/.capra/venvs/sam/bin/python backends/g1_real/grasp/locate.py \
+~/.asena/venvs/sam/bin/python backends/g1_real/grasp/locate.py \
     --live http://127.0.0.1:5599 --point 717 530 --height 0.02 --name bar --out /tmp/grasp
 kill %1
 ```
@@ -129,7 +129,7 @@ pt.save_cloud("bar_cloud.npz", cloud, scene=scene)
   `mask_to_points`, `object_cloud`, `scene_cloud`, `save_cloud`, `load_look` and `load_calib`.
   `desk_plane`: the tilt is the pelvis IMU plus the waist joints plus a measured board offset
   (−0.019, −0.007). The height is the median of the inliers of the stereo plane within 25 cm of the
-  object. Pixels become rays through `capra/sensors/oak_geometry.py`. `points.py` does not re-derive
+  object. Pixels become rays through `asena/sensors/oak_geometry.py`. `points.py` does not re-derive
   any lens math.
 - `locate.py`: the one command, or the one call. It also has `draw()` for the overlay.
 - `grab_look.py`: one look from the device server (`/raw/oak`, `/raw/oak_depth`, `/raw/body`,
@@ -229,7 +229,7 @@ lists these steps. Points and boxes on SAM 2.1 need none of this.
   used.
 - **The desk plane from gravity and the stereo, with a cross-check.** A plane fitted to the stereo
   alone is more repeatable, but it carries the stereo field's own tilt.
-- **Weights, venvs and clones go under `~/.capra/`**, never in the repo tree.
+- **Weights, venvs and clones go under `~/.asena/`**, never in the repo tree.
 
 ## Limits of the perception
 
@@ -291,9 +291,9 @@ app validates the chain itself and then answers `error: replay_look serves the h
 | Step | What it does |
 |---|---|
 | 1 look | `points.load_look`. With `--live`, `grab_look.py` runs first and never overwrites a look. The planner refuses a look with a stale body sample (note 1) |
-| 2 mask | `segment.py` as a subprocess in the SAM interpreter (`CAPRA_SAM_PYTHON`), or `--mask` |
+| 2 mask | `segment.py` as a subprocess in the SAM interpreter (`ASENA_SAM_PYTHON`), or `--mask` |
 | 3 cloud | The desk plane, the object, its cloud (`points.py`). **The desk's near edge** (`find_desk_edge`). The neighbours, as obstacles (note 2) |
-| 4 grasps | GraspGenX (`CAPRA_GGX_SERVER`, else `CAPRA_GGX_PYTHON` with `ggx_propose.py`), then the screen. Or the **geometric** generator (note 3) |
+| 4 grasps | GraspGenX (`ASENA_GGX_SERVER`, else `ASENA_GGX_PYTHON` with `ggx_propose.py`), then the screen. Or the **geometric** generator (note 3) |
 | 5 chains | Every candidate on the platform's model: multi-start IK, the pre-grasp, SLIDE IN, LIFT, the way out, CARRY with the object in the jaws (note 4) |
 | 6 correct | What the corrections did to the chosen chain (`--corrections file`, `--no-hand-offsets`, `--no-torso-shift`) |
 | 7 plan | The JSON (it carries the object and its cloud), the chain after every check again (`grasp_stages.verify`), the preview (note 5) |
@@ -317,20 +317,20 @@ Notes on the steps:
 
 **CAUTION:** Never use the default port 5556 of `graspgenx_server.py`. It is the SONIC drive's port.
 
-- `CAPRA_SAM_PYTHON` (`~/.capra/venvs/sam/bin/python`, else `$CAPRA_PY`, else
-  `$CAPRA_HOME/.venv/bin/python`), `CAPRA_SAM_MODEL` (`sam2.1_b.pt`), `CAPRA_SAM_DEVICE`,
-  `CAPRA_WEIGHTS`.
-- `CAPRA_GGX_PYTHON` (`~/.capra/venvs/graspgenx/bin/python`, else
-  `$CAPRA_HOME/.venv_graspgenx/bin/python`), `CAPRA_GGX_ASSETS`
-  (`~/.capra/weights/graspgenx/custom_grippers`), `CAPRA_GGX_SERVER` (`tcp://127.0.0.1:5791` if a
-  `graspgenx_server.py` runs), `CAPRA_GGX_GRIPPER` (`yam_finray`), `CAPRA_GGX_TIMEOUT`.
-- `CAPRA_GRASP_REAL_MODEL`: the MuJoCo model on which the planner reads the rooms. `platform` means
+- `ASENA_SAM_PYTHON` (`~/.asena/venvs/sam/bin/python`, else `$ASENA_PY`, else
+  `$ASENA_HOME/.venv/bin/python`), `ASENA_SAM_MODEL` (`sam2.1_b.pt`), `ASENA_SAM_DEVICE`,
+  `ASENA_WEIGHTS`.
+- `ASENA_GGX_PYTHON` (`~/.asena/venvs/graspgenx/bin/python`, else
+  `$ASENA_HOME/.venv_graspgenx/bin/python`), `ASENA_GGX_ASSETS`
+  (`~/.asena/weights/graspgenx/custom_grippers`), `ASENA_GGX_SERVER` (`tcp://127.0.0.1:5791` if a
+  `graspgenx_server.py` runs), `ASENA_GGX_GRIPPER` (`yam_finray`), `ASENA_GGX_TIMEOUT`.
+- `ASENA_GRASP_REAL_MODEL`: the MuJoCo model on which the planner reads the rooms. `platform` means
   the platform's own MuJoCo model.
 
 The planner itself needs numpy, OpenCV and mujoco: the repo's venv on the Mac, and the runtime venv
 on the Thor. A run peaks at 2.8 GB of memory, because of the robot's compiled models.
 
-**The file protocol** (`capra.grasp_proposals/1`) lets anything stand in for GraspGenX. The request
+**The file protocol** (`asena.grasp_proposals/1`) lets anything stand in for GraspGenX. The request
 is `ggx_request.json` = `{"protocol", "cloud": <.npz with points (N, 3)>, "gripper": "yam_finray",
 "assets_dir", "planner", "num_grasps", "seed", "max_points", "out"}`. The answer is that `.npz`
 file, with these arrays:
@@ -374,7 +374,7 @@ along its length.
 **What a chain must pass** (`grasp_stages.ChainPlanner`), beyond the platform's `validate`:
 
 - *Rooms with the real fingers.* The planner reads the rooms on the clearance model
-  (`--clearance-model`, `CAPRA_GRASP_REAL_MODEL`) if one is given. Else it reads them on the
+  (`--clearance-model`, `ASENA_GRASP_REAL_MODEL`) if one is given. Else it reads them on the
   platform's model. Either model gets, in memory, one box for the fingers over their whole travel.
   The box reaches to 0.222 m and is as wide as the open fingers, with the space between them. After
   the close, the fingers are in that space. The planner never uses the platform's jaws as they are.

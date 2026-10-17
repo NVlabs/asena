@@ -43,7 +43,7 @@ def test_auto_is_not_a_verb_any_more():
 
 
 def test_rawnav_device_server_beacons_the_lane():
-    from capra.device import server as srv
+    from asena.device import server as srv
 
     calls = []
 

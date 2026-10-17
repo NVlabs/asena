@@ -58,7 +58,7 @@ def test_rows_are_x_and_cols_are_negated_y():
 def test_the_docstring_formulas_recover_the_wall_cell():
     """Parse the formulas OUT OF the docstring and drive them — the doc
     is the contract skills read, so the doc itself is what gets tested."""
-    from capra.device.client import Robot
+    from asena.device.client import Robot
     doc = Robot.raw_grid.__doc__ or ""
     m = re.search(r"x = -half_m \+ \(i \+ 0\.5\)\*res_m", doc)
     m2 = re.search(r"y = \+half_m - \(j \+ 0\.5\)\*res_m", doc)
@@ -79,7 +79,7 @@ def test_the_rendering_tip_is_the_transform_it_claims():
     correct render. Drive the tip's transform on a grid with a known
     asymmetric wall: after plain arr.T, displayed row 0 must be the
     LARGEST y and columns must run +x."""
-    from capra.device.client import Robot
+    from asena.device.client import Robot
     doc = Robot.raw_grid.__doc__ or ""
     assert "plain arr.T" in doc and "arr.T[::-1, :]" not in doc.replace(
         "said arr.T[::-1, :]", ""), "the tip regressed"

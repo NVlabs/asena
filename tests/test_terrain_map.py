@@ -1,4 +1,4 @@
-"""Rolling terrain map with occlusion memory (capra/nav/terrain_map.py).
+"""Rolling terrain map with occlusion memory (asena/nav/terrain_map.py).
 
 The map exists for one behaviour — remembering an obstacle after it leaves the
 sensor's view — so most of these tests are about what survives, not what is
@@ -11,9 +11,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from capra.nav.geometry import frames
-from capra.nav.map.occupancy import FREE, OCCUPIED, UNKNOWN
-from capra.nav.map.terrain_map import LocalTerrainMap, visible_mask
+from asena.nav.geometry import frames
+from asena.nav.map.occupancy import FREE, OCCUPIED, UNKNOWN
+from asena.nav.map.terrain_map import LocalTerrainMap, visible_mask
 
 
 def _floor(n=40000, span=4.0, z=-1.24, seed=0):
@@ -384,7 +384,7 @@ def test_blocked_points_empty_map_returns_empty_arrays():
 # vertical FOV: the half of visibility a 2-D test cannot see
 # --------------------------------------------------------------------------- #
 def test_in_vertical_fov_matches_the_measured_cone():
-    from capra.nav.map.terrain_map import in_vertical_fov
+    from asena.nav.map.terrain_map import in_vertical_fov
     r = np.array([20.0])                       # 20 cells = 2.0 m at 0.1 m
     # sensor at 1.24 m; a 0.5 m box top is 0.74 m BELOW it -> -20.3 deg, inside
     assert in_vertical_fov(r, np.array([-0.74]), 0.1, -52.4, 12.9)[0]
@@ -455,7 +455,7 @@ def test_the_blind_spot_is_still_preserved():
     """The same change must NOT make the map forget what it genuinely cannot
     see. A 0.5 m box at 0.4 m occupies [0, 0.5] while the cone reaches
     [0.72, 1.33] — no overlap, so it is retained."""
-    from capra.nav.map.terrain_map import band_overlaps_cone
+    from asena.nav.map.terrain_map import band_overlaps_cone
     rho = np.array([0.4 / 0.05])          # 0.4 m in cells at 0.05 m
     assert not band_overlaps_cone(rho, 0.0, 0.5, 0.05, 1.2412, -52.4, 12.9)[0]
     # ...but a tall obstacle at the same range IS visible
@@ -463,7 +463,7 @@ def test_the_blind_spot_is_still_preserved():
 
 
 def test_the_visible_band_widens_with_range():
-    from capra.nav.map.terrain_map import visible_height_band
+    from asena.nav.map.terrain_map import visible_height_band
     lo_n, hi_n = visible_height_band(np.array([10.0]), 0.05, 1.2412, -52.4, 12.9)
     lo_f, hi_f = visible_height_band(np.array([60.0]), 0.05, 1.2412, -52.4, 12.9)
     assert lo_f[0] < lo_n[0], "the cone should reach lower further out"
@@ -661,7 +661,7 @@ def test_a_band_filtered_cloud_still_yields_free_space():
     assert (st == FREE).sum() > 1000, (
         f"only {(st == FREE).sum()} FREE cells — the window is unknown-locked")
 
-    from capra.nav.map.occupancy import check_path
+    from asena.nav.map.occupancy import check_path
     g = m.to_occupancy((0.0, 0.0, 0.0), half=3.5, res=0.05)
     lane = [(0.25 * k, 1.5) for k in range(1, 13)]   # clear lane, offset left
     v = check_path(g, lane, agent_radius=0.35)
@@ -743,7 +743,7 @@ def test_seen_free_is_remembered():
 
 def test_calibrated_narrow_cone_keeps_an_unseen_half_metre_obstacle():
     """Levelling coordinates does not widen the tilted sensor's physical field of view."""
-    from capra.nav.geometry.floor_alignment import floor_visibility
+    from asena.nav.geometry.floor_alignment import floor_visibility
 
     remaining = []
     obstacle = np.column_stack((np.ones(80), np.linspace(-0.1, 0.1, 80),
@@ -776,7 +776,7 @@ def test_stood_footprint_does_not_expand_when_the_calibrated_cone_narrows():
 
 
 def test_empty_common_cone_does_not_claim_visibility_for_tall_obstacles():
-    from capra.nav.map.terrain_map import band_overlaps_cone
+    from asena.nav.map.terrain_map import band_overlaps_cone
 
     for low, high in ((-16.0, -29.0), (-20.0, -20.0)):
         visible = band_overlaps_cone(np.array([10.0]), np.array([0.0]),
@@ -794,8 +794,8 @@ def test_directional_visibility_allows_the_first_metre_with_original_audited_rad
     """The conservative common cone must not block every first forward step."""
     import math
 
-    from capra.nav.map.lidar_obstacles import rot_rpy
-    from capra.nav.map.occupancy import check_path
+    from asena.nav.map.lidar_obstacles import rot_rpy
+    from asena.nav.map.occupancy import check_path
 
     audited = (1.2412 - 0.30) / math.tan(math.radians(52.4))
     m = _live_rig_map(sensor_height_m=1.2412, stood_radius_m=audited,
@@ -809,7 +809,7 @@ def test_directional_visibility_allows_the_first_metre_with_original_audited_rad
 def test_directional_tilt_preserves_obstacles_on_blind_bearing_only():
     import math
 
-    from capra.nav.map.lidar_obstacles import rot_rpy
+    from asena.nav.map.lidar_obstacles import rot_rpy
 
     results = []
     for direction in (1.0, -1.0):
@@ -830,7 +830,7 @@ def test_directional_tilt_preserves_obstacles_on_blind_bearing_only():
 def test_directional_map_visibility_follows_sensor_world_yaw():
     import math
 
-    from capra.nav.map.lidar_obstacles import rot_rpy
+    from asena.nav.map.lidar_obstacles import rot_rpy
 
     for yaw in (0.0, math.pi / 2):
         m = _live_rig_map(stood_radius_m=0.724,

@@ -2,7 +2,7 @@
 # twin_install.sh — the physics twin's SIM side, on the Thor.
 #
 # Clones the public NVlabs/GR00T-WholeBodyControl at the pinned commit (PIN_SHA,
-# the same as scripts/install_gear_sonic.sh) into the Capra mirror's canonical
+# the same as scripts/install_gear_sonic.sh) into the ASENA mirror's canonical
 # path and builds its MuJoCo sim venv (.venv_sim):
 # the two stages of scripts/install_gear_sonic.sh a sim-only host needs.
 # Nothing here touches motion — no controller, no binary build, no DDS
@@ -15,14 +15,14 @@
 # `just groot-twin-install-log`.
 #
 #   bash scripts/g1/twin_install.sh [clone] [simvenv] [verify]   (default: all)
-# Env: CAPRA_ROOT  mirror root (default: the repo this script sits in)
+# Env: ASENA_ROOT  mirror root (default: the repo this script sits in)
 #      TWIN_LOG    log file (default /tmp/twin-install.log)
 set -euo pipefail
 
 PIN_SHA=021df739f0b36e514399f0030e3a195683a46383   # == scripts/install_gear_sonic.sh
 REPO_URL=https://github.com/NVlabs/GR00T-WholeBodyControl.git
-CAPRA_ROOT="${CAPRA_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-DEST="$CAPRA_ROOT/backends/gear_sonic/GR00T-WholeBodyControl"
+ASENA_ROOT="${ASENA_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+DEST="$ASENA_ROOT/backends/gear_sonic/GR00T-WholeBodyControl"
 TWIN_LOG="${TWIN_LOG:-/tmp/twin-install.log}"
 export PATH="$HOME/.local/bin:$PATH"     # uv lives there on the Thor
 

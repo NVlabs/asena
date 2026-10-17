@@ -14,11 +14,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-#: Checked in order. CAPRA_UNITREE_SDK wins if set. "~/capra" is the default CAPRA_HOME of the
+#: Checked in order. ASENA_UNITREE_SDK wins if set. "~/asena" is the default ASENA_HOME of the
 #: robot's user; the second is the GR00T-WholeBodyControl clone that the twin installer makes.
 SDK_CANDIDATES = (
-    "~/capra/unitree_sdk2_python",
-    "~/capra/Capra/backends/gear_sonic/GR00T-WholeBodyControl/external_dependencies/unitree_sdk2_python",
+    "~/asena/unitree_sdk2_python",
+    "~/asena/asena/backends/gear_sonic/GR00T-WholeBodyControl/external_dependencies/unitree_sdk2_python",
     "~/GR00T-WholeBodyControl/external_dependencies/unitree_sdk2_python",
     "~/unitree_sdk2_python",
 )
@@ -29,14 +29,14 @@ ROBOT_SUBNET = "192.168.123."
 
 def resolve_sdk() -> str:
     """Absolute path to unitree_sdk2_python, or raise with what was tried."""
-    env = os.environ.get("CAPRA_UNITREE_SDK")
+    env = os.environ.get("ASENA_UNITREE_SDK")
     cands = ([env] if env else []) + list(SDK_CANDIDATES)
     for c in cands:
         p = Path(c).expanduser()
         if (p / "unitree_sdk2py").is_dir():
             return str(p)
     raise FileNotFoundError(
-        "unitree_sdk2_python not found. Set CAPRA_UNITREE_SDK, or place it at "
+        "unitree_sdk2_python not found. Set ASENA_UNITREE_SDK, or place it at "
         "one of: " + ", ".join(cands))
 
 

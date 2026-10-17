@@ -18,7 +18,7 @@ class FakeEndpoint:
         return r
 
     async def acall(self, action, params=None, rcv_ms=None):
-        """Mirrors capra.device.wire.Endpoint.acall — the async form tool
+        """Mirrors asena.device.wire.Endpoint.acall — the async form tool
         handlers must use (a sync zmq recv parks the server's only event
         loop). The fake carries BOTH so a tool that regresses to the
         blocking form still fails here rather than only in production."""

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """An allow-listed HTTPS CONNECT proxy on loopback — the jailed user's only road to the model API.
-The nftables jail lets `capra-agent` reach 127.0.0.1:5580 (the device) and,
+The nftables jail lets `asena-agent` reach 127.0.0.1:5580 (the device) and,
 with this, 127.0.0.1:3128; nothing else. The proxy runs as the OPERATOR user (unitree), which has
 the network, and only tunnels `CONNECT host:443` for hosts on the allow list. Every refusal is
 logged with the host asked for. No request bodies are inspected: TLS stays end to end.

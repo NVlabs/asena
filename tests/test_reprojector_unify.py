@@ -11,7 +11,7 @@ import math
 import numpy as np
 import pytest
 
-from capra.nav.geometry.equirect import (
+from asena.nav.geometry.equirect import (
     equirect_to_pinhole,
     pinhole_ray_to_yaw_pitch,
 )

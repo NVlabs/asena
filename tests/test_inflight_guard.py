@@ -1,4 +1,4 @@
-"""In-flight guard (capra/nav/inflight.py).
+"""In-flight guard (asena/nav/inflight.py).
 
 Closes a real gap: the safety check ran ONCE before a chunk was submitted, and
 the chunk then executed open-loop. The drive server has no lidar awareness —
@@ -12,8 +12,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from capra.nav.map.occupancy import build_occupancy
-from capra.nav.planner.inflight import (
+from asena.nav.map.occupancy import build_occupancy
+from asena.nav.planner.inflight import (
     ACT_STOP,
     BLIND_TICKS,
     EMERGENCY_TIME_S,
@@ -284,7 +284,7 @@ def test_the_step_is_pure():
     the only reason it could be written today."""
     import inspect
 
-    from capra.nav.planner import inflight
+    from asena.nav.planner import inflight
     src = inspect.getsource(inflight)
     # IMPORTS, not substrings: the module docstring says "no sockets", which a
     # naive substring check flags as a socket.
@@ -308,7 +308,7 @@ def test_the_guard_budget_is_shorter_than_the_map_staleness_limit():
     This pins the numeric relationship: going blind must take longer than the
     map's own refresh, or ordinary jitter trips the guard.
     """
-    from capra.nav.planner.inflight import BLIND_TICKS
+    from asena.nav.planner.inflight import BLIND_TICKS
     guard_hz, map_hz, map_max_age_s = 10.0, 10.0, 1.0
     blind_after_s = BLIND_TICKS / guard_hz
     assert blind_after_s > 1.0 / map_hz * 2, "one slow map tick would blind it"
@@ -323,7 +323,7 @@ def test_trip_is_fast_relative_to_a_chunk():
 # --------------------------------------------------------------------------- #
 # urgency decides the response — SCAN-Planner's rule
 # --------------------------------------------------------------------------- #
-from capra.nav.planner.inflight import ACT_REPLAN  # noqa: E402
+from asena.nav.planner.inflight import ACT_REPLAN  # noqa: E402
 
 _LONG = [(0.5, 0.0), (1.0, 0.0), (1.5, 0.0), (2.0, 0.0), (2.5, 0.0)]
 
@@ -372,7 +372,7 @@ def test_blindness_still_stops_rather_than_replans():
 
 
 def test_a_clear_path_asks_for_nothing():
-    from capra.nav.planner.inflight import ACT_CONTINUE
+    from asena.nav.planner.inflight import ACT_CONTINUE
     v = guard_step(GuardState(), _active(), _grid(), _LONG)
     assert v.action == ACT_CONTINUE and not v.trip
 

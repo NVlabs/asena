@@ -28,13 +28,13 @@ import numpy as np
 import zmq
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from capra.nav.map.walls import blocking, obstacle  # noqa: E402
+from asena.nav.map.walls import blocking, obstacle  # noqa: E402
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default=os.environ.get("CAPRA_THOR_IP", "192.168.123.166"),
-                    help="the Thor's address (default: CAPRA_THOR_IP, else 192.168.123.166)")
+    ap.add_argument("--host", default=os.environ.get("ASENA_THOR_IP", "192.168.123.166"),
+                    help="the Thor's address (default: ASENA_THOR_IP, else 192.168.123.166)")
     ap.add_argument("--port", type=int, default=5561)
     ap.add_argument(
         "--radius",

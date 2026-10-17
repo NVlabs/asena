@@ -14,7 +14,7 @@ import io
 import numpy as np
 from PIL import Image
 
-from capra.web import minimap
+from asena.web import minimap
 
 
 def _wire(n: int = 60, res: float = 0.1) -> tuple[dict, bytes]:
@@ -107,7 +107,7 @@ def test_the_LIVE_minimap_does_not_draw_it() -> None:
     live /api/slammap call must not pass `blocked=`."""
     from pathlib import Path
     src = (Path(__file__).resolve().parents[1]
-           / "capra/web/g1_real_viewer.py").read_text()
+           / "asena/web/g1_real_viewer.py").read_text()
     i = src.index("_minimap_render, meta, payload")
     call = src[i:i + 300]
     assert "blocked=" not in call, "the stipple is back on the live map"

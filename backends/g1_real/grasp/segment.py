@@ -19,7 +19,7 @@ torch and ultralytics are imported inside the functions that need them, never at
 `import segment` costs numpy and OpenCV only, and everything else in this directory imports
 without them.
 
-MODELS. Weights live in ~/.capra/weights/ (or $CAPRA_WEIGHTS); --model takes a file there, or any
+MODELS. Weights live in ~/.asena/weights/ (or $ASENA_WEIGHTS); --model takes a file there, or any
 path. Ultralytics' wrappers load them (the Thor's venv carries ultralytics 8.4.120):
   sam2.1_b.pt, sam2.1_l.pt   SAM 2.1 base+ / large: points and boxes. Ungated (ultralytics' GitHub
                              assets); fetched on first use when the machine has a network.
@@ -57,7 +57,7 @@ import numpy as np
 
 __all__ = ["DEFAULT_MODEL", "Segmenter", "clean_mask", "overlay", "resolve_model", "segment"]
 
-WEIGHTS_DIR = Path(os.environ.get("CAPRA_WEIGHTS", "~/.capra/weights")).expanduser()
+WEIGHTS_DIR = Path(os.environ.get("ASENA_WEIGHTS", "~/.asena/weights")).expanduser()
 DEFAULT_MODEL = "sam2.1_b.pt"
 
 COVER_PX = 2  # a positive point counts as inside a mask that comes this close to it
@@ -70,14 +70,14 @@ SAM3_HELP = (
     "SAM 3's checkpoint is gated and never downloaded automatically. Request access on "
     "https://huggingface.co/facebook/sam3 (signed in; Meta approves by hand), then download "
     "the file sam3.pt from that page's 'Files' tab and put it at {path} "
-    "(Mac and Thor alike: ~/.capra/weights/sam3.pt). It also needs `timm` and ultralytics' "
+    "(Mac and Thor alike: ~/.asena/weights/sam3.pt). It also needs `timm` and ultralytics' "
     "CLIP fork in the venv: pip install timm git+https://github.com/ultralytics/CLIP.git"
 )
 
 
 def resolve_model(model: str | os.PathLike = DEFAULT_MODEL) -> Path:
     """A weights file: `model` itself when it is a file, else that name in the weights directory
-    (~/.capra/weights, or $CAPRA_WEIGHTS). The path is returned even when the file is missing —
+    (~/.asena/weights, or $ASENA_WEIGHTS). The path is returned even when the file is missing —
     the loader decides what a missing file means (SAM 2.1: fetch it; SAM 3: explain the gate)."""
     p = Path(model).expanduser()
     return p if p.is_file() else WEIGHTS_DIR / p.name
@@ -184,7 +184,7 @@ class Segmenter:
         except ImportError as exc:
             raise ImportError(
                 "segment.py needs torch and ultralytics (the Thor: the runtime venv, "
-                "$CAPRA_HOME/.venv; a workstation: ~/.capra/venvs/sam): " + str(exc)
+                "$ASENA_HOME/.venv; a workstation: ~/.asena/venvs/sam): " + str(exc)
             ) from exc
         if self.kind != "sam3" and not self.path.is_file():
             # ultralytics fetches SAM / SAM 2 weights from its GitHub assets to exactly this path
@@ -214,7 +214,7 @@ class Segmenter:
             raise FileNotFoundError(
                 f"{self.path} is missing and could not be fetched ({exc}). SAM 2.1 weights come "
                 "from https://github.com/ultralytics/assets/releases/download/v8.4.0/<name>; "
-                "on a machine with no network copy them from the Mac's ~/.capra/weights/"
+                "on a machine with no network copy them from the Mac's ~/.asena/weights/"
             ) from exc
         self.seconds["load" + ("_semantic" if semantic else "")] = time.perf_counter() - t0
         return predictor

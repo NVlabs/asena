@@ -26,7 +26,7 @@ import test_drive_keep_window as keep_window
 from test_facade_grasp_picture import PV, TODAYS_KEYS
 from test_upper_body_trajectories import ROWS, _facade
 
-from capra.nav.map.occupancy import OCCUPIED, UNKNOWN, OccupancyGrid
+from asena.nav.map.occupancy import OCCUPIED, UNKNOWN, OccupancyGrid
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backends/g1_real/grippers"))
@@ -40,7 +40,7 @@ CLASSIC_GO = {"x": 0.0, "y": 0.0, "turn_deg": 0, "execute": True, "stamp": True,
 
 
 def _go(f, **params) -> dict:
-    """The deck's go() (capra/web/static/g1_agent_deck.html): x/y/turn 0, execute, stamp,
+    """The deck's go() (asena/web/static/g1_agent_deck.html): x/y/turn 0, execute, stamp,
     approved_by — and the identity of the card it saw:
     stage_k (p.stage ? p.stage.k : undefined) and t_stage (p.t_stage), each sent only when the
     record carries it, as JSON.stringify drops an undefined. `params` override (a stale GO)."""
@@ -2728,7 +2728,7 @@ def test_a_later_stage_card_must_be_named_and_a_first_card_takes_the_classic_go(
     assert f._go_names_this_card(card1, {"stage_k": 1.0}) is None
     assert f._go_names_this_card({"t": 1.0, "state": "proposed"}, {}) is None
     # the deck sends exactly these two fields, from the card it shows
-    deck = (REPO / "capra/web/static/g1_agent_deck.html").read_text()
+    deck = (REPO / "asena/web/static/g1_agent_deck.html").read_text()
     go_src = deck[deck.index("async function go()") :]
     go_src = go_src[: go_src.index("async function deny()")]
     assert "stage_k: p.stage ? p.stage.k : undefined, t_stage: p.t_stage" in go_src

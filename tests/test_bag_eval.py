@@ -21,9 +21,9 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts" / "g1"))
 from flight_recorder import Mcap  # noqa: E402
 
-from capra.eval.bag.core import run  # noqa: E402
-from capra.eval.bag.extractors import DEFAULT  # noqa: E402
-from capra.eval.bag.report import markdown, trend_row  # noqa: E402
+from asena.eval.bag.core import run  # noqa: E402
+from asena.eval.bag.extractors import DEFAULT  # noqa: E402
+from asena.eval.bag.report import markdown, trend_row  # noqa: E402
 
 T0 = 1_700_000_000_000_000_000
 S = 1_000_000_000
@@ -151,7 +151,7 @@ def test_two_passes_share_one_clock(bag: Path):
     """t0 anchors to the first message of ANY topic — a camera-only second
     pass (incident frames) must agree with the full pass about what
     'ts=40' means, or the extracted frame shows the wrong moment."""
-    from capra.eval.bag.reader import stream_messages
+    from asena.eval.bag.reader import stream_messages
     full = next(iter(stream_messages(str(bag), {"/operator/events"})))
     only_drive = next(iter(stream_messages(str(bag), {"/drive/state"})))
     # session/meta is the first record (T0); events start at T0+1s, drive at
@@ -165,11 +165,11 @@ def test_the_bag_page_serves_and_renders_the_report():
     JSON, /api/evaluate runs the evaluator as a single-flight subprocess,
     and the page renders incidents as CLICK-TO-SEEK rows — the one thing
     the CLI report cannot do."""
-    replay = (REPO / "capra/web/bag_replay.py").read_text()
+    replay = (REPO / "asena/web/bag_replay.py").read_text()
     assert '"/api/eval"' in replay and '"/api/evaluate"' in replay
     assert "subprocess.Popen" in replay
     assert "_EVAL_PROCS" in replay, "evaluate must be single-flight per bag"
-    page = (REPO / "capra/web/static/g1_bags.html").read_text()
+    page = (REPO / "asena/web/static/g1_bags.html").read_text()
     assert "evalLoad(" in page
     assert "EVALUATE THIS BAG" in page
     i = page.index("for (const i of inc)")

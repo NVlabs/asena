@@ -45,12 +45,12 @@ import pytest
 sys.path.insert(0, os.path.dirname(__file__))
 from fakes import FakeEndpoint, FakeEvents  # noqa: E402
 
-from capra.device import head_view as hv  # noqa: E402
-from capra.device import tools as tl  # noqa: E402
-from capra.device.upper_body import SONIC_IDLE, UB_FROM_BODY  # noqa: E402
-from capra.sensors import head_oak_calib as hoc  # noqa: E402
-from capra.sensors import oak_geometry as og  # noqa: E402
-from capra.sensors.oak import OAK_DIST  # noqa: E402
+from asena.device import head_view as hv  # noqa: E402
+from asena.device import tools as tl  # noqa: E402
+from asena.device.upper_body import SONIC_IDLE, UB_FROM_BODY  # noqa: E402
+from asena.sensors import head_oak_calib as hoc  # noqa: E402
+from asena.sensors import oak_geometry as og  # noqa: E402
+from asena.sensors.oak import OAK_DIST  # noqa: E402
 
 needs_model = pytest.mark.skipif(
     importlib.util.find_spec("mujoco") is None,
@@ -277,15 +277,15 @@ def _dmeta(seq: int, run: str, t_cap: float, **over) -> dict:
 def _box(tmp_path: Path):
     """The raw arm as build_toolbox makes it, with a hand-fed tap (wires configured, never
     started) and the calibration slot in tmp."""
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_toolbox
-    from capra.device.tap import WireTap
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_toolbox
+    from asena.device.tap import WireTap
 
     box = build_toolbox(DeviceConfig(events_pub="", toolset="raw"))
     box.probe, box.main = FakeEndpoint({}), FakeEndpoint({})
     box.events = FakeEvents()
     box.tap = WireTap(None, None, oak_wire="tcp://127.0.0.1:1", oak_depth_wire="tcp://127.0.0.1:2")
-    box.head_calib_path = str(tmp_path / "head_oak_calib.json")  # never the real ~/.capra
+    box.head_calib_path = str(tmp_path / "head_oak_calib.json")  # never the real ~/.asena
     return box
 
 
@@ -1000,7 +1000,7 @@ async def test_sigma_covers_the_error_in_about_68_percent_of_1000_trials(tmp_pat
 async def test_body_copy_is_the_torso_frame_conversion_at_the_pinned_joints(tmp_path, scene):
     """The body-frame copy (for scene boxes) converts at the joints the frame was captured with,
     not the newest ones: a waist 0.008 rad off (inside body_moved's limit) moves it ~3 mm."""
-    from capra.device import upper_body as ub
+    from asena.device import upper_body as ub
 
     box = _box(tmp_path)
     _install(tmp_path)
@@ -1377,7 +1377,7 @@ def test_mcp_point_to_3d_returns_its_text_and_one_image(tmp_path, scene):
     pytest.importorskip("mcp")
     from starlette.testclient import TestClient
 
-    from capra.device.server import build_app
+    from asena.device.server import build_app
 
     box = _box(tmp_path)
     _install(tmp_path)

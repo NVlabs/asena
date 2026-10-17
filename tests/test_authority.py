@@ -250,7 +250,7 @@ def test_rec_stop_is_an_escalation_verb_but_rec_start_is_not(monkeypatch,
     BLIND the frozen scorer. The demo's credibility rests on the agent being
     unable to write what scores it, so stop needs the token; start never
     does (more tape is always allowed — the de-escalation rule)."""
-    from capra.web import g1_real_viewer as v
+    from asena.web import g1_real_viewer as v
 
     monkeypatch.setattr(v, "_gate_token", lambda: TOK)
     assert v._record_auth({"cmd": "stop"}) is not None
@@ -267,7 +267,7 @@ def test_the_deck_only_attaches_the_token_when_stopping():
     first REC of every session becomes a password box."""
     from pathlib import Path
     src = (Path(__file__).resolve().parents[1]
-           / "capra/web/static/g1_agent_deck.html").read_text()
+           / "asena/web/static/g1_agent_deck.html").read_text()
     i = src.index("async function recToggle")
     body = src[i:i + 1200]
     assert "if (_recOn && gateToken())" in body, \
@@ -378,7 +378,7 @@ def test_the_deadman_is_fed_only_by_mac_side_requests():
     # and the viewer must mark ONLY its browser-driven relays
     from pathlib import Path
     v = (Path(__file__).resolve().parents[1]
-         / "capra/web/g1_real_viewer.py").read_text()
+         / "asena/web/g1_real_viewer.py").read_text()
     assert v.count('"_link": 1') == 3, \
         "only browser-driven probe, nav, and floor-alignment POST relays mark requests"
 
@@ -413,7 +413,7 @@ def test_the_deck_has_an_unconditional_link_beat():
     the viewer marks, and nothing gates it (not a hidden tab, not a pending card)."""
     from pathlib import Path
     html = (Path(__file__).resolve().parents[1]
-            / "capra/web/static/g1_agent_deck.html").read_text()
+            / "asena/web/static/g1_agent_deck.html").read_text()
     assert "setInterval(pollProp, 1000); pollProp();" in html
     body = html[html.index("async function pollProp()"):]
     body = body[:body.index("\n}\n")]

@@ -43,10 +43,10 @@ def test_attendant_protocol_says_every_card_waits_for_a_held_go():
 # ---- the mode pill -------------------------------------------------------------
 
 def test_mode_pill_is_derived_not_asserted():
-    v = (REPO / "capra/web/g1_real_viewer.py").read_text()
+    v = (REPO / "asena/web/g1_real_viewer.py").read_text()
     assert '@app.get("/api/mode")' in v and "mode_check.check" in v
     assert '@app.post("/api/mode")' not in v, "the pill reads the mode; nothing sets it"
-    deck = (REPO / "capra/web/static/g1_agent_deck.html").read_text()
+    deck = (REPO / "asena/web/static/g1_agent_deck.html").read_text()
     assert 'id="modepill"' in deck and "fetch('/api/mode'" in deck
     assert "d.mode === 'coding_agent' ? 'ok' : d.mode === 'MIXED' ? 'bad' : 'warn'" in deck
 
@@ -54,7 +54,7 @@ def test_mode_pill_is_derived_not_asserted():
 def test_get_api_mode_answers_mode_check_for_the_robot_the_deck_reads(monkeypatch):
     from fastapi.testclient import TestClient
 
-    import capra.web.g1_real_viewer as v
+    import asena.web.g1_real_viewer as v
 
     asked = []
     derived = {"mode": "coding_agent", "arm": "raw", "units": ["device"],

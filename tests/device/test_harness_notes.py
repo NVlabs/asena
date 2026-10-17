@@ -9,9 +9,9 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from fakes import FakeEndpoint, FakeEvents  # noqa: E402
 
-from capra.device import server as srv  # noqa: E402
-from capra.device.config import DeviceConfig  # noqa: E402
-from capra.device.server import build_app, build_toolbox  # noqa: E402
+from asena.device import server as srv  # noqa: E402
+from asena.device.config import DeviceConfig  # noqa: E402
+from asena.device.server import build_app, build_toolbox  # noqa: E402
 
 
 def _box():

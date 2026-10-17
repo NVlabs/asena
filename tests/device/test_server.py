@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from capra.device.config import DeviceConfig
-from capra.device.server import build_app, build_toolbox, tool_names
+from asena.device.config import DeviceConfig
+from asena.device.server import build_app, build_toolbox, tool_names
 
 fastapi = pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
@@ -120,7 +120,7 @@ def test_the_reflection_phase_gate_is_server_side():
     is an endpoint, not a tool — the operator cannot lift its own gate."""
     import anyio
 
-    import capra.device.server as srv
+    import asena.device.server as srv
 
     cfg = DeviceConfig(events_pub="")
     box = build_toolbox(cfg)
@@ -160,7 +160,7 @@ def test_phase_control_requires_the_gate_token():
     :5580 — that port is the jail's only permitted egress — so it could
     POST phase=idle to lift the reflection motion gate, or
     phase=reflection to sabotage a running mission."""
-    import capra.device.server as srv
+    import asena.device.server as srv
 
     cfg = DeviceConfig(events_pub="")
     box = build_toolbox(cfg)
@@ -208,7 +208,7 @@ def test_the_note_lane_accepts_facts_that_carry_their_own_ids():
     """_emit injected the context's mission_id unconditionally, so a
     watchdog fact carrying its own raised TypeError and took the whole
     operator lane down — found by posting to the live server."""
-    import capra.device.server as srv
+    import asena.device.server as srv
 
     cfg = DeviceConfig(events_pub="")
     box = build_toolbox(cfg)

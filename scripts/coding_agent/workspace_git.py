@@ -90,8 +90,8 @@ def init(gitdir: Path, tree: Path) -> bool:
 
 def _init_bare(gitdir: Path, tree: Path) -> None:
     subprocess.run(["git", *HARDEN, "init", "--bare", "-q", str(gitdir)], check=True)
-    git(gitdir, tree, "config", "user.name", "capra-watchdog")
-    git(gitdir, tree, "config", "user.email", "watchdog@capra.local")
+    git(gitdir, tree, "config", "user.name", "asena-watchdog")
+    git(gitdir, tree, "config", "user.email", "watchdog@asena.local")
     # a reflog on the bare repo is the safety net under every reset
     git(gitdir, tree, "config", "core.logAllRefUpdates", "true")
 

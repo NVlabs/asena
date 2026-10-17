@@ -22,13 +22,13 @@ Units are an ALLOWLIST of fixed argv. Nothing here takes a command, a path or a
 shell string from the wire — the request selects a name, and unknown names are
 refused. That is the whole security model, and it is why it is short.
 
-    $CAPRA_DDS_PY -u stack_supervisor.py --port 5564
+    $ASENA_DDS_PY -u stack_supervisor.py --port 5564
 
-Paths (one scheme, every one overridable from the environment): CAPRA_ROOT is
-this repository (derived from this file when unset), CAPRA_HOME the robot's
-workspace (default /home/unitree/capra), CAPRA_PY the runtime venv's python
-(default $CAPRA_HOME/.venv/bin/python: facade, deck, device, stt) and
-CAPRA_DDS_PY the DDS interpreter (default $CAPRA_HOME/.venv_dds/bin/python:
+Paths (one scheme, every one overridable from the environment): ASENA_ROOT is
+this repository (derived from this file when unset), ASENA_HOME the robot's
+workspace (default /home/unitree/asena), ASENA_PY the runtime venv's python
+(default $ASENA_HOME/.venv/bin/python: facade, deck, device, stt) and
+ASENA_DDS_PY the DDS interpreter (default $ASENA_HOME/.venv_dds/bin/python:
 drive, grippers).
 """
 from __future__ import annotations
@@ -44,18 +44,18 @@ from pathlib import Path
 
 import zmq
 
-ROOT = Path(os.environ.get("CAPRA_ROOT") or Path(__file__).resolve().parents[2])
-HOME = Path(os.environ.get("CAPRA_HOME") or "/home/unitree/capra")
+ROOT = Path(os.environ.get("ASENA_ROOT") or Path(__file__).resolve().parents[2])
+HOME = Path(os.environ.get("ASENA_HOME") or "/home/unitree/asena")
 G1 = ROOT / "backends/g1_real"
-PY = os.environ.get("CAPRA_PY") or str(HOME / ".venv/bin/python")
+PY = os.environ.get("ASENA_PY") or str(HOME / ".venv/bin/python")
 SONIC = ROOT / "backends/g1_real/sonic"
-DDS_PY = os.environ.get("CAPRA_DDS_PY") or str(HOME / ".venv_dds/bin/python")
+DDS_PY = os.environ.get("ASENA_DDS_PY") or str(HOME / ".venv_dds/bin/python")
 # the physics twin: upstream's checkout inside the mirror + its sim venv
 GEAR = ROOT / "backends/gear_sonic/GR00T-WholeBodyControl"
 SIM_PY = str(GEAR / ".venv_sim/bin/python")
-TWIN_SCENE = str(GEAR / "gear_sonic/data/robot_model/model_data/g1/capra_twin_box.xml")
-SIMLOOP_SOCK = "ipc:///tmp/capra-simloop.sock"
-DECK_ARGV = [PY, "-u", "-m", "capra.web.g1_real_viewer",
+TWIN_SCENE = str(GEAR / "gear_sonic/data/robot_model/model_data/g1/asena_twin_box.xml")
+SIMLOOP_SOCK = "ipc:///tmp/asena-simloop.sock"
+DECK_ARGV = [PY, "-u", "-m", "asena.web.g1_real_viewer",
                      "--robot-host", "127.0.0.1",
                      "--pub-port", "5561", "--rep-port", "5560",
                      "--theta-pub", "127.0.0.1:5571",
@@ -153,7 +153,7 @@ def _units() -> dict[str, dict]:
         # `oak` would hide it from its own pgrep. 8 s grace, not 5: the unit
         # closes the device on SIGINT, and a SIGKILL mid-close is what knocks the
         # Myriad X off the USB bus (head_oak_server._install_sigterm). No env: the
-        # server imports no capra, like theta/insta.
+        # server imports no asena, like theta/insta.
         "oak": {
             "argv": [str(G1 / "venv/bin/python"), "-u",
                      str(G1 / "stream/head_oak_server.py"),
@@ -217,7 +217,7 @@ def _units() -> dict[str, dict]:
         },
         "facade": {
             "argv": [PY, "-u", str(ROOT / "backends/g1_mujoco/nav_facade.py"),
-                     "--socket", "ipc:///tmp/capra-g1-nav.sock",
+                     "--socket", "ipc:///tmp/asena-g1-nav.sock",
                      "--drive", "tcp://127.0.0.1:5562",
                      "--lidar-pub", "127.0.0.1:5561",
                      "--plan-pub", "5565",
@@ -228,7 +228,7 @@ def _units() -> dict[str, dict]:
                      "--ext-deadman-s", "5",
                      # Capability token: escalation verbs need
                      # it on every socket; groot-up generates the file.
-                     "--auth-token-file", "~/.capra/gate_token",
+                     "--auth-token-file", "~/.asena/gate_token",
                      "--stream-host", "127.0.0.1",
                      "--stream-port", "5571"],
             "cwd": str(ROOT / "backends/g1_mujoco"),
@@ -256,20 +256,20 @@ def _units() -> dict[str, dict]:
         # GUARDED: a stop or restart of the RUNNING unit is refused while a proposal is
         # APPROVED (the robot may be walking), unless forced (Supervisor._operator_guard).
         "device": {
-            "argv": [PY, "-u", "-m", "capra.device.server",
+            "argv": [PY, "-u", "-m", "asena.device.server",
                      "--toolset", "raw",
                      "--twin-drive", "tcp://127.0.0.1:5662",
                      "--twin-socket", SIMLOOP_SOCK,
                      "--twin-body-wire", "tcp://127.0.0.1:5673"],
             "cwd": str(ROOT),
             "env": {"PYTHONPATH": str(ROOT)},
-            "match": "capra.device.server",
+            "match": "asena.device.server",
             "match_extra": "--toolset raw",
             "guarded": True,
             "about": "device toolbox — the coding agent's tools (raw sensors, legs, upper "
                      "body, grippers, grasp lane, the twin) — :5580",
         },
-        # The deck, Thor-resident: capra.web.g1_real_viewer against localhost
+        # The deck, Thor-resident: asena.web.g1_real_viewer against localhost
         # wires, on:8092 over the robot network. Started by groot-up (or the
         # STACK panel row this entry adds). The deck grants nothing by itself
         # — GO flows through the armed drive + guard chain.
@@ -277,7 +277,7 @@ def _units() -> dict[str, dict]:
             "argv": DECK_ARGV,
             "cwd": str(ROOT),
             "env": {"PYTHONPATH": str(ROOT)},
-            "match": "capra.web.g1_real_viewer",
+            "match": "asena.web.g1_real_viewer",
             "about": "the deck — :8092 on the robot network",
         },
         # --- the drive link -------------------------------------------------
@@ -297,7 +297,7 @@ def _units() -> dict[str, dict]:
         "drive": {
             "argv": [DDS_PY, "-u", str(SONIC / "drive_server.py"),
                      "--wire", "legacy", "--keep-external-sonic",
-                     "--auth-token-file", "~/.capra/gate_token", "--grippers", "right,left"],
+                     "--auth-token-file", "~/.asena/gate_token", "--grippers", "right,left"],
             "cwd": str(SONIC),
             "env": dds_env(),
             "about": "drive link → SONIC — telemetry/pose only, motion REFUSED",
@@ -309,7 +309,7 @@ def _units() -> dict[str, dict]:
         "drive_motion": {
             "argv": [DDS_PY, "-u", str(SONIC / "drive_server.py"),
                      "--wire", "legacy", "--keep-external-sonic",
-                     "--auth-token-file", "~/.capra/gate_token", "--grippers", "right,left",
+                     "--auth-token-file", "~/.asena/gate_token", "--grippers", "right,left",
                      "--allow-motion"],
             "cwd": str(SONIC),
             "env": dds_env(),
@@ -331,7 +331,7 @@ def _units() -> dict[str, dict]:
         # reads absent — the link is a socket, not a precondition).
         "grippers": {
             "argv": [DDS_PY, "-u", str(G1 / "grippers/gripper_server.py"), "right",
-                     "--auth-token-file", "~/.capra/gate_token"],
+                     "--auth-token-file", "~/.asena/gate_token"],
             "cwd": str(G1 / "grippers"),
             "about": "right YAM gripper — telemetry only, the motor never enabled",
             "stop_grace_s": 5.0,
@@ -341,7 +341,7 @@ def _units() -> dict[str, dict]:
         },
         "grippers_motion": {
             "argv": [DDS_PY, "-u", str(G1 / "grippers/gripper_server.py"), "right",
-                     "--auth-token-file", "~/.capra/gate_token", "--allow-motion"],
+                     "--auth-token-file", "~/.asena/gate_token", "--allow-motion"],
             "cwd": str(G1 / "grippers"),
             "about": "right YAM gripper — token-gated motion PERMITTED (home / close / open)",
             "stop_grace_s": 5.0,
@@ -351,7 +351,7 @@ def _units() -> dict[str, dict]:
         },
         "grippers_left": {
             "argv": [DDS_PY, "-u", str(G1 / "grippers/gripper_server.py"), "left",
-                     "--auth-token-file", "~/.capra/gate_token"],
+                     "--auth-token-file", "~/.asena/gate_token"],
             "cwd": str(G1 / "grippers"),
             "about": "left YAM gripper — telemetry only, the motor never enabled",
             "stop_grace_s": 5.0,
@@ -361,7 +361,7 @@ def _units() -> dict[str, dict]:
         },
         "grippers_left_motion": {
             "argv": [DDS_PY, "-u", str(G1 / "grippers/gripper_server.py"), "left",
-                     "--auth-token-file", "~/.capra/gate_token", "--allow-motion"],
+                     "--auth-token-file", "~/.asena/gate_token", "--allow-motion"],
             "cwd": str(G1 / "grippers"),
             "about": "left YAM gripper — token-gated motion PERMITTED (home / close / open)",
             "stop_grace_s": 5.0,
@@ -393,7 +393,7 @@ def _units() -> dict[str, dict]:
         "drive_twin": {
             "argv": [DDS_PY, "-u", str(SONIC / "drive_server.py"),
                      "--wire", "legacy", "--keep-external-sonic",
-                     "--auth-token-file", "~/.capra/gate_token",
+                     "--auth-token-file", "~/.asena/gate_token",
                      "--allow-motion", "--profile", "twin", "--iface", "lo",
                      "--port", "5662", "--sonic-port", "5656",
                      "--sonic-state-port", "5657", "--body-port", "5673"],
@@ -859,7 +859,7 @@ class Supervisor:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--port", type=int, default=5564)
-    ap.add_argument("--log-dir", default="/tmp/capra-stack")
+    ap.add_argument("--log-dir", default="/tmp/asena-stack")
     a = ap.parse_args()
 
     sup = Supervisor(Path(a.log_dir))

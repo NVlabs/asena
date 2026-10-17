@@ -25,8 +25,8 @@ def main() -> int:
     ap.add_argument("action", choices=["status", "start", "stop", "restart",
                                        "tail", "ping"])
     ap.add_argument("units", nargs="*", help="unit names (for start/stop/...)")
-    ap.add_argument("--host", default=os.environ.get("CAPRA_THOR_IP", "192.168.123.166"),
-                    help="the Thor's address (default: CAPRA_THOR_IP, else 192.168.123.166)")
+    ap.add_argument("--host", default=os.environ.get("ASENA_THOR_IP", "192.168.123.166"),
+                    help="the Thor's address (default: ASENA_THOR_IP, else 192.168.123.166)")
     ap.add_argument("--timeout", type=float, default=25.0)
     ap.add_argument("--force", action="store_true",
                     help="stop/restart may signal a process this supervisor "

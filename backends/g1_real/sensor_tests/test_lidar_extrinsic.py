@@ -38,8 +38,8 @@ from pathlib import Path
 import numpy as np
 
 SDK_CANDIDATES = (
-    "~/capra/unitree_sdk2_python",
-    "~/capra/Capra/backends/gear_sonic/GR00T-WholeBodyControl/external_dependencies/unitree_sdk2_python",
+    "~/asena/unitree_sdk2_python",
+    "~/asena/asena/backends/gear_sonic/GR00T-WholeBodyControl/external_dependencies/unitree_sdk2_python",
     "~/GR00T-WholeBodyControl/external_dependencies/unitree_sdk2_python",
 )
 CLOUD_TOPIC = "rt/utlidar/cloud_livox_mid360"
@@ -50,7 +50,7 @@ FIT_MIN_RANGE = 5.0    # floor is only visible far out on a level mount
 FIT_MIN_PTS = 150      # below this the fit is reported but not trusted
 #: Hand-assumed mount height, used ONLY for the "how far do I need to see"
 #: and blind-spot hints when no floor is visible. Matches the value recorded
-#: in capra.nav.lidar_obstacles.LidarExtrinsic.tz — keep them together.
+#: in asena.nav.lidar_obstacles.LidarExtrinsic.tz — keep them together.
 H_ASSUMED = 1.24
 
 

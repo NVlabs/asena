@@ -5,7 +5,7 @@
 # (scripts/coding_agent/harness.py) compares it with the repo.
 CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2
-SRC := capra_agent_exec.c
+SRC := asena_agent_exec.c
 SRC_SHA := $(shell (sha256sum $(SRC) 2>/dev/null || shasum -a 256 $(SRC)) | cut -c1-64)
 
 agent-exec: $(SRC)

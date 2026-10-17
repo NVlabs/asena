@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backends/g1_mujoco
 import test_lidar_floor_facade as fl  # noqa: E402  the facade stand-in, its clock and capture
 from test_terrain_map import _live_rig_map  # noqa: E402
 
-from capra.nav.map.terrain_map import FREE, OCCUPIED  # noqa: E402
+from asena.nav.map.terrain_map import FREE, OCCUPIED  # noqa: E402
 
 # ---------- 1: the blind disk's memory ----------
 
@@ -170,7 +170,7 @@ def test_a_stream_that_carries_its_own_attitude_is_left_alone(monkeypatch):
         return meta, pts, age
 
     f.lidar.latest = latest
-    from capra.nav.geometry import floor_alignment
+    from asena.nav.geometry import floor_alignment
     fit = floor_alignment.fit_floor_alignment
 
     def spy(samples):

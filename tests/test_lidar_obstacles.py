@@ -1,4 +1,4 @@
-"""capra.nav.map.lidar_obstacles — the single obstacle definition.
+"""asena.nav.map.lidar_obstacles — the single obstacle definition.
 
 Pins the things that fail silently on hardware: transform ORDER, the self-hit
 cylinder (without which the robot's own body vetoes every chunk), and speckle
@@ -12,8 +12,8 @@ import math
 import numpy as np
 import pytest
 
-from capra.nav.map import lidar_obstacles
-from capra.nav.map.lidar_obstacles import (
+from asena.nav.map import lidar_obstacles
+from asena.nav.map.lidar_obstacles import (
     LidarExtrinsic,
     ObstacleParams,
     lidar_to_body,
@@ -88,7 +88,7 @@ def test_levelling_CANCELS_the_lean_rather_than_doubling_it():
     The negated version added the lean instead: measured at roll +3.38 /
     pitch +5.39 deg, it moved the floor residual by +3.33 / +5.25.
     """
-    from capra.nav.map.lidar_obstacles import _IMU_PITCH_SIGN, fit_ground_plane
+    from asena.nav.map.lidar_obstacles import _IMU_PITCH_SIGN, fit_ground_plane
     lean_r, lean_p = math.radians(4.0), math.radians(-3.0)
     flat = _floor_scene()                       # already-level floor, body frame
     # What the sensor sees when the body leans. _IMU_PITCH_SIGN appears here
@@ -206,7 +206,7 @@ def _floor_scene(roll=0.0, pitch=0.0, h_err=0.0, clutter=True, seed=0):
 
 
 def test_ground_fit_is_zero_when_already_level():
-    from capra.nav.map.lidar_obstacles import fit_ground_plane
+    from asena.nav.map.lidar_obstacles import fit_ground_plane
     g = fit_ground_plane(_floor_scene())
     assert g.ok
     assert abs(g.d_roll_deg) < 0.2 and abs(g.d_pitch_deg) < 0.2
@@ -221,7 +221,7 @@ def test_ground_fit_returns_the_correction_not_the_tilt():
     the negation — so "aligned" reads as zeros and an operator watches a number
     fall to zero instead of interpreting an absolute.
     """
-    from capra.nav.map.lidar_obstacles import fit_ground_plane
+    from asena.nav.map.lidar_obstacles import fit_ground_plane
     g = fit_ground_plane(_floor_scene(roll=2.0, pitch=-1.5, h_err=0.06))
     assert g.ok
     assert g.d_roll_deg == pytest.approx(-2.0, abs=0.3)
@@ -231,14 +231,14 @@ def test_ground_fit_returns_the_correction_not_the_tilt():
 
 def test_ground_fit_finds_the_surface_under_clutter():
     """Averaging low points instead of taking the lowest biases the plane up."""
-    from capra.nav.map.lidar_obstacles import fit_ground_plane
+    from asena.nav.map.lidar_obstacles import fit_ground_plane
     g = fit_ground_plane(_floor_scene(clutter=True))
     assert g.ok and abs(g.d_tz) < 0.02       # not dragged up by the clutter
 
 
 def test_ground_fit_refuses_when_there_is_no_floor():
     """A wall-only cloud must report not-ok rather than a confident plane."""
-    from capra.nav.map.lidar_obstacles import fit_ground_plane
+    from asena.nav.map.lidar_obstacles import fit_ground_plane
     rng = np.random.default_rng(3)
     wall = np.stack([np.full(3000, 3.0), rng.uniform(-2, 2, 3000),
                      rng.uniform(-0.2, 0.2, 3000)], 1)
@@ -254,7 +254,7 @@ def test_ground_fit_survives_a_large_tilt():
     58 mm rms, refused). The coarse pass has to find the tilt before the fine
     pass can measure it.
     """
-    from capra.nav.map.lidar_obstacles import fit_ground_plane
+    from asena.nav.map.lidar_obstacles import fit_ground_plane
     g = fit_ground_plane(_floor_scene(roll=5.5, pitch=-2.0, seed=7))
     assert g.ok, f"large tilt not recovered: {g.to_dict()}"
     assert g.d_roll_deg == pytest.approx(-5.5, abs=0.4)

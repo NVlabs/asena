@@ -24,17 +24,17 @@ import harness  # noqa: E402
 import run_agent  # noqa: E402
 import workspace_git  # noqa: E402
 
-WRAPPER = "/usr/local/libexec/capra/agent-exec"
+WRAPPER = "/usr/local/libexec/asena/agent-exec"
 
 
 # ---- the wrapper in both launch argvs -------------------------------------------------------
 
 
 def test_the_wrapper_is_the_default_and_the_claude_lane_goes_through_it(tmp_path):
-    assert harness.JAIL_EXEC == WRAPPER or os.environ.get("CAPRA_JAIL_EXEC")
-    w = harness.jail_command("python map.py", "capra-agent", "capra", tmp_path, tmp_path,
+    assert harness.JAIL_EXEC == WRAPPER or os.environ.get("ASENA_JAIL_EXEC")
+    w = harness.jail_command("python map.py", "asena-agent", "asena", tmp_path, tmp_path,
                              "/opt/venv/bin/python", "task-1", REPO)
-    assert w.startswith(f"sudo -n -u capra-agent -g capra {harness.JAIL_EXEC} -lc ")
+    assert w.startswith(f"sudo -n -u asena-agent -g asena {harness.JAIL_EXEC} -lc ")
     assert "/bin/bash" not in w
     assert harness.unjail_command(w) == "python map.py"
     # a command of the old shape still reads back (older transcripts); anything else passes through
@@ -45,16 +45,16 @@ def test_the_wrapper_is_the_default_and_the_claude_lane_goes_through_it(tmp_path
 def test_the_codex_lane_goes_through_it(tmp_path):
     import run_agent_codex as rc
 
-    argv = rc.jail_argv("/venv/bin/codex", "capra-agent", "capra", tmp_path, "/srv/codex_home",
+    argv = rc.jail_argv("/venv/bin/codex", "asena-agent", "asena", tmp_path, "/srv/codex_home",
                         ["--config", "model=\"m\""], task_id="t")
-    assert argv[:8] == ["/usr/bin/sudo", "-n", "-u", "capra-agent", "-g", "capra",
+    assert argv[:8] == ["/usr/bin/sudo", "-n", "-u", "asena-agent", "-g", "asena",
                         harness.JAIL_EXEC, "-c"]
     assert "/bin/bash" not in argv
 
 
 def test_the_login_helper_goes_through_it():
     sh = (REPO / "scripts/coding_agent/codex_jail_login.sh").read_text()
-    assert f"JAIL_EXEC=${{CAPRA_JAIL_EXEC:-{WRAPPER}}}" in sh
+    assert f"JAIL_EXEC=${{ASENA_JAIL_EXEC:-{WRAPPER}}}" in sh
     sudo_lines = [ln for ln in sh.splitlines() if "sudo -n -u" in ln]
     assert len(sudo_lines) == 2 and all('"$JAIL_EXEC" -c' in ln for ln in sudo_lines)
     assert "/bin/bash -c" not in sh
@@ -70,7 +70,7 @@ class FakeRun:
 
     def __init__(self, tmp_path, describe_sha=None, describe_rc=0, missing=False, sudo_rc=0,
                  sudo_err="", seccomp="2", nnp="1", can=f"errno {errno.EPERM}"):
-        self.src = tmp_path / "capra_agent_exec.c"
+        self.src = tmp_path / "asena_agent_exec.c"
         self.src.write_text("/* the wrapper */\n")
         self.sha = describe_sha or hashlib.sha256(self.src.read_bytes()).hexdigest()
         self.describe_rc, self.missing = describe_rc, missing
@@ -85,7 +85,7 @@ class FakeRun:
                 raise FileNotFoundError(argv[0])
             return types.SimpleNamespace(returncode=self.describe_rc, stderr="",
                                          stdout=f"rule: ...\nsource sha256: {self.sha}\n")
-        assert argv[:7] == ["sudo", "-n", "-u", "capra-agent", "-g", "capra", WRAPPER]
+        assert argv[:7] == ["sudo", "-n", "-u", "asena-agent", "-g", "asena", WRAPPER]
         assert argv[7] == "-c" and "/proc/self/status" in argv[8] and "29, 3, 1" in argv[8]
         return types.SimpleNamespace(returncode=self.sudo_rc, stderr=self.sudo_err,
                                      stdout="" if self.sudo_rc else self.out)
@@ -104,7 +104,7 @@ def _proc(tmp_path, rows):
 
 
 def _pf(tmp_path, fake, rows=()):
-    return harness.jail_preflight("capra-agent", "capra", run=fake, proc_root=_proc(tmp_path, rows),
+    return harness.jail_preflight("asena-agent", "asena", run=fake, proc_root=_proc(tmp_path, rows),
                                   source=fake.src, exec_path=WRAPPER, uid=1001, settle_s=0.0)
 
 
@@ -158,7 +158,7 @@ def test_the_claude_launcher_runs_the_preflight_before_it_detaches(monkeypatch, 
     detached = []
     monkeypatch.setattr(run_agent, "_detach", lambda argv: detached.append(argv) or 0)
     monkeypatch.setattr(run_agent.harness, "jail_preflight", lambda u, g: "the wrapper is missing")
-    argv = ["run_agent.py", "--task", "wave", "--jail-user", "capra-agent", "--detach"]
+    argv = ["run_agent.py", "--task", "wave", "--jail-user", "asena-agent", "--detach"]
     monkeypatch.setattr(sys, "argv", argv)
     assert run_agent.main() == 2 and not detached
     assert "the wrapper is missing" in capsys.readouterr().err
@@ -180,8 +180,8 @@ def test_the_codex_preflight_adds_the_jail_check(monkeypatch, tmp_path):
     exe.chmod(0o755)
     asked = []
     monkeypatch.setattr(rc.harness, "jail_preflight", lambda u, g: asked.append((u, g)) or "stale")
-    ns = types.SimpleNamespace(codex_bin=str(exe), jail_user="capra-agent", jail_group="capra")
-    assert rc.preflight(ns) == "stale" and asked == [("capra-agent", "capra")]
+    ns = types.SimpleNamespace(codex_bin=str(exe), jail_user="asena-agent", jail_group="asena")
+    assert rc.preflight(ns) == "stale" and asked == [("asena-agent", "asena")]
     assert rc.preflight(types.SimpleNamespace(codex_bin=str(exe), jail_user="")) is None
 
 
@@ -326,7 +326,7 @@ def home(tmp_path, monkeypatch):
     h = tmp_path / "home"
     h.mkdir()
     monkeypatch.setenv("HOME", str(h))
-    monkeypatch.delenv("CAPRA_AGENT_GITDIR", raising=False)
+    monkeypatch.delenv("ASENA_AGENT_GITDIR", raising=False)
     return h
 
 
@@ -335,18 +335,18 @@ def test_a_private_root_keeps_its_gitdir_and_a_shared_root_does_not(tmp_path, ho
     priv.mkdir(mode=0o755)
     priv.chmod(0o755)
     assert run_agent.workspace_gitdir(priv) == priv / "workspace.git"
-    shared = tmp_path / "srv" / "capra_agent"
+    shared = tmp_path / "srv" / "asena_agent"
     shared.mkdir(parents=True)
     shared.chmod(0o775)
     got = run_agent.workspace_gitdir(shared)
-    assert got.parent.parent == home / ".capra_agent" and got.name == "workspace.git"
+    assert got.parent.parent == home / ".asena_agent" and got.name == "workspace.git"
     assert shared not in got.parents
-    monkeypatch.setenv("CAPRA_AGENT_GITDIR", str(tmp_path / "x.git"))
+    monkeypatch.setenv("ASENA_AGENT_GITDIR", str(tmp_path / "x.git"))
     assert run_agent.workspace_gitdir(shared) == tmp_path / "x.git"
 
 
 def _shared_layout(tmp_path):
-    root = tmp_path / "srv" / "capra_agent"
+    root = tmp_path / "srv" / "asena_agent"
     root.mkdir(parents=True)
     root.chmod(0o775)
     return harness.Layout(root, "task-2").ensure()
@@ -382,7 +382,7 @@ def test_the_history_moves_out_of_a_shared_root_without_what_executes(tmp_path, 
     assert first in log and "task-2" in log and "day zero" in log
     day0 = workspace_git.git(new, lay.workspace, "rev-parse", "-q", "--verify", "day0")
     assert day0.returncode == 0
-    for p in (home / ".capra_agent", new.parent):
+    for p in (home / ".asena_agent", new.parent):
         assert p.stat().st_mode & 0o077 == 0, oct(p.stat().st_mode)
 
 
@@ -417,8 +417,8 @@ def test_adopt_refuses_a_head_that_is_not_a_ref(tmp_path):
 
 def test_a_gitdir_home_others_can_write_is_refused(tmp_path, home):
     lay = _shared_layout(tmp_path)
-    (home / ".capra_agent").mkdir(mode=0o777)
-    (home / ".capra_agent").chmod(0o777)
+    (home / ".asena_agent").mkdir(mode=0o777)
+    (home / ".asena_agent").chmod(0o777)
     lines = []
     run_agent._commit_workspace(lay, lines.append)
     assert any("commit skipped" in ln and "writable by another user" in ln for ln in lines), lines
@@ -504,7 +504,7 @@ def test_every_hand_launched_drive_on_the_thor_carries_the_gripper_gateway():
     assert set(launches) == {"groot-drive", "groot-drive-upperlock"}
     for name, line in launches.items():
         assert "--grippers right" in line, name
-        assert "--auth-token-file ~/.capra/gate_token" in line, name
+        assert "--auth-token-file ~/.asena/gate_token" in line, name
     jawless = [
         ln
         for ln in joined.splitlines()

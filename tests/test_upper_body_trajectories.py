@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backends/g1_mujoco"))
 sys.path.insert(0, str(REPO / "backends/g1_real/sonic"))
 sys.path.insert(0, str(REPO / "tests/device"))
-os.environ.setdefault("CAPRA_TEST", "1")
+os.environ.setdefault("ASENA_TEST", "1")
 
 ROWS = [
     [0.0] + [0.0, 0.0, 0.0, 0.2, 0.2, 0.2, -0.2, 0.0, 0.0, 0.9, 0.9, 0, 0, 0, 0, 0, 0],
@@ -226,7 +226,7 @@ def test_drive_job_interpolates_holds_and_halt_releases(monkeypatch):
 
 def test_arm_verbs_need_the_token_and_neutral_matches_the_drive_pose():
     ds = importlib.import_module("drive_server")
-    from capra.device import upper_body as ub
+    from asena.device import upper_body as ub
     assert {"upper_body_traj", "upper_body_release"} <= set(ds.DRIVE_TOKEN_REQUIRED)
     assert list(ds.UPPER_BODY_POSE) == list(ub.NEUTRAL)
     assert ds.check_drive_auth("upper_body_traj", {}, "secret") is not None
@@ -603,7 +603,7 @@ def test_only_a_sim_drive_server_turns_the_unslewed_fallback_on():
 
 def test_the_drive_maps_lowstate_to_the_17_joints_like_the_device_does():
     ds = importlib.import_module("drive_server")
-    from capra.device import upper_body as ub
+    from asena.device import upper_body as ub
 
     assert list(ds.UB_FROM_BODY) == list(ub.UB_FROM_BODY)
     remote = importlib.import_module("remote")
@@ -624,9 +624,9 @@ def test_the_drive_maps_lowstate_to_the_17_joints_like_the_device_does():
 async def test_device_tool_refuses_bad_motion_verbatim_and_proposes_good_ones(monkeypatch):
     from fakes import FakeEndpoint, FakeEvents
 
-    from capra.device import upper_body as ub
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_toolbox, tool_names
+    from asena.device import upper_body as ub
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_toolbox, tool_names
 
     box = build_toolbox(DeviceConfig(events_pub="", toolset="raw"))
     assert "upper_body" in tool_names(box)

@@ -19,7 +19,7 @@ resolves nested <include> relative to the MAIN xml's directory, so the output MU
 upstream's model dir (a generated artifact inside the gitignored clone; no upstream file is edited).
 
     python scripts/g1/twin_box_scene.py --gear-root <GR00T-WholeBodyControl> [--check]
-    # -> <gear_root>/gear_sonic/data/robot_model/model_data/g1/capra_twin_box.xml (+.meta.json)
+    # -> <gear_root>/gear_sonic/data/robot_model/model_data/g1/asena_twin_box.xml (+.meta.json)
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ import os
 
 MODEL_DIR = "gear_sonic/data/robot_model/model_data/g1"
 BASE_SCENE = "scene_43dof.xml"  # upstream: robot + floor + light
-OUT_NAME = "capra_twin_box.xml"
+OUT_NAME = "asena_twin_box.xml"
 N_STATIC = 8
 N_FREE = 8
 PARK_X = 30.0  # keep in sync with backends/g1_real/sonic/twin_scene.py

@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import sys
 
-from capra.device.tools import Toolbox
+from asena.device.tools import Toolbox
 
 sys.path.insert(0, os.path.dirname(__file__))
 from fakes import FakeEndpoint, FakeEvents  # noqa: E402
@@ -167,7 +167,7 @@ async def test_a_genuinely_new_proposal_is_still_superseded():
 async def test_a_resolved_proposal_records_who_answered_it(tmp_path):
     """The deck's record of each card's answer: the tool, the verdict and WHO gave it. The event
     carries no clear/not-clear judgment of the route — every card waits on a person's GO."""
-    import capra.device.tools as dt
+    import asena.device.tools as dt
 
     box = make_box(tmp_path)
     seq = [

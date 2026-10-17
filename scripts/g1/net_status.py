@@ -207,10 +207,10 @@ def verdict(facts: dict[str, str], wire_ok: str, wifi_ok: str = "",
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default=os.environ.get("CAPRA_THOR_HOST", "thor"),
-                    help="the Thor's ssh alias (default: CAPRA_THOR_HOST, else thor)")
-    ap.add_argument("--ip", default=os.environ.get("CAPRA_THOR_IP", "192.168.123.166"),
-                    help="the Thor's robot-LAN address (default: CAPRA_THOR_IP)")
+    ap.add_argument("--host", default=os.environ.get("ASENA_THOR_HOST", "thor"),
+                    help="the Thor's ssh alias (default: ASENA_THOR_HOST, else thor)")
+    ap.add_argument("--ip", default=os.environ.get("ASENA_THOR_IP", "192.168.123.166"),
+                    help="the Thor's robot-LAN address (default: ASENA_THOR_IP)")
     ap.add_argument("--port", default="8092")
     ap.add_argument("--provider-host", default=PROVIDER_HOST,
                     help="the coding agent's model API host (Codex: chatgpt.com)")

@@ -4,11 +4,11 @@
 The calibration solve leaves result.json next to the capture's intrinsics.json, on the Mac, where
 nothing on the robot reads either. This gates a result beyond the solve's own `trustworthy`,
 merges it with the capture's camera record into ONE consumer file (the schema of
-capra.sensors.head_oak_calib), checks that file with the loader the device server uses, and
+asena.sensors.head_oak_calib), checks that file with the loader the device server uses, and
 writes it:
 
     python install.py LEFT RIGHT --out FILE          # `just groot-headcalib-install` ships FILE
-    python install.py LEFT RIGHT --home DIR          # DIR/.capra/head_oak_calib.json + history
+    python install.py LEFT RIGHT --home DIR          # DIR/.asena/head_oak_calib.json + history
     python install.py SESSION --one-arm --out FILE   # one arm only: NOT cross-checked
 
 Any refusal prints every failing gate, writes nothing and exits 1. There is no "install anyway": without a calibration that loads, pointing and the gripper overlays refuse, and the head
@@ -42,7 +42,7 @@ from fk import REPO, ArmFK  # noqa: E402
 from solve import D435_BODY_TO_OPTICAL, FRAME  # noqa: E402
 
 sys.path.insert(0, str(REPO))
-from capra.sensors.head_oak_calib import (  # noqa: E402
+from asena.sensors.head_oak_calib import (  # noqa: E402
     frame_geometry_mismatch,
     load_head_calib,
     make_doc,
@@ -81,8 +81,8 @@ SIDES = ("left", "right")
 MODEL = "Perspective"
 N_DIST = 14
 
-TARGET = Path(".capra/head_oak_calib.json")
-HISTORY = Path(".capra/head_calib_history")
+TARGET = Path(".asena/head_oak_calib.json")
+HISTORY = Path(".asena/head_calib_history")
 
 
 def prior_T() -> np.ndarray:
@@ -467,7 +467,7 @@ def main(argv=None) -> int:
     )
     dest = ap.add_mutually_exclusive_group(required=True)
     dest.add_argument("--out", type=Path, help="write the file here (the recipe ships it)")
-    dest.add_argument("--home", type=Path, help="install into HOME/.capra/ (with history)")
+    dest.add_argument("--home", type=Path, help="install into HOME/.asena/ (with history)")
     a = ap.parse_args(argv)
 
     doc, reasons = build(a.sessions, one_arm=a.one_arm)

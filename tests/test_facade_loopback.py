@@ -50,5 +50,5 @@ def test_the_reset_path_uses_the_nav_socket():
     sr = (REPO / "scripts/g1/slam_reset.py").read_text()
     assert 'default=5568' in sr and '"token": _token()' in sr
     assert '{"action": "reset_map", "params": {"token": _token()}}' in sr
-    from capra.web.g1_real_viewer import _NAV_ACTIONS
+    from asena.web.g1_real_viewer import _NAV_ACTIONS
     assert "reset_map" not in _NAV_ACTIONS

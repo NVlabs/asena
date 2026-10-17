@@ -9,20 +9,20 @@
 #   3. a one-minute cron line (unitree's crontab) that brings the profile up whenever the device is
 #      not connected: backends/g1_real/scripts/wifi_keeper.sh — and, when the adapter has stopped
 #      seeing any network for three runs (the rtl8852ce wedge), reloads the driver through
-#   4. a sudoers line for exactly those two modprobe commands (/etc/sudoers.d/capra-wifi).
+#   4. a sudoers line for exactly those two modprobe commands (/etc/sudoers.d/asena-wifi).
 # Install:  sudo PROFILE=<NetworkManager connection> bash backends/g1_real/scripts/wifi_keeper_install.sh
 # Remove:   sudo bash backends/g1_real/scripts/wifi_keeper_install.sh --remove
 # (sudo drops exported variables: give PROFILE on the sudo command line; it has no default)
 set -euo pipefail
-PROFILE="${PROFILE:-${CAPRA_WIFI_PROFILE:-}}"
+PROFILE="${PROFILE:-${ASENA_WIFI_PROFILE:-}}"
 USER_NAME="${USER_NAME:-unitree}"
-RULE=/etc/polkit-1/rules.d/50-capra-wifi.rules
+RULE=/etc/polkit-1/rules.d/50-asena-wifi.rules
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KEEPER="$HERE/wifi_keeper.sh"
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 2; }
 
 if [ "${1:-}" = "--remove" ]; then
-    rm -f "$RULE" /etc/sudoers.d/capra-wifi
+    rm -f "$RULE" /etc/sudoers.d/asena-wifi
     su - "$USER_NAME" -c "crontab -l 2>/dev/null | grep -v wifi_keeper | crontab -" || true
     echo "[wifi] rule and cron line removed; the profile's retries are left as they are"
     exit 0
@@ -30,7 +30,7 @@ fi
 [ -n "$PROFILE" ] || { echo "[wifi] set PROFILE to the NetworkManager connection name: sudo PROFILE=<name> bash $0"; exit 2; }
 
 cat > "$RULE" <<EOF
-// capra: the robot's own user controls NetworkManager without a password, so the wifi
+// asena: the robot's own user controls NetworkManager without a password, so the wifi
 // keeper and an ssh session can bring the wifi profile back up. The jailed agent users are not it.
 polkit.addRule(function(action, subject) {
     if (action.id.indexOf("org.freedesktop.NetworkManager.") == 0 && subject.user == "$USER_NAME") {
@@ -44,7 +44,7 @@ echo "[wifi] polkit rule: $RULE (NetworkManager control for $USER_NAME)"
 nmcli con modify "$PROFILE" connection.autoconnect yes connection.autoconnect-retries 0
 echo "[wifi] profile $PROFILE: autoconnect, retries forever; band $(nmcli -t -f 802-11-wireless.band con show "$PROFILE" | cut -d: -f2), bssid '$(nmcli -t -f 802-11-wireless.bssid con show "$PROFILE" | cut -d: -f2)'"
 
-SUDOERS=/etc/sudoers.d/capra-wifi
+SUDOERS=/etc/sudoers.d/asena-wifi
 printf '%s\n' "$USER_NAME ALL=(root) NOPASSWD: /usr/sbin/modprobe -r rtl8852ce, /usr/sbin/modprobe rtl8852ce" > "$SUDOERS"
 chmod 0440 "$SUDOERS"
 visudo -cf "$SUDOERS" >/dev/null && echo "[wifi] sudoers: $SUDOERS (the keeper may reload the wifi driver, nothing else)" || { rm -f "$SUDOERS"; echo "[wifi] sudoers line rejected by visudo; removed"; }

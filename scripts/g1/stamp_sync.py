@@ -23,7 +23,7 @@ import sys
 import time
 
 #: mirror of deploy_check.SYNCED_PATHS / the groot-sync-* recipes
-SYNCED_PATHS = ("capra", "backends/g1_real", "backends/g1_mujoco",
+SYNCED_PATHS = ("asena", "backends/g1_real", "backends/g1_mujoco",
                 "scripts/g1", "scripts/eval", "scripts/coding_agent", "refs")
 
 #: what each long-running unit actually LOADS — per-unit epochs, because
@@ -32,10 +32,10 @@ SYNCED_PATHS = ("capra", "backends/g1_real", "backends/g1_mujoco",
 #: static/ HTML it serves from DISK per request, no restart needed).
 #: Paths may be files or directories; deploy_check reads the same names.
 UNIT_WATCH = {
-    "capra.device.server": ["capra/device", "capra/nav", "refs"],
+    "asena.device.server": ["asena/device", "asena/nav", "refs"],
     "stack_supervisor": ["backends/g1_real/stack_supervisor.py"],
-    "g1_real_viewer": ["capra/web/g1_real_viewer.py"],
-    "nav_facade": ["backends/g1_mujoco", "capra/nav"],
+    "g1_real_viewer": ["asena/web/g1_real_viewer.py"],
+    "nav_facade": ["backends/g1_mujoco", "asena/nav"],
     "drive_server": ["backends/g1_real/sonic"],
     "stream_server": ["backends/g1_real/stream"],
 }
@@ -91,10 +91,10 @@ def content_hash(repo: str = ".") -> str:
 
 def main() -> int:
     # `just _groot-stamp` passes both; the defaults are the recipes' own variables
-    host = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("CAPRA_THOR_HOST", "thor")
-    home = os.environ.get("CAPRA_HOME", "/home/unitree/capra")
+    host = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("ASENA_THOR_HOST", "thor")
+    home = os.environ.get("ASENA_HOME", "/home/unitree/asena")
     root = (sys.argv[2] if len(sys.argv) > 2
-            else os.environ.get("CAPRA_ROOT", f"{home}/Capra"))
+            else os.environ.get("ASENA_ROOT", f"{home}/asena"))
     ssh = ["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes",
            "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2",
            host]

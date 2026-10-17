@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backends" / "g1_re
 
 from global_map import GlobalMap  # noqa: E402
 
-from capra.nav.map.walls import blocking, obstacle  # noqa: E402
+from asena.nav.map.walls import blocking, obstacle  # noqa: E402
 
 FLOOR_Z = 1.2          # z-down: the floor sits at +1.2, obstacles are SMALLER z
 

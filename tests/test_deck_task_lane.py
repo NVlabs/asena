@@ -7,7 +7,7 @@ import importlib
 
 
 def _viewer():
-    return importlib.import_module("capra.web.g1_real_viewer")
+    return importlib.import_module("asena.web.g1_real_viewer")
 
 
 def test_task_lane_reduces_in_order():
@@ -90,20 +90,20 @@ def test_human_notes_ride_the_task_record_and_the_launch_argv_is_the_jailed_harn
         {
             "python": "/venv/bin/python",
             "root": "/srv/x",
-            "jail_user": "capra-agent",
+            "jail_user": "asena-agent",
             "cli": "/usr/bin/claude",
         },
     )
     assert argv[0] == "/venv/bin/python" and argv[1].endswith("scripts/coding_agent/run_agent.py")
     assert "--detach" in argv and argv[argv.index("--task") + 1] == "go to the door"
-    assert argv[argv.index("--jail-user") + 1] == "capra-agent" and "--cli-path" in argv
+    assert argv[argv.index("--jail-user") + 1] == "asena-agent" and "--cli-path" in argv
     assert v.agent_launch_argv("x", {"jail_user": "", "cli": ""}).count("--jail-user") == 0
     cx = v.agent_launch_argv(
         "wave",
         {
             "python": "/venv/bin/python",
             "root": "/srv/x",
-            "jail_user": "capra-agent",
+            "jail_user": "asena-agent",
             "codex_bin": "/usr/bin/codex",
             "codex_model": "gpt-6-astra",
             "codex_effort": "xhigh",
@@ -114,7 +114,7 @@ def test_human_notes_ride_the_task_record_and_the_launch_argv_is_the_jailed_harn
     assert cx[cx.index("--model") + 1] == "gpt-6-astra" and cx[cx.index("--effort") + 1] == "xhigh"
     assert cx[cx.index("--codex-bin") + 1] == "/usr/bin/codex"
     assert cx[cx.index("--python-bin") + 1] == "/venv/bin/python"  # the agent's `python` (parity)
-    assert cx[cx.index("--jail-user") + 1] == "capra-agent"
+    assert cx[cx.index("--jail-user") + 1] == "asena-agent"
     # the jailed user's only road to the model API is the harness's allow-listed proxy
     assert cx[cx.index("--api-proxy") + 1] == "auto"
     unjailed = v.agent_launch_argv("wave", {"jail_user": "", "codex_bin": ""}, runtime="codex")
@@ -124,7 +124,7 @@ def test_human_notes_ride_the_task_record_and_the_launch_argv_is_the_jailed_harn
 def test_the_effort_level_is_a_deck_choice_per_task_validated_per_runtime():
     """Both harnesses take --effort; the deck chooses it per task, the server refuses a level the
     runtime does not know, and the default is the runtime's top."""
-    import capra.web.g1_real_viewer as v
+    import asena.web.g1_real_viewer as v
 
     assert v.effort_for("claude", "") == "max" and v.effort_for("codex", "") == "xhigh"
     assert v.effort_for("claude", "high") == "high" and v.effort_for("codex", "Medium") == "medium"

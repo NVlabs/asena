@@ -8,9 +8,9 @@ propose_graspgenx — or by hand:
     <graspgenx venv>/bin/python backends/g1_real/grasp/ggx_propose.py \\
         --cloud bar_cloud.npz --out bar_grasps.npz [--gripper yam_finray] [--assets_dir DIR]
 
-THE PROTOCOL (capra.grasp_proposals/1). The request is a JSON object:
+THE PROTOCOL (asena.grasp_proposals/1). The request is a JSON object:
 
-    {"protocol": "capra.grasp_proposals/1",
+    {"protocol": "asena.grasp_proposals/1",
      "cloud":      a .npz holding `points` (N, 3) float: the segmented object, metres, in a frame
                    whose +Z is roughly up (torso_link; locate.py's <name>_cloud.npz is one),
      "gripper":    the gripper's name under <assets_dir>/x_grippers/ ("yam_finray"),
@@ -56,7 +56,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import yam_graspgenx as yg  # noqa: E402
 
-PROTOCOL = "capra.grasp_proposals/1"
+PROTOCOL = "asena.grasp_proposals/1"
 
 
 def main(argv=None) -> int:
@@ -65,7 +65,7 @@ def main(argv=None) -> int:
     ap.add_argument("--cloud", help="without --request: the .npz holding `points`")
     ap.add_argument("--out", help="without --request: the .npz to write")
     ap.add_argument("--gripper", default=yg.NAME)
-    ap.add_argument("--assets_dir", default="~/.capra/weights/graspgenx/custom_grippers")
+    ap.add_argument("--assets_dir", default="~/.asena/weights/graspgenx/custom_grippers")
     ap.add_argument("--planner", default="graspmoe", choices=["graspmoe", "diffusion"])
     ap.add_argument("--num_grasps", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
@@ -116,7 +116,7 @@ def main(argv=None) -> int:
     except ImportError as exc:
         print(
             f"[ggx_propose] GraspGenX cannot be imported by {sys.executable}: {exc} "
-            "(~/.capra/src/GRASPGENX_NOTES.md has the install; on the Thor "
+            "(~/.asena/src/GRASPGENX_NOTES.md has the install; on the Thor "
             "install_graspgenx_overlay.sh)",
             file=sys.stderr,
         )

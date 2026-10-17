@@ -7,28 +7,28 @@
 #      root-only (the agent jail blocks CAN sockets; a 0666 usbfs node would be
 #      raw USB to the dongle — a stray 80-gs_usb.rules can do that),
 #      and reload udev; install the
-#      tmpfiles.d entry for the per-side locks' directory /run/capra-grippers
+#      tmpfiles.d entry for the per-side locks' directory /run/asena-grippers
 #      (2770 root:unitree, recreated at every boot; never /run/lock)
 #   3. build gs_usb.ko from the vendored NVIDIA source against the running kernel
-#      (skipped when the kernel provides gs_usb), install under updates/capra, load
+#      (skipped when the kernel provides gs_usb), install under updates/asena, load
 #   4. apply to dongles already plugged in: leave correctly configured links alone,
 #      refuse a link with an open CAN socket, roll back a failed rename
 # Idempotent. `--uninstall` removes everything it installed, for every kernel.
 # After a kernel (JetPack) update, run it again.
 #
-# The two dongles' USB serials are this robot's: CAPRA_GRIPPER_SERIAL_RIGHT and
-# CAPRA_GRIPPER_SERIAL_LEFT, given on the sudo command line (sudo drops an exported
-# variable; dmcan.gripper_serial also reads ~/.capra/grippers.json, which is root's
+# The two dongles' USB serials are this robot's: ASENA_GRIPPER_SERIAL_RIGHT and
+# ASENA_GRIPPER_SERIAL_LEFT, given on the sudo command line (sudo drops an exported
+# variable; dmcan.gripper_serial also reads ~/.asena/grippers.json, which is root's
 # under sudo). Without them it refuses before it changes anything.
 #
 #   just groot-grippers-install            (ssh -t; sudo asks for the password)
 set -euo pipefail
 
 KVER="$(uname -r)"
-RULES=/etc/udev/rules.d/90-capra-grippers.rules
-HELPER=/usr/local/sbin/capra-can-up.sh
-LOADCONF=/etc/modules-load.d/capra-gs_usb.conf
-TMPFILES=/etc/tmpfiles.d/capra-grippers.conf
+RULES=/etc/udev/rules.d/90-asena-grippers.rules
+HELPER=/usr/local/sbin/asena-can-up.sh
+LOADCONF=/etc/modules-load.d/asena-gs_usb.conf
+TMPFILES=/etc/tmpfiles.d/asena-grippers.conf
 
 log() { echo "[grippers] $*"; }
 die() { echo "[grippers] ERROR: $*" >&2; exit 1; }
@@ -37,7 +37,7 @@ die() { echo "[grippers] ERROR: $*" >&2; exit 1; }
 
 if [ "${1:-}" = "--uninstall" ]; then
   rm -f "$RULES" "$HELPER" "$LOADCONF" "$TMPFILES"
-  for ko in /lib/modules/*/updates/capra/gs_usb.ko; do
+  for ko in /lib/modules/*/updates/asena/gs_usb.ko; do
     [ -e "$ko" ] || continue
     k="$(echo "$ko" | cut -d/ -f4)"
     rm -f "$ko"
@@ -46,13 +46,13 @@ if [ "${1:-}" = "--uninstall" ]; then
     log "removed $ko"
   done
   udevadm control --reload-rules
-  log "uninstalled; a loaded gs_usb and /run/capra-grippers stay until reboot (or: modprobe -r gs_usb)"
+  log "uninstalled; a loaded gs_usb and /run/asena-grippers stay until reboot (or: modprobe -r gs_usb)"
   exit 0
 fi
 
 REPO="${REPO:-$(cd "$(dirname "$0")/../../.." && pwd)}"
 HERE="$REPO/backends/g1_real/grippers"
-MOD_DIR="/lib/modules/$KVER/updates/capra"
+MOD_DIR="/lib/modules/$KVER/updates/asena"
 DMCAN="$HERE/dmcan.py"
 [ -f "$DMCAN" ] || die "no $DMCAN — sync the repo first (just groot-sync)"
 py() { python3 -c "import sys; sys.path.insert(0, '$HERE'); import dmcan; $1"; }
@@ -62,7 +62,7 @@ SERIALS="$(py "
 try:
     print(' '.join(dmcan.gripper_serial(s) for s in dmcan.GRIPPERS))
 except (dmcan.SerialUnset, ValueError) as e:
-    sys.exit(str(e))")" || die "set CAPRA_GRIPPER_SERIAL_RIGHT and CAPRA_GRIPPER_SERIAL_LEFT (on the sudo command line) and re-run"
+    sys.exit(str(e))")" || die "set ASENA_GRIPPER_SERIAL_RIGHT and ASENA_GRIPPER_SERIAL_LEFT (on the sudo command line) and re-run"
 NAMES="$(py "print(' '.join(g['iface'] for g in dmcan.GRIPPERS.values()))")"
 for f in /etc/udev/rules.d/*.rules /lib/udev/rules.d/*.rules; do
   [ -e "$f" ] || continue

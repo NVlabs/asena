@@ -5,7 +5,7 @@ cardinal yaws must be dominated by the right quadrant's color, and a
 vertical feature must stay vertical (no roll/shear)."""
 import numpy as np
 
-from capra.nav.geometry.equirect import (
+from asena.nav.geometry.equirect import (
     CARDINALS,
     DISPLAY_ORDER,
     cardinal_name,

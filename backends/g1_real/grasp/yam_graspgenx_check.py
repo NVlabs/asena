@@ -6,8 +6,8 @@ The smoke test of yam_graspgenx.py's description on a machine that has GraspGenX
 GraspGenX venv (torch + graspgenx importable), on CUDA where there is one and on the CPU elsewhere
 (never MPS: it runs there and gives wrong numbers):
 
-    ~/.capra/venvs/graspgenx/bin/python backends/g1_real/grasp/yam_graspgenx_check.py \\
-        --assets_dir ~/.capra/weights/graspgenx/custom_grippers \\
+    ~/.asena/venvs/graspgenx/bin/python backends/g1_real/grasp/yam_graspgenx_check.py \\
+        --assets_dir ~/.asena/weights/graspgenx/custom_grippers \\
         --out data/grasp/ggx_out
 
     1. writes the description where it is missing or stale (yam_graspgenx.ensure), loads it BY NAME
@@ -541,7 +541,7 @@ def main(argv=None) -> int:
     )
     ap.add_argument(
         "--assets_dir",
-        default="~/.capra/weights/graspgenx/custom_grippers",
+        default="~/.asena/weights/graspgenx/custom_grippers",
         help="GraspGenX assets root: x_grippers/<name>/ is written under it if missing or stale",
     )
     ap.add_argument("--name", default=yg.NAME)

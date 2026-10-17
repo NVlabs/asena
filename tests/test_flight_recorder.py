@@ -1,5 +1,5 @@
 """Flight recorder round-trip: fake the stack's ZMQ wires, record,
-read the MCAP back through capra.nav.offline.flightbag.
+read the MCAP back through asena.nav.offline.flightbag.
 
 The property under test: the recorder is a pure SUBSCRIBER that survives a
 partially-up stack (real sessions always are one), and every lane round-trips
@@ -31,8 +31,8 @@ import zmq
 
 pytest.importorskip("mcap", reason="bags extra not installed")
 
-from capra.nav.offline import flightbag  # noqa: E402
-from capra.sensors import head_oak_calib as hoc  # noqa: E402
+from asena.nav.offline import flightbag  # noqa: E402
+from asena.sensors import head_oak_calib as hoc  # noqa: E402
 
 _SRC = Path("scripts/g1/flight_recorder.py")
 

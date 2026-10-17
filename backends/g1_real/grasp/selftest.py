@@ -7,7 +7,7 @@ runs the real pipeline on it: SAM (a point on the bar, a box round the tub), the
 bar's footprint and the tub's depth points, the clouds. Every answer is checked against what was
 painted, and each stage is timed. Run it on the Thor before the robot is asked anything:
 
-    $CAPRA_PY backends/g1_real/grasp/selftest.py      # the runtime venv, $CAPRA_HOME/.venv
+    $ASENA_PY backends/g1_real/grasp/selftest.py      # the runtime venv, $ASENA_HOME/.venv
     ... selftest.py --model sam2.1_l.pt --device cuda:0
     ... selftest.py --no-sam          # the geometry alone (numpy + OpenCV, no torch)
 
@@ -35,7 +35,7 @@ import segment as sg  # noqa: E402
 W, H = 1280, 800
 ROI = (300, 1000, 250, 700)  # u0, u1, v0, v1: the part of the frame the scene is painted in
 K = np.array([[563.4, 0.0, 643.6], [0.0, 563.2, 390.5], [0.0, 0.0, 1.0]])
-#: the OAK-D-W's radial model (capra.sensors.oak.OAK_DIST), zero-padded to 14
+#: the OAK-D-W's radial model (asena.sensors.oak.OAK_DIST), zero-padded to 14
 DIST = np.array(
     [3.96843, 1.22517, 1e-05, -2e-05, 0.02095, 4.32601, 2.42418, 0.17177, 0, 0, 0, 0, 0, 0]
 )

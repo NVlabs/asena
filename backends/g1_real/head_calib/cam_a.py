@@ -14,7 +14,7 @@ from the one the calibration was solved in:
     what the frame itself claims (getTransformation), so a consumer can refuse a mismatch.
 
 stdlib only; depthai is passed in (the module imports on a machine without it, for the tests).
-It runs in backends/g1_real/venv on the Thor: no capra import, no cv2.
+It runs in backends/g1_real/venv on the Thor: no asena import, no cv2.
 """
 
 from __future__ import annotations

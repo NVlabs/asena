@@ -84,7 +84,7 @@ def test_oak_units_argv_ports_and_mutual_excludes():
         assert _flag(a, "--port") == "5583" and _flag(a, "--rep-port") == "5584"
         assert _flag(a, "--fps") == "10" and _flag(a, "--jpeg-quality") == "90"
         assert u["stop_grace_s"] == 8.0, "a SIGKILL mid-close knocks the Myriad X off the bus"
-        # platform units: not guarded (test_mode_units), no env (no capra import)
+        # platform units: not guarded (test_mode_units), no env (no asena import)
         assert "guarded" not in u and "env" not in u
         assert "on demand, not in groot-up" in u["about"]
     assert oak["excludes"] == ["oak_stereo"] and st["excludes"] == ["oak"]

@@ -18,7 +18,7 @@ poller is dead and every port stops replying.
 PASS = facade still answering after the hammer.
 FAIL = any port stops answering.
 
-The facade's host is CAPRA_THOR_IP (default 192.168.123.166, the Thor on the
+The facade's host is ASENA_THOR_IP (default 192.168.123.166, the Thor on the
 robot LAN), or --host.
 """
 import os
@@ -28,7 +28,7 @@ import time
 
 import zmq
 
-HOST = os.environ.get("CAPRA_THOR_IP", "192.168.123.166")
+HOST = os.environ.get("ASENA_THOR_IP", "192.168.123.166")
 PROBE, NAV, PLAN = 5566, 5568, 5565
 
 

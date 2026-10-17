@@ -1,4 +1,4 @@
-"""Goal persistence across interruptions (capra/nav/nav_fsm.py).
+"""Goal persistence across interruptions (asena/nav/nav_fsm.py).
 
 Modelled on SCAN-Planner's scan_replan_fsm — one of the parts they wrote for a
 GROUND robot rather than inherited from the aerial planner underneath. Their
@@ -8,7 +8,7 @@ requires a NEW target and will not resume on its own.
 
 from __future__ import annotations
 
-from capra.nav.planner.nav_fsm import (
+from asena.nav.planner.nav_fsm import (
     C_ARRIVED,
     C_NONE,
     C_PLAN,
@@ -149,11 +149,11 @@ def test_transitions_are_recorded_for_the_cockpit():
 
 
 def test_the_module_is_pure():
-    """Same rule as capra.nav.planner.inflight: the policy that decides whether a robot
+    """Same rule as asena.nav.planner.inflight: the policy that decides whether a robot
     resumes toward a human must be testable without a robot."""
     import inspect
 
-    from capra.nav.planner import nav_fsm
+    from asena.nav.planner import nav_fsm
     src = inspect.getsource(nav_fsm)
     for forbidden in ("import zmq", "import socket", "import threading",
                       "import time", "import requests"):

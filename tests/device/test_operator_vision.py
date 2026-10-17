@@ -20,7 +20,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from fakes import FakeEndpoint, FakeEvents  # noqa: E402
 
-from capra.device.tools import Toolbox  # noqa: E402
+from asena.device.tools import Toolbox  # noqa: E402
 
 
 async def _noop():
@@ -88,8 +88,8 @@ def test_mcp_delivers_image_content_blocks():
     pytest.importorskip("mcp")
     from starlette.testclient import TestClient
 
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_app, build_toolbox
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_app, build_toolbox
 
     cfg = DeviceConfig(events_pub="")
     box = build_toolbox(cfg)
@@ -123,8 +123,8 @@ def test_the_http_surface_ships_no_image_bytes():
     the HTTP body, whatever their size."""
     from fastapi.testclient import TestClient as FTC
 
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_app, build_toolbox
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_app, build_toolbox
     cfg = DeviceConfig(events_pub="")
     box = build_toolbox(cfg)
     donor = make_box()
@@ -149,9 +149,9 @@ def test_raw_grid_roundtrips_planes_and_geometry(tmp_path):
     -> Robot.raw_grid arrays."""
     from fastapi.testclient import TestClient as FTC
 
-    from capra.device.client import Robot
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_app, build_toolbox
+    from asena.device.client import Robot
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_app, build_toolbox
 
     n = 8
     hits = np.arange(n * n, dtype=np.uint8).reshape(n, n)
@@ -205,8 +205,8 @@ def test_raw_grid_roundtrips_planes_and_geometry(tmp_path):
 def test_raw_pano_serves_jpeg_bytes():
     from fastapi.testclient import TestClient as FTC
 
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_app, build_toolbox
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_app, build_toolbox
     cfg = DeviceConfig(events_pub="")
     box = build_toolbox(cfg)
     donor = make_box()
@@ -221,8 +221,8 @@ def test_raw_pano_serves_jpeg_bytes():
 def test_a_dead_slam_wire_is_a_structured_503_not_a_crash():
     from fastapi.testclient import TestClient as FTC
 
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_app, build_toolbox
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_app, build_toolbox
     cfg = DeviceConfig(events_pub="")
     box = build_toolbox(cfg)
     box.probe = FakeEndpoint({"slam_grid_raw": {
@@ -254,8 +254,8 @@ def test_the_skill_path_publishes_thumbnails_and_keeps_the_bytes():
     would deliver nothing on the only surface that code can reach."""
     from fastapi.testclient import TestClient as FTC
 
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_app, build_toolbox
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_app, build_toolbox
     cfg = DeviceConfig(events_pub="")
     box = build_toolbox(cfg)
     donor = make_box()
@@ -279,8 +279,8 @@ def test_a_zero_heading_is_published_as_zero_not_nan():
 
     from fastapi.testclient import TestClient as FTC
 
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_app, build_toolbox
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_app, build_toolbox
     n = 4
     planes = np.zeros(4 * n * n, dtype=np.uint8)
     cfg = DeviceConfig(events_pub="")
@@ -304,8 +304,8 @@ def test_the_mcp_wrapper_publishes_thumbnails_and_honours_panel_only():
     pytest.importorskip("mcp")
     from starlette.testclient import TestClient
 
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_app, build_toolbox
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_app, build_toolbox
     cfg = DeviceConfig(events_pub="")
     box = build_toolbox(cfg)
     donor = make_box()
@@ -356,8 +356,8 @@ def jpeg_b64_bytes():
 
 
 def _grid_box():
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_toolbox
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_toolbox
     n = 4
     planes = np.concatenate([np.zeros(n * n, np.uint8)] * 4)
     box = build_toolbox(DeviceConfig(events_pub=""))
@@ -375,7 +375,7 @@ def test_raw_is_open_on_loopback_so_the_skill_lane_still_works(monkeypatch):
     /raw would have killed the compute loop this endpoint exists for."""
     from fastapi.testclient import TestClient as FTC
 
-    from capra.device import server as srv
+    from asena.device import server as srv
     monkeypatch.setattr(srv, "_phase_token", lambda: "s3cret")
     c = FTC(srv.build_app(_grid_box()), client=("127.0.0.1", 4242))
     assert c.get("/raw/grid").status_code == 200, \
@@ -387,14 +387,14 @@ def test_raw_is_token_gated_from_the_network(monkeypatch):
     anything that could route to the Thor."""
     from fastapi.testclient import TestClient as FTC
 
-    from capra.device import server as srv
+    from asena.device import server as srv
     monkeypatch.setattr(srv, "_phase_token", lambda: "s3cret")
     c = FTC(srv.build_app(_grid_box()), client=("10.0.0.9", 4242))
     r = c.get("/raw/grid")
     assert r.status_code == 403, "a LAN caller with no token must be refused"
-    assert c.get("/raw/grid", headers={"X-Capra-Token": "wrong"}
+    assert c.get("/raw/grid", headers={"X-Asena-Token": "wrong"}
                  ).status_code == 403
-    assert c.get("/raw/grid", headers={"X-Capra-Token": "s3cret"}
+    assert c.get("/raw/grid", headers={"X-Asena-Token": "s3cret"}
                  ).status_code == 200, "the operator holds the token"
     assert c.get("/raw/grid?token=s3cret").status_code == 200
 
@@ -404,6 +404,6 @@ def test_the_request_annotation_resolves_or_every_raw_call_is_a_422():
     build_app = FastAPI reads it as a query parameter and answers 422.
     The identical trap is already documented above for ToolCall; this
     pins the second instance so it cannot come back a third time."""
-    from capra.device import server as srv
+    from asena.device import server as srv
     assert srv.Request is not None, \
         "Request must be resolvable from server.py MODULE globals"

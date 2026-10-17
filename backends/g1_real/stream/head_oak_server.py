@@ -14,7 +14,7 @@ construction capture.py uses: CAM_A at its native size (1280x800) with the senso
 raw (distorted) NV12, undistortion off, MJPEG-encoded ON THE DEVICE. Nothing here decodes a JPEG
 or a depth map (the Thor venv has no cv2): the bytes the device made are the bytes on the wire.
 
-Wire (docs/WIRE.md), Capra multipart [topic, meta json, payload]:
+Wire (docs/WIRE.md), ASENA multipart [topic, meta json, payload]:
 
     PUB :5583  oak_rgb     meta {seq, run, t = t_cap, t_cap, t_pub, w, h, format 'jpeg',
                            socket 'CAM_A', geometry, device_id, K, dist, model, fps, quality,
@@ -57,7 +57,7 @@ The unit fails fast and heals slowly:
     Myriad X can drop off the USB bus (_install_sigterm).
 
 Runs in backends/g1_real/venv with no PYTHONPATH: numpy, pyzmq, depthai (PIL for the fake). No
-capra import, no cv2.
+asena import, no cv2.
 
     python head_oak_server.py                                   # the `oak` unit's defaults
     python head_oak_server.py --depth --subpixel                # the `oak_stereo` unit
@@ -96,7 +96,7 @@ PRESET = "DEFAULT"
 SNDHWM = 4  # drop stale frames rather than queue lag
 USB_SYSFS = Path("/sys/bus/usb/devices")
 
-# The fake scene: capra/sensors/oak.py's OAK-D-W CAM_A intrinsics, pinhole, looking 47 degrees
+# The fake scene: asena/sensors/oak.py's OAK-D-W CAM_A intrinsics, pinhole, looking 47 degrees
 # down from 0.45 m above a counter at a chip bag 0.40 m ahead (0.20 m wide, 0.25 m tall). The
 # bag is its front face only; the counter shows around and behind it.
 FAKE_SIZE = (1280, 800)
@@ -146,7 +146,7 @@ class FakeSource:
     """The counter-and-bag scene with no camera: the wire, the pairing and the depth decode.
 
     Self-contained (numpy + PIL): the unit runs with no PYTHONPATH, and a distorted synthetic
-    scene would need the lens model this process deliberately does not carry (capra's
+    scene would need the lens model this process deliberately does not carry (asena's
     oak_geometry tests build those).
     """
 

@@ -96,7 +96,7 @@ def test_a_long_way_home_is_capped_at_the_longest_motion(ds):
 def test_sonic_idle_is_the_measured_constant():
     import drive_server
 
-    from capra.device import upper_body as ub
+    from asena.device import upper_body as ub
 
     assert drive_server.SONIC_IDLE_UB == tuple(round(v, 3) for v in ub.SONIC_IDLE)
 

@@ -38,7 +38,7 @@ gripper service ran offline only. The sidestep had no test at all, so its bounds
 ## Chain A, pick up: `[reach, close, lift]`
 
 ```python
-from capra.device import upper_body as ub
+from asena.device import upper_body as ub
 q_now = <the 17 measured joints, SONIC order — raw_body, standing still>
 tgt   = <point_to_3d's torso point: the middle of the bag's body>       # [x, y, z], torso frame
 box   = <the same point in the BODY frame, from the same answer>        # for the scene only

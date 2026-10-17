@@ -49,10 +49,10 @@ def world(tmp_path):
         gen.CARTON_MASS_KG,
         gen.CARTON_FRICTION,
     )
-    out = tmp_path / "capra_twin_box.xml"
+    out = tmp_path / "asena_twin_box.xml"
     out.write_text(gen.render_xml(*args))
     meta = {"objects": gen.meta_objects(*args)}
-    (tmp_path / "capra_twin_box.xml.meta.json").write_text(json.dumps(meta))
+    (tmp_path / "asena_twin_box.xml.meta.json").write_text(json.dumps(meta))
     m = mujoco.MjModel.from_xml_path(str(out))
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)

@@ -10,7 +10,7 @@ import math
 
 import pytest
 
-from capra.nav.geometry.marks import body_frame
+from asena.nav.geometry.marks import body_frame
 
 
 def test_forward_is_forward_and_right_is_RIGHT() -> None:

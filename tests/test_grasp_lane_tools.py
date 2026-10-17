@@ -1,5 +1,5 @@
 """The grasp lane as device tools — grasp_look, grasp_plan, grasp_post on the coding-agent arm
-where a head camera and a gripper wire are configured; the helpers in capra/device/grasp_lane.py
+where a head camera and a gripper wire are configured; the helpers in asena/device/grasp_lane.py
 (argv builders, the planner's lines, the stance hint, the poster's rebuild) and the planner's
 one-corrections-file-per-hand rule."""
 
@@ -18,10 +18,10 @@ for _p in (str(REPO), str(REPO / "backends/g1_real/grasp")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from capra.device import grasp_lane as gl  # noqa: E402
-from capra.device.config import DeviceConfig  # noqa: E402
-from capra.device.server import build_toolbox, tool_names  # noqa: E402
-from capra.device.tools import (  # noqa: E402
+from asena.device import grasp_lane as gl  # noqa: E402
+from asena.device.config import DeviceConfig  # noqa: E402
+from asena.device.server import build_toolbox, tool_names  # noqa: E402
+from asena.device.tools import (  # noqa: E402
     GRASP_TOOLS,
     GRIP_TOOLS,
     HEAD_TOOLS,
@@ -83,7 +83,7 @@ def test_names_points_edges_and_paths_are_checked():
     for bad in ("0.1", "a,b", "5,0.5", "0.1,3.0"):
         with pytest.raises(gl.LaneError):
             gl.check_edge(bad)
-    root = Path("/srv/capra_agent/scratch")
+    root = Path("/srv/asena_agent/scratch")
     inside = gl.under(root / "grasp/can_plan/can_plan.json", gl.scratch_dir(root))
     assert inside.name == "can_plan.json"
     with pytest.raises(gl.LaneError):

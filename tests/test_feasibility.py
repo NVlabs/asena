@@ -10,8 +10,8 @@ import math
 
 import numpy as np
 
-from capra.nav import Delta, Pose2D, integrate
-from capra.nav.planner.feasibility import check_trajectory
+from asena.nav import Delta, Pose2D, integrate
+from asena.nav.planner.feasibility import check_trajectory
 
 # Wide coverage so 'unverified' never trips unless a test wants it.
 FULL = [0.0, math.pi / 2, math.pi, -math.pi / 2]

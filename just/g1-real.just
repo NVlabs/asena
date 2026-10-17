@@ -8,21 +8,21 @@
 # Every Thor location is one environment variable, read with env_var_or_default
 # so that a nested `just` call sees the same value (a `just name=value` override
 # would not reach it):
-#   CAPRA_THOR_HOST     the ssh alias of the Thor (default `thor`; define it in ~/.ssh/config)
-#   CAPRA_THOR_IP       the Thor's robot-LAN address (default 192.168.123.166)
-#   CAPRA_HOME          the Thor workspace (default /home/unitree/capra): Capra/ (this
+#   ASENA_THOR_HOST     the ssh alias of the Thor (default `thor`; define it in ~/.ssh/config)
+#   ASENA_THOR_IP       the Thor's robot-LAN address (default 192.168.123.166)
+#   ASENA_HOME          the Thor workspace (default /home/unitree/asena): asena/ (this
 #                       repo), .venv, .venv_dds, g1_deploy, SysNav, build/
-#   CAPRA_ROOT          the repo on the Thor (default $CAPRA_HOME/Capra)
-#   CAPRA_PY            the runtime venv's python: facade, deck, device, stt, grasp, recorder
-#   CAPRA_DDS_PY        the DDS interpreter (drive, grippers, twin): cyclonedds +
+#   ASENA_ROOT          the repo on the Thor (default $ASENA_HOME/asena)
+#   ASENA_PY            the runtime venv's python: facade, deck, device, stt, grasp, recorder
+#   ASENA_DDS_PY        the DDS interpreter (drive, grippers, twin): cyclonedds +
 #                       unitree_sdk2py, which cannot be pip-installed on the Thor
-#   CAPRA_SONIC_DEPLOY  the SONIC deploy tree (default $CAPRA_HOME/g1_deploy)
+#   ASENA_SONIC_DEPLOY  the SONIC deploy tree (default $ASENA_HOME/g1_deploy)
 #   SYSNAV_ROOT, THETA_SRC  the SLAM workspace and the Theta driver sources
 # The recipes that launch processes on the Thor pass these on (thor_env).
 # ---------------------------------------------------------------------------
 
-groot_host := env_var_or_default("CAPRA_THOR_HOST", "thor")
-groot_host_ip := env_var_or_default("CAPRA_THOR_IP", "192.168.123.166")
+groot_host := env_var_or_default("ASENA_THOR_HOST", "thor")
+groot_host_ip := env_var_or_default("ASENA_THOR_IP", "192.168.123.166")
 # the stamp runs AFTER each sync body, never as a prerequisite: a stamp
 # written before the rsync ships anything records intent, not receipt, and a
 # stamp that succeeds followed by an rsync that fails leaves the robot
@@ -31,24 +31,24 @@ groot_host_ip := env_var_or_default("CAPRA_THOR_IP", "192.168.123.166")
 # spends minutes in silent TCP retries that read as a wedged script; 8 s to
 # connect, ~10 s to notice a mid-transfer stall
 sshq := "ssh -o ConnectTimeout=8 -o BatchMode=yes -o ServerAliveInterval=5 -o ServerAliveCountMax=2"
-capra_home := env_var_or_default("CAPRA_HOME", "/home/unitree/capra")
-groot_root := env_var_or_default("CAPRA_ROOT", capra_home + "/Capra")
+asena_home := env_var_or_default("ASENA_HOME", "/home/unitree/asena")
+groot_root := env_var_or_default("ASENA_ROOT", asena_home + "/asena")
 groot_py := groot_root + "/backends/g1_real/venv/bin/python"
 # the runtime venv: the facade, deck, device, stt, grasp and recorder run from it
-capra_py := env_var_or_default("CAPRA_PY", capra_home + "/.venv/bin/python")
+asena_py := env_var_or_default("ASENA_PY", asena_home + "/.venv/bin/python")
 # the deploy_backup checkout of g1_deploy (backends/g1_real/SONIC_NATIVE.md): the
 # tree groot-build-native builds and groot-sonic-mirror fills; SONIC runs from it.
-sonic_deploy := env_var_or_default("CAPRA_SONIC_DEPLOY", capra_home + "/g1_deploy")
+sonic_deploy := env_var_or_default("ASENA_SONIC_DEPLOY", asena_home + "/g1_deploy")
 # the SONIC policy the deploy tree runs (groot-sonic-mirror places it, groot-sonic-cmd launches it)
 sonic_policy := "sonic_release_3pt_heading_thor-20260416_052919"
-sysnav_root := env_var_or_default("SYSNAV_ROOT", capra_home + "/SysNav")
-theta_src := env_var_or_default("THETA_SRC", capra_home + "/build/theta-src")
+sysnav_root := env_var_or_default("SYSNAV_ROOT", asena_home + "/SysNav")
+theta_src := env_var_or_default("THETA_SRC", asena_home + "/build/theta-src")
 # what a process launched on the Thor needs to find the tree and its interpreters
-thor_env := "CAPRA_HOME=" + capra_home + " CAPRA_ROOT=" + groot_root + " CAPRA_PY=" + capra_py + " CAPRA_DDS_PY=" + groot_dds_py + " SYSNAV_ROOT=" + sysnav_root
+thor_env := "ASENA_HOME=" + asena_home + " ASENA_ROOT=" + groot_root + " ASENA_PY=" + asena_py + " ASENA_DDS_PY=" + groot_dds_py + " SYSNAV_ROOT=" + sysnav_root
 
 # Push backends/g1_real/ to the Thor (safe to re-run; no --delete)
 groot-sync wheels="":
-    CAPRA_THOR_HOST={{groot_host}} CAPRA_ROOT={{groot_root}} bash scripts/g1_real_sync.sh {{wheels}}
+    ASENA_THOR_HOST={{groot_host}} ASENA_ROOT={{groot_root}} bash scripts/g1_real_sync.sh {{wheels}}
 
 # Create the Thor-side venv and install the camera-server deps.
 # depthai has aarch64 wheels; USB access may also need a udev rule (below).
@@ -66,18 +66,18 @@ groot-udev:
 # running kernel, loads it at boot, and names the CANable dongles can_right /
 # can_left by USB serial, up at 1 Mbit/s on every boot. Re-run after a JetPack
 # kernel update; `--uninstall` reverses it. Sync the repo first (just groot-sync).
-# The two dongle serials come from CAPRA_GRIPPER_SERIAL_RIGHT / _LEFT on this Mac
+# The two dongle serials come from ASENA_GRIPPER_SERIAL_RIGHT / _LEFT on this Mac
 # and travel on the sudo command line (sudo drops an exported variable).
 groot-grippers-install *args="":
-    ssh -t {{groot_host}} 'sudo REPO="{{groot_root}}" CAPRA_GRIPPER_SERIAL_RIGHT="{{gripper_serial_right}}" CAPRA_GRIPPER_SERIAL_LEFT="{{gripper_serial_left}}" bash "{{groot_root}}/backends/g1_real/grippers/install_grippers.sh" {{args}}'
+    ssh -t {{groot_host}} 'sudo REPO="{{groot_root}}" ASENA_GRIPPER_SERIAL_RIGHT="{{gripper_serial_right}}" ASENA_GRIPPER_SERIAL_LEFT="{{gripper_serial_left}}" bash "{{groot_root}}/backends/g1_real/grippers/install_grippers.sh" {{args}}'
 
 # READ-ONLY gripper status: CAN link health + motor registers (firmware, ids,
 # comm-loss watchdog, shaft position). Sends register reads only; never enables
 # or moves a motor. `--full` prints every register; `right` / `left` for one side.
-# The dongle serials: CAPRA_GRIPPER_SERIAL_RIGHT / _LEFT from this Mac when set,
-# else the Thor's ~/.capra/grippers.json.
+# The dongle serials: ASENA_GRIPPER_SERIAL_RIGHT / _LEFT from this Mac when set,
+# else the Thor's ~/.asena/grippers.json.
 groot-grippers *args="":
-    {{sshq}} {{groot_host}} 'CAPRA_GRIPPER_SERIAL_RIGHT="{{gripper_serial_right}}" CAPRA_GRIPPER_SERIAL_LEFT="{{gripper_serial_left}}" python3 "{{groot_root}}/backends/g1_real/grippers/probe.py" {{args}}'
+    {{sshq}} {{groot_host}} 'ASENA_GRIPPER_SERIAL_RIGHT="{{gripper_serial_right}}" ASENA_GRIPPER_SERIAL_LEFT="{{gripper_serial_left}}" python3 "{{groot_root}}/backends/g1_real/grippers/probe.py" {{args}}'
 
 # MOVES one gripper: gentle open-and-return (default -0.5 rad, about 9 mm;
 # negative opens), torque <= 0.5 Nm, disable confirmed by the motor's feedback.
@@ -128,7 +128,7 @@ groot-headcalib-solve session board:
 # `trustworthy` (frames, rms, leave-one-out, rotation sigma, a gross miss of the
 # stock slot), merges result.json with the capture's intrinsics.json into ONE
 # file, checks it with the device's own loader, and only on exit 0 is the file
-# shipped over ssh stdin to ~/.capra/head_oak_calib.json (umask 077, a history
+# shipped over ssh stdin to ~/.asena/head_oak_calib.json (umask 077, a history
 # copy kept, swapped in by mv; no rsync: the sync guard in tests/test_refs.py
 # allows no data/ source). The device server reads it on its next call. Two
 # sessions, one per arm (a left and a right): they must agree, and the tighter
@@ -156,7 +156,7 @@ groot-headcalib-install +sessions:
     # trap removes it on every failure path.
     want=$(.venv/bin/python -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$tmp")
     { printf '%s\n' "$want"; cat "$tmp"; } | {{sshq}} {{groot_host}} 'set -eu; umask 077; \
-      mkdir -p ~/.capra/head_calib_history; f=~/.capra/head_oak_calib.json; \
+      mkdir -p ~/.asena/head_calib_history; f=~/.asena/head_oak_calib.json; \
       t=$(mktemp "$f.XXXXXX"); trap "rm -f \"\$t\"" EXIT; trap "exit 1" HUP INT TERM; \
       IFS= read -r want || want=""; cat > "$t"; \
       test -s "$t" || { echo "empty file: nothing installed" >&2; exit 1; }; \
@@ -164,16 +164,16 @@ groot-headcalib-install +sessions:
       [ "$got" = "$want" ] || { \
         echo "the upload is not the file install.py checked: nothing installed" >&2; exit 1; }; \
       id=$(printf %s "$got" | cut -c1-12); \
-      cp "$t" ~/.capra/head_calib_history/$(date +%Y%m%d-%H%M%S)_$id.json; \
+      cp "$t" ~/.asena/head_calib_history/$(date +%Y%m%d-%H%M%S)_$id.json; \
       mv "$t" "$f"; trap - EXIT; echo "installed $f (calib_id $id)"'
 
 # Revoke the installed head-OAK calibration: the file moves into the history
 # (nothing is deleted), and pointing and the gripper overlays refuse from the
 # device server's next call on. Reinstall with groot-headcalib-install.
 groot-headcalib-revoke:
-    {{sshq}} {{groot_host}} 'set -eu; umask 077; f=~/.capra/head_oak_calib.json; \
-      if [ -e "$f" ]; then mkdir -p ~/.capra/head_calib_history; \
-        d=~/.capra/head_calib_history/$(date +%Y%m%d-%H%M%S)_revoked.json; \
+    {{sshq}} {{groot_host}} 'set -eu; umask 077; f=~/.asena/head_oak_calib.json; \
+      if [ -e "$f" ]; then mkdir -p ~/.asena/head_calib_history; \
+        d=~/.asena/head_calib_history/$(date +%Y%m%d-%H%M%S)_revoked.json; \
         mv "$f" "$d"; echo "revoked: moved to $d"; \
       else echo "no head-OAK calibration installed: nothing to revoke"; fi'
 
@@ -275,7 +275,7 @@ groot-oak-list:
 # starts nothing, stops nothing, never commands the robot. Run it first, always.
 # Each check maps to a failure seen on the robot.
 groot-preflight host=groot_host:
-    {{thor_env}} CAPRA_SONIC_DEPLOY={{sonic_deploy}} CAPRA_THOR_IP={{groot_host_ip}} bash scripts/groot_preflight.sh {{host}}
+    {{thor_env}} ASENA_SONIC_DEPLOY={{sonic_deploy}} ASENA_THOR_IP={{groot_host_ip}} bash scripts/groot_preflight.sh {{host}}
 
 # Is the Mid-360 (192.168.123.120) reachable, and who on the Thor holds the
 # Livox host ports? The one PASSIVE answer when slamlane's livox driver and
@@ -324,7 +324,7 @@ groot-dds-pythons:
     ssh {{groot_host}} 'for p in \
         {{groot_dds_py}} \
         {{groot_root}}/backends/g1_real/venv/bin/python \
-        {{capra_py}} \
+        {{asena_py}} \
         {{groot_twin_root}}/.venv_sim/bin/python \
         /usr/bin/python3; do \
       [ -x "$p" ] || continue; \
@@ -333,7 +333,7 @@ groot-dds-pythons:
       echo "$p"; echo "    cyclonedds: $c"; echo "    unitree_sdk2py: $u"; \
     done; \
     echo; echo "== any cyclonedds install on disk =="; \
-    find {{capra_home}} -maxdepth 6 -name "cyclonedds*" 2>/dev/null | head -8'
+    find {{asena_home}} -maxdepth 6 -name "cyclonedds*" 2>/dev/null | head -8'
 
 # Recover an OAK that has dropped off the USB bus, without touching cables.
 # Escalates: running-server check -> port re-bind (power cycle) -> advice.
@@ -367,7 +367,7 @@ groot-oak-up mode="color":
     silent() {
         echo "[oak] $1 is SILENT: the unit runs but publishes nothing. Its log (the unit"
         echo "      says why: open failed, no frame, USB speed); \`just groot-oak-usb\` for the bus:"
-        {{sshq}} {{groot_host}} "tail -12 /tmp/capra-stack/$unit.log" || true
+        {{sshq}} {{groot_host}} "tail -12 /tmp/asena-stack/$unit.log" || true
         exit 1
     }
     uv run python scripts/g1/wire_check.py --host {{groot_host_ip}} --port 5583 --topic oak_rgb --seconds 20 || silent oak_rgb
@@ -405,12 +405,12 @@ groot-net:
 
 # Copy the SONIC ONNX pair (model_step_100000_{encoder,decoder}.onnx) into the
 # deploy tree's policy/ (sonic_deploy). The pair is not in this repo: put it on
-# the Thor and name its directory with CAPRA_SONIC_SRC (SONIC_NATIVE.md, step 2).
+# the Thor and name its directory with ASENA_SONIC_SRC (SONIC_NATIVE.md, step 2).
 # Purely ADDITIVE (cp -n): creates a new policy/ subdir, touches
 # no existing file. The relative --cp it prints is what the SONIC launch line
 # uses (groot-sonic-cmd).
 groot-sonic-mirror dest=sonic_deploy:
-    @[ -n "{{sonic_src}}" ] || { echo "[sonic] set CAPRA_SONIC_SRC to the Thor directory that holds the ONNX pair" >&2; exit 2; }
+    @[ -n "{{sonic_src}}" ] || { echo "[sonic] set ASENA_SONIC_SRC to the Thor directory that holds the ONNX pair" >&2; exit 2; }
     ssh {{groot_host}} 'set -e; \
       SRC={{sonic_src}}; \
       DST={{dest}}/policy/{{sonic_policy}}/exported; \
@@ -454,14 +454,14 @@ groot-sonic-cmd:
 _groot-stamp:
     @uv run python scripts/g1/stamp_sync.py {{groot_host}} {{groot_root}}
 
-# Ship the capra/ package (a PYTHONPATH package on the Thor, not a pip install):
-# the deck (capra.web.g1_real_viewer), the device server (capra.device.server)
+# Ship the asena/ package (a PYTHONPATH package on the Thor, not a pip install):
+# the deck (asena.web.g1_real_viewer), the device server (asena.device.server)
 # and the facade's helpers import it.
-groot-sync-capra:
-    {{sshq}} {{groot_host}} 'mkdir -p {{groot_root}}/capra'
+groot-sync-asena:
+    {{sshq}} {{groot_host}} 'mkdir -p {{groot_root}}/asena'
     rsync -a -e '{{sshq}}' --exclude __pycache__ \
-        --exclude '* [0-9].*' capra/ {{groot_host}}:{{groot_root}}/capra/
-    @echo "[groot] synced capra/ (incl. web/static — the remote deck serves it)"
+        --exclude '* [0-9].*' asena/ {{groot_host}}:{{groot_root}}/asena/
+    @echo "[groot] synced asena/ (incl. web/static — the remote deck serves it)"
     @just _groot-stamp
 
 # Repair the runtime venv's pure-Python deps (the venv is hand-built; torch
@@ -472,10 +472,10 @@ groot-sync-capra:
 # fail at startup — it kills the obs THREAD while the facade reports healthy.
 groot-venv-deps *pkgs="msgpack pyzmq numpy pillow fastapi uvicorn mcap":
     ssh {{groot_host}} 'export PATH=$HOME/.local/bin:$PATH; \
-      uv pip install -q --python {{capra_py}} {{pkgs}} || \
-        { {{capra_py}} -m ensurepip -q && \
-          {{capra_py}} -m pip install -q {{pkgs}}; }; \
-      {{capra_py}} -c "import msgpack, zmq, numpy, PIL; print(\"  deps ok: msgpack\", msgpack.version)"'
+      uv pip install -q --python {{asena_py}} {{pkgs}} || \
+        { {{asena_py}} -m ensurepip -q && \
+          {{asena_py}} -m pip install -q {{pkgs}}; }; \
+      {{asena_py}} -c "import msgpack, zmq, numpy, PIL; print(\"  deps ok: msgpack\", msgpack.version)"'
 
 # Theta X 360 stream BY HAND: the same argv as the `theta` supervisor unit
 # (stack_supervisor.py) — the fallback when the unit will not start; prefer
@@ -540,10 +540,10 @@ groot-deck-remote:
 # (on demand: groot-up never starts it), and nothing otherwise.
 # The deck on the Mac: the agent deck at / (and /agent).
 groot-deck port="8092" *args="":
-    -pkill -f "capra.web.g1_real_viewer.*--port {{port}}" 2>/dev/null
+    -pkill -f "asena.web.g1_real_viewer.*--port {{port}}" 2>/dev/null
     -lsof -ti:{{port}} 2>/dev/null | xargs kill -9 2>/dev/null
     @sleep 2
-    uv run python -m capra.web.g1_real_viewer \
+    uv run python -m asena.web.g1_real_viewer \
         --robot-host {{groot_host_ip}} --pub-port 5561 --rep-port 5560 \
         --theta-pub {{groot_host_ip}}:5571 \
         --lidar-pub {{groot_lidar_ep}} \
@@ -574,13 +574,13 @@ groot-theta-check:
 # deck. Prefer `stack_ctl.py restart facade`.
 groot-nav-facade *args="":
     ssh -t {{groot_host}} 'cd {{groot_root}}/backends/g1_mujoco && \
-        rm -f /tmp/capra-g1-nav.sock && \
+        rm -f /tmp/asena-g1-nav.sock && \
         PYTHONPATH={{groot_root}} {{thor_env}} \
-        {{capra_py}} -u nav_facade.py \
-          --socket ipc:///tmp/capra-g1-nav.sock \
+        {{asena_py}} -u nav_facade.py \
+          --socket ipc:///tmp/asena-g1-nav.sock \
           --drive tcp://127.0.0.1:5562 --lidar-pub 127.0.0.1:5561 \
           --plan-pub 5565 --probe-port 5566 --nav-port 5568 \
-          --ext-deadman-s 5 --auth-token-file ~/.capra/gate_token \
+          --ext-deadman-s 5 --auth-token-file ~/.asena/gate_token \
           --stream-host 127.0.0.1 --stream-port 5571 {{args}}'
 
 # Push EVERY tree the robot runs from, in one go.
@@ -588,12 +588,12 @@ groot-nav-facade *args="":
 # The Thor's checkout is assembled from six independent rsyncs into different
 # subtrees, and a bring-up needs whichever ones the day's work touched. Getting
 # that wrong does not fail loudly: the process starts, serves stale code, and
-# reports healthy. With `capra/nav` synced but `backends/g1_mujoco` not, for
+# reports healthy. With `asena/nav` synced but `backends/g1_mujoco` not, for
 # one, the facade runs a stale plan path while every port and process looks
 # correct.
 #
 # Cheap (rsync ships deltas), so the habit is: sync-all, then bring up.
-groot-sync-all: groot-sync groot-sync-capra groot-sync-nav groot-sync-scripts groot-sync-refs groot-sync-model
+groot-sync-all: groot-sync groot-sync-asena groot-sync-nav groot-sync-scripts groot-sync-refs groot-sync-model
     @echo "[groot] all runtime trees synced — restart any process you changed"
 
 # The MuJoCo Menagerie G1 model (38 MB with meshes): the upper-body validator
@@ -604,7 +604,7 @@ groot-sync-all: groot-sync groot-sync-capra groot-sync-nav groot-sync-scripts gr
 # The model the validator uses is BUILT here first: g1_with_yam.xml, Menagerie's
 # g1.xml plus refs/robot/gripper_yam.json (stdlib only, no mujoco).
 groot-sync-model:
-    uv run --no-sync python -m capra.device.robot_model
+    uv run --no-sync python -m asena.device.robot_model
     {{sshq}} {{groot_host}} 'mkdir -p {{groot_root}}/backends/g1_mujoco/assets/menagerie/unitree_g1'
     rsync -a -e '{{sshq}}' --exclude '*.png' \
         backends/g1_mujoco/assets/menagerie/unitree_g1/ \
@@ -618,13 +618,13 @@ groot-sync-model:
 # ONE WAY, Thor -> Mac: the live workspace is the robot's; never push this copy back. Read-only
 # on the Thor, safe during a task.
 groot-pull-agent:
-    @if ! {{sshq}} {{groot_host}} 'test -d /srv/capra_agent/workspace.git' 2>/dev/null; then echo "[pull] no agent workspace on the Thor (or Thor unreachable) — nothing to pull"; exit 0; fi; \
+    @if ! {{sshq}} {{groot_host}} 'test -d /srv/asena_agent/workspace.git' 2>/dev/null; then echo "[pull] no agent workspace on the Thor (or Thor unreachable) — nothing to pull"; exit 0; fi; \
     d=data/coding_agent; mkdir -p $d/workspace $d/transcripts $d/scratch; \
-    {{sshq}} {{groot_host}} 'git --git-dir=/srv/capra_agent/workspace.git bundle create /tmp/agent_workspace.bundle --all >/dev/null 2>&1 && echo "[pull] bundled $(git --git-dir=/srv/capra_agent/workspace.git rev-list --all --count) workspace commits"'; \
+    {{sshq}} {{groot_host}} 'git --git-dir=/srv/asena_agent/workspace.git bundle create /tmp/agent_workspace.bundle --all >/dev/null 2>&1 && echo "[pull] bundled $(git --git-dir=/srv/asena_agent/workspace.git rev-list --all --count) workspace commits"'; \
     rsync -a -e '{{sshq}}' {{groot_host}}:/tmp/agent_workspace.bundle $d/workspace.bundle; \
-    rsync -a --delete -e '{{sshq}}' --exclude .git --exclude refs --exclude __pycache__ {{groot_host}}:/srv/capra_agent/workspace/ $d/workspace/; \
-    rsync -a -e '{{sshq}}' {{groot_host}}:/srv/capra_agent/transcripts/ $d/transcripts/; \
-    rsync -a -e '{{sshq}}' --max-size=1m --exclude 'claude-*' --exclude __pycache__ --exclude '*.pyc' {{groot_host}}:/srv/capra_agent/scratch/ $d/scratch/; \
+    rsync -a --delete -e '{{sshq}}' --exclude .git --exclude refs --exclude __pycache__ {{groot_host}}:/srv/asena_agent/workspace/ $d/workspace/; \
+    rsync -a -e '{{sshq}}' {{groot_host}}:/srv/asena_agent/transcripts/ $d/transcripts/; \
+    rsync -a -e '{{sshq}}' --max-size=1m --exclude 'claude-*' --exclude __pycache__ --exclude '*.pyc' {{groot_host}}:/srv/asena_agent/scratch/ $d/scratch/; \
     echo "[pull] $d: $(du -sh $d | cut -f1) — $(ls $d/workspace/skills 2>/dev/null | wc -l | tr -d ' ') skills · $(ls $d/transcripts | wc -l | tr -d ' ') transcripts · $(ls $d/scratch | wc -l | tr -d ' ') scratch dirs"
 
 groot-sync-refs:
@@ -713,7 +713,7 @@ groot-mode mode:
       coding_agent) curl -s -m 5 http://$H:5580/tools | python3 -c "import json,sys; d=json.load(sys.stdin); got=str(d['toolset']).split('+')[0]; assert got=='raw', got; print('[mode] device serves', d['toolset'], len(d.get('tools', [])), 'tools — MANUAL only: every card waits for a person to press GO')" || { echo "[mode] VERIFY FAILED: device does not serve raw"; exit 1; } ;;
     esac
     # a stale reflection gate from a crashed session must not outlive the switch
-    tok=$(cat ~/.capra/gate_token 2>/dev/null || true)
+    tok=$(cat ~/.asena/gate_token 2>/dev/null || true)
     [ -n "$tok" ] && curl -s -m 3 -X POST http://$H:5580/phase -H 'Content-Type: application/json' -d "{\"params\":{\"phase\":\"idle\",\"token\":\"$tok\"}}" >/dev/null 2>&1 || true
     # `none` derives as `platform` (no operator unit) — expect that
     exp="{{mode}}"; [ "$exp" = "none" ] && exp=platform
@@ -748,7 +748,7 @@ groot-bags-pull:
 # The Mac's copy of the gate token: groot-mode clears a stale
 # reflection gate on the device with it. 0600, never in the repo.
 groot-token-pull:
-    mkdir -p ~/.capra && umask 077 && {{sshq}} {{groot_host}} 'cat ~/.capra/gate_token' > ~/.capra/gate_token && chmod 600 ~/.capra/gate_token && echo "[token] pulled ($(wc -c < ~/.capra/gate_token | tr -d ' ') bytes)"
+    mkdir -p ~/.asena && umask 077 && {{sshq}} {{groot_host}} 'cat ~/.asena/gate_token' > ~/.asena/gate_token && chmod 600 ~/.asena/gate_token && echo "[token] pulled ($(wc -c < ~/.asena/gate_token | tr -d ' ') bytes)"
 
 # Is the robot running THIS checkout? The Mac's repo and the Thor's rsynced
 # checkout (no .git to interrogate) drift independently and silently, and a
@@ -773,17 +773,17 @@ groot-network:
 # The wifi keeper: the wifi profile retries forever, the robot's own user may
 # control NetworkManager without a password (polkit), and a one-minute cron brings the profile
 # back whenever the device is not connected. One sudo, once; `profile` is the NM connection name
-# (default: CAPRA_WIFI_PROFILE).
+# (default: ASENA_WIFI_PROFILE).
 groot-wifi-install profile=wifi_profile:
-    @[ -n "{{profile}}" ] || { echo "[wifi] name the NetworkManager connection: just groot-wifi-install <profile>, or set CAPRA_WIFI_PROFILE" >&2; exit 2; }
+    @[ -n "{{profile}}" ] || { echo "[wifi] name the NetworkManager connection: just groot-wifi-install <profile>, or set ASENA_WIFI_PROFILE" >&2; exit 2; }
     ssh -t {{groot_host}} 'sudo PROFILE={{profile}} bash "{{groot_root}}/backends/g1_real/scripts/wifi_keeper_install.sh"'
 
 # Bring the wifi up now (no sudo once the keeper's polkit rule is installed) and show it.
 groot-wifi-up profile=wifi_profile:
-    @[ -n "{{profile}}" ] || { echo "[wifi] name the NetworkManager connection: just groot-wifi-up <profile>, or set CAPRA_WIFI_PROFILE" >&2; exit 2; }
+    @[ -n "{{profile}}" ] || { echo "[wifi] name the NetworkManager connection: just groot-wifi-up <profile>, or set ASENA_WIFI_PROFILE" >&2; exit 2; }
     {{sshq}} {{groot_host}} 'nmcli con up {{profile}} 2>&1 | tail -1; sleep 3; nmcli -t -f GENERAL.STATE,GENERAL.CONNECTION dev show wlP1p1s0 | tr "\n" " "; ip -br addr show wlP1p1s0 | awk "{print \$3}"; tail -n 3 /tmp/wifi_keeper.log 2>/dev/null'
 
-# The AGENT jail's hostile probe: as capra-agent, through the seccomp wrapper.
+# The AGENT jail's hostile probe: as asena-agent, through the seccomp wrapper.
 # It covers raw CAN, packet sockets, io_uring, namespaces, the gripper lock dir, cron, groups,
 # sshd, the workspace gitdir, and the controls that must keep working; it opens sockets only and
 # never sends a frame. `just groot-agent-jail-probe bash` is the BEFORE run through the plain
@@ -794,18 +794,18 @@ groot-agent-jail-probe road="wrapper":
     #!/usr/bin/env bash
     set -uo pipefail
     r="{{road}}"; r="${r#road=}"
-    py={{capra_py}}
+    py={{asena_py}}
     probe={{groot_root}}/scripts/g1/jail/agent_jail_probe.py
     if [ "$r" = "bash" ]; then
-        run="sudo -n -u capra-agent -g capra /bin/bash -c 'cd /srv/capra_agent && $py $probe --expect-leak'"
+        run="sudo -n -u asena-agent -g asena /bin/bash -c 'cd /srv/asena_agent && $py $probe --expect-leak'"
     else
-        run="sudo -n -u capra-agent -g capra /usr/local/libexec/capra/agent-exec -c 'cd /srv/capra_agent && $py $probe'"
+        run="sudo -n -u asena-agent -g asena /usr/local/libexec/asena/agent-exec -c 'cd /srv/asena_agent && $py $probe'"
     fi
     {{sshq}} {{groot_host}} "$run"
 
 # Ship backends/g1_mujoco/ — nav_facade.py and its planner helpers are the
 # facade the agent drives through, and groot-sync (g1_real only) does not carry
-# them. They import no `capra` core beyond PYTHONPATH, so the runtime venv runs
+# them. They import no `asena` core beyond PYTHONPATH, so the runtime venv runs
 # them as-is. assets/ and *.xml are excluded: the model travels by
 # groot-sync-model.
 groot-sync-nav:
@@ -843,8 +843,8 @@ groot-clocks-max:
 # the installed /usr/local prefix does not ship, even though it has
 # lib/libddsc.so and include/dds/dds.h. A venv that already holds a working
 # pair (GR00T-WholeBodyControl's, for one) is the DDS interpreter: point
-# CAPRA_DDS_PY at it rather than rebuild the C library.
-groot_dds_py := env_var_or_default("CAPRA_DDS_PY", capra_home + "/.venv_dds/bin/python")
+# ASENA_DDS_PY at it rather than rebuild the C library.
+groot_dds_py := env_var_or_default("ASENA_DDS_PY", asena_home + "/.venv_dds/bin/python")
 
 # Can drive_server run here? Exercises the real resolver (sdk_path.py) under the
 # DDS interpreter the units use. Read-only.
@@ -864,12 +864,12 @@ groot-drive-env:
 # risks a second writer on rt/lowcmd. --auth-token-file + --grippers right,left
 # are the gateway flags the supervisor's drive units carry: without
 # them HALT/STOP/KILL, the remote's X/Select and RELEASE never reach the jaws.
-# With them the drive REFUSES TO START (fail closed) until ~/.capra/gate_token
+# With them the drive REFUSES TO START (fail closed) until ~/.asena/gate_token
 # exists — `just groot-up` step 0 creates it.
 groot-drive allow="":
     ssh -t {{groot_host}} 'cd {{groot_root}}/backends/g1_real/sonic && \
         {{thor_env}} {{groot_dds_py}} -u drive_server.py --wire legacy --keep-external-sonic \
-        --auth-token-file ~/.capra/gate_token --grippers right,left {{allow}}'
+        --auth-token-file ~/.asena/gate_token --grippers right,left {{allow}}'
 
 # The drive with the upper-body pose HELD across IDLE frames — the exact config
 # validated on hardware (backends/g1_real/sonic/profiles/real-upperlock.json).
@@ -879,7 +879,7 @@ groot-drive allow="":
 groot-drive-upperlock allow="":
     ssh -t {{groot_host}} 'cd {{groot_root}}/backends/g1_real/sonic && \
         {{thor_env}} {{groot_dds_py}} -u drive_server.py --wire legacy --keep-external-sonic \
-        --auth-token-file ~/.capra/gate_token --grippers right,left \
+        --auth-token-file ~/.asena/gate_token --grippers right,left \
         --profile real-upperlock {{allow}}'
 
 # Is anything of ours alive on the Thor?
@@ -905,7 +905,7 @@ groot-theta-apt:
 
 # Build the Theta X streaming driver on the Thor (once). Needs groot-theta-apt.
 # Upstreams: ricohapi/libuvc-theta + nickel110/gstthetauvc.
-# Sources land in THETA_SRC ($CAPRA_HOME/build/theta-src); artifacts in backends/g1_real/thirdparty.
+# Sources land in THETA_SRC ($ASENA_HOME/build/theta-src); artifacts in backends/g1_real/thirdparty.
 groot-theta-build *args="":
     ssh {{groot_host}} '{{thor_env}} THETA_SRC={{theta_src}} bash {{groot_root}}/backends/g1_real/install_theta.sh {{args}}'
 
@@ -967,7 +967,7 @@ groot_lidar_ep := groot_host_ip + ":5561"
 # THE bring-up, one command: the platform in dependency order, then the operator (coding_agent; `none` leaves platform).
 groot-up mode="coding_agent":
     @echo "[up] 0   gate token (escalation verbs need it; printed ONCE for the deck)"
-    @ssh {{groot_host}} 'umask 077; mkdir -p ~/.capra; [ -s ~/.capra/gate_token ] || openssl rand -hex 16 > ~/.capra/gate_token; echo "[up]     gate token: $(cat ~/.capra/gate_token)"'
+    @ssh {{groot_host}} 'umask 077; mkdir -p ~/.asena; [ -s ~/.asena/gate_token ] || openssl rand -hex 16 > ~/.asena/gate_token; echo "[up]     gate token: $(cat ~/.asena/gate_token)"'
     @echo "[up] 1   Mid-360 reboot (clears the post-power-up error state)"
     ssh {{groot_host}} 'cd {{groot_root}}/backends/g1_real && venv/bin/python livox/mid360.py reboot 2>&1 | tail -1'
     @echo "[up] 2   stack supervisor (THE launch authority — units live in its dict)"
@@ -1051,7 +1051,7 @@ _groot-up-wire-verify:
 # built on top of it survives as ghosts in the old frame).
 groot-slam-reset:
     @echo "[slam-reset] clearing consumers (terrain map, trajectory)"
-    -ssh {{groot_host}} '{{capra_py}} {{groot_root}}/scripts/g1/slam_reset.py'
+    -ssh {{groot_host}} '{{asena_py}} {{groot_root}}/scripts/g1/slam_reset.py'
     @echo "[slam-reset] restarting the SLAM lane"
     uv run python scripts/g1/stack_ctl.py restart slamlane
     @echo "[slam-reset] done — the map is empty; drive a little to refill it"
@@ -1080,7 +1080,7 @@ groot-svc-stack:
     @sleep 2; just groot-svc-list
 
 # tmux sessions on the Thor: stacksup · sonic (yours) · twin-install · headcalib.
-# Units' logs are /tmp/capra-stack/<unit>.log (`stack_ctl.py tail <unit>`).
+# Units' logs are /tmp/asena-stack/<unit>.log (`stack_ctl.py tail <unit>`).
 groot-svc-list:
     @ssh {{groot_host}} 'tmux ls 2>/dev/null || echo "  (no tmux sessions)"'
 
@@ -1108,7 +1108,7 @@ groot-svc-clean:
 # operator events, drive pose. Pure subscriber: claims nothing, runs during a
 # normal session. The deck's REC button runs the same recorder ON the Thor
 # (bags land in {{groot_root}}/bags; `just groot-bags-pull`). Open the result in
-# Foxglove Studio, or capra.nav.offline.flightbag.
+# Foxglove Studio, or asena.nav.offline.flightbag.
 # Needs: uv sync --extra bags. Examples:
 #   just g1-flight-record                       until Ctrl-C
 #   just g1-flight-record "--seconds 300 --out bags/loop1"
@@ -1134,13 +1134,13 @@ g1-flight-record *args="":
 # ---------------------------------------------------------------------------
 
 # Values only a person can supply, with no default (each recipe that needs one says so):
-#   CAPRA_WIFI_PROFILE                the Thor's NetworkManager wifi connection name
-#   CAPRA_GRIPPER_SERIAL_RIGHT/_LEFT  the USB serials of the two CANable gripper dongles
-#   CAPRA_SONIC_SRC                   the Thor directory that holds the SONIC ONNX pair
-wifi_profile := env_var_or_default("CAPRA_WIFI_PROFILE", "")
-gripper_serial_right := env_var_or_default("CAPRA_GRIPPER_SERIAL_RIGHT", "")
-gripper_serial_left := env_var_or_default("CAPRA_GRIPPER_SERIAL_LEFT", "")
-sonic_src := env_var_or_default("CAPRA_SONIC_SRC", "")
+#   ASENA_WIFI_PROFILE                the Thor's NetworkManager wifi connection name
+#   ASENA_GRIPPER_SERIAL_RIGHT/_LEFT  the USB serials of the two CANable gripper dongles
+#   ASENA_SONIC_SRC                   the Thor directory that holds the SONIC ONNX pair
+wifi_profile := env_var_or_default("ASENA_WIFI_PROFILE", "")
+gripper_serial_right := env_var_or_default("ASENA_GRIPPER_SERIAL_RIGHT", "")
+gripper_serial_left := env_var_or_default("ASENA_GRIPPER_SERIAL_LEFT", "")
+sonic_src := env_var_or_default("ASENA_SONIC_SRC", "")
 
 # Commands that can put the robot in motion, or contend for rt/lowcmd.
 thor_denylist := "deploy\\.sh|g1_deploy|--allow-motion|sonic_load|damp_now|LocoClient|rt/lowcmd|lowcmd"
@@ -1227,7 +1227,7 @@ groot-twin-install stages="clone simvenv verify":
     if {{sshq}} {{groot_host}} 'tmux has-session -t twin-install 2>/dev/null'; then
         echo "[twin] an install is already running — just groot-twin-install-log"; exit 0
     fi
-    {{sshq}} {{groot_host}} 'tmux new -d -s twin-install "CAPRA_ROOT={{groot_root}} bash {{groot_root}}/scripts/g1/twin_install.sh {{stages}}; sleep 30"'
+    {{sshq}} {{groot_host}} 'tmux new -d -s twin-install "ASENA_ROOT={{groot_root}} bash {{groot_root}}/scripts/g1/twin_install.sh {{stages}}; sleep 30"'
     echo "[twin] started on {{groot_host}} (tmux session twin-install, log /tmp/twin-install.log)"
     echo "[twin] follow: just groot-twin-install-log"
 
@@ -1249,7 +1249,7 @@ groot-twin-status:
     {{sshq}} {{groot_host}} 'd={{groot_twin_root}}; \
       if [ -d "$d/.git" ]; then echo "checkout: $(git -C "$d" rev-parse --short HEAD) ($(du -sh "$d" | cut -f1))"; else echo "checkout: none"; fi; \
       if [ -x "$d/.venv_sim/bin/python" ]; then echo -n "venv_sim: mujoco "; "$d/.venv_sim/bin/python" -c "import mujoco,gear_sonic,unitree_sdk2py;print(mujoco.__version__)"; else echo "venv_sim: none"; fi; \
-      [ -f "$d/gear_sonic/data/robot_model/model_data/g1/capra_twin_box.xml" ] && echo "scene: capra_twin_box.xml" || echo "scene: none (just groot-twin-scene)"'
+      [ -f "$d/gear_sonic/data/robot_model/model_data/g1/asena_twin_box.xml" ] && echo "scene: asena_twin_box.xml" || echo "scene: none (just groot-twin-scene)"'
     uv run python - <<'PY'
     import json, zmq
     s = zmq.Context.instance().socket(zmq.REQ); s.setsockopt(zmq.RCVTIMEO, 8000); s.setsockopt(zmq.LINGER, 0)
@@ -1294,7 +1294,7 @@ groot-twin-ctl *args="":
 groot-twin-up:
     #!/usr/bin/env bash
     set -euo pipefail
-    {{sshq}} {{groot_host}} 'test -f {{groot_twin_root}}/gear_sonic/data/robot_model/model_data/g1/capra_twin_box.xml' \
+    {{sshq}} {{groot_host}} 'test -f {{groot_twin_root}}/gear_sonic/data/robot_model/model_data/g1/asena_twin_box.xml' \
         || just groot-twin-scene
     echo "[twin] sim_loop + drive_twin (the real drive is untouched)…"
     uv run python scripts/g1/stack_ctl.py start sim_loop drive_twin
@@ -1366,18 +1366,18 @@ groot-twin-view view="third":
 # ---------------------------------------------------------------------------
 
 # The weights and the GraspGenX clone, Mac -> Thor: about 2.8 GB the first time,
-# seconds after that. They live under ~/.capra/ on both machines, outside the
+# seconds after that. They live under ~/.asena/ on both machines, outside the
 # repo, so the copying is in scripts/g1/grasp_sync.sh and not on a line here:
 # the sync guard in tests/test_refs.py lets a recipe push only named subtrees of
 # the repo. It ends by comparing sha256 on both machines. The repo's own grasp
-# code (backends/g1_real/grasp/, capra/) travels with `just groot-sync-all`.
+# code (backends/g1_real/grasp/, asena/) travels with `just groot-sync-all`.
 # The grasp lane's weights + the GraspGenX clone, Mac -> Thor (~2.8 GB once)
 groot-grasp-sync:
-    CAPRA_THOR_HOST={{groot_host}} bash scripts/g1/grasp_sync.sh
+    ASENA_THOR_HOST={{groot_host}} bash scripts/g1/grasp_sync.sh
 
 # Install on the Thor (scripts/g1/install_grasp_thor.sh; idempotent, no sudo,
 # never writes into the runtime venv): the SAM weights checked and SAM smoke-tested
-# in the runtime venv (CAPRA_PY); a venv of its own for GraspGenX (.venv_graspgenx, on
+# in the runtime venv (ASENA_PY); a venv of its own for GraspGenX (.venv_graspgenx, on
 # the runtime venv's torch: GraspGenX's torch<2.7 pin is NOT honoured, and the
 # script says so), the checkpoints, the YAM gripper description, and a GPU smoke
 # test that prints the inference time. Stages: sam sam3 ggx smoke (default: all).
@@ -1389,8 +1389,8 @@ groot-grasp-install *stages="":
     set -euo pipefail
     {{sshq}} {{groot_host}} 'mkdir -p {{groot_root}}/scripts/g1'
     rsync -a -e '{{sshq}}' scripts/g1/install_grasp_thor.sh {{groot_host}}:{{groot_root}}/scripts/g1/
-    {{sshq}} {{groot_host}} 'test -f {{groot_root}}/backends/g1_real/grasp/selftest.py && test -f {{groot_root}}/capra/sensors/oak_geometry.py' \
-        || { echo "[grasp] the mirror lacks backends/g1_real/grasp/ or capra/sensors/: just groot-sync-all first" >&2; exit 1; }
+    {{sshq}} {{groot_host}} 'test -f {{groot_root}}/backends/g1_real/grasp/selftest.py && test -f {{groot_root}}/asena/sensors/oak_geometry.py' \
+        || { echo "[grasp] the mirror lacks backends/g1_real/grasp/ or asena/sensors/: just groot-sync-all first" >&2; exit 1; }
     {{sshq}} -t {{groot_host}} 'bash -o pipefail -c "{{thor_env}} bash {{groot_root}}/scripts/g1/install_grasp_thor.sh {{stages}} 2>&1 | tee /tmp/grasp-install.log"'
 
 # Which of SAM 2.1 / SAM 3 / GraspGenX are usable on the Thor, found by running

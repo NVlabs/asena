@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from capra.nav.planner.nav_fsm import (
+from asena.nav.planner.nav_fsm import (
     C_PLAN,
     C_STOP,
     MAX_NO_PROGRESS,
@@ -72,7 +72,7 @@ def test_a_new_goal_starts_with_a_clean_slate() -> None:
 
 
 def _deck() -> str:
-    return (REPO / "capra/web/static/g1_agent_deck.html").read_text()
+    return (REPO / "asena/web/static/g1_agent_deck.html").read_text()
 
 
 def test_GO_is_one_leg_not_the_tick_loop() -> None:
@@ -88,7 +88,7 @@ def test_GO_is_one_leg_not_the_tick_loop() -> None:
 
 
 def test_the_deck_whitelists_the_leg_action() -> None:
-    src = (REPO / "capra/web/g1_real_viewer.py").read_text()
+    src = (REPO / "asena/web/g1_real_viewer.py").read_text()
     i = src.index("_NAV_ACTIONS")
     assert "nav_leg" in src[i:i + 200]
 
@@ -200,7 +200,7 @@ def test_guard_off_is_observe_only_and_loud() -> None:
     _sys.path.insert(0, str(REPO / "backends/g1_mujoco"))
     from nav_facade import NAV_WRITE
 
-    from capra.web.g1_real_viewer import _NAV_ACTIONS
+    from asena.web.g1_real_viewer import _NAV_ACTIONS
     assert _NAV_ACTIONS <= NAV_WRITE
     assert "set_guard" not in NAV_WRITE and "set_guard" not in _NAV_ACTIONS
 
@@ -211,7 +211,7 @@ def test_observe_only_is_the_only_state_and_ON_is_refused() -> None:
     persistence flag is retired at startup (observed, removed, never
     honored)."""
     src = _facade()
-    assert '_GUARD_ON_FLAG = "/tmp/capra_guard_on"' in src
+    assert '_GUARD_ON_FLAG = "/tmp/asena_guard_on"' in src
     assert 'if action == "set_guard":' not in src, "no ON path at dispatch"
     ci = src.index("class NavFacade")
     init = src[src.index("def __init__", ci):src.index("def __init__", ci) + 1800]

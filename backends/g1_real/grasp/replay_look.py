@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Rehearse the LIVE path with no robot: serve one recorded look from the real device server app.
 
-It builds capra.device.server's own app on 127.0.0.1, feeds its head-camera wires by hand with a
+It builds asena.device.server's own app on 127.0.0.1, feeds its head-camera wires by hand with a
 recorded look (the JPEG byte for byte, its depth, its body sample, re-stamped "now" so nothing is
 stale) and installs the look's calibration. grab_look.py and `locate.py --live` then talk to it
 exactly as they will talk to the Thor's :5580:
 
     uv run --no-sync python backends/g1_real/grasp/replay_look.py \
         <look> --calib <look>_calib.json &
-    ~/.capra/venvs/sam/bin/python backends/g1_real/grasp/locate.py \
+    ~/.asena/venvs/sam/bin/python backends/g1_real/grasp/locate.py \
         --live http://127.0.0.1:5599 --point 717 530 --height 0.02 --name bar --out /tmp/grasp
 
 A development tool for the Mac (it needs fastapi and uvicorn: the repo's venv). It binds loopback
@@ -114,10 +114,10 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     import uvicorn
 
-    from capra.device import head_view as hv
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_app, build_toolbox
-    from capra.device.tap import WireTap
+    from asena.device import head_view as hv
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_app, build_toolbox
+    from asena.device.tap import WireTap
 
     calib_path = Path(a.calib).expanduser().resolve()
     offer, seq, run = frames(a.look, json.loads(calib_path.read_text()))

@@ -26,7 +26,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-from capra.device import upper_body as ub  # noqa: E402
+from asena.device import upper_body as ub  # noqa: E402
 
 VIEW_W, VIEW_H, HEADER = 640, 480, 44
 FRONT, SIDE = 180, 90  # camera azimuths

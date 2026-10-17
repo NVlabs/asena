@@ -1,4 +1,4 @@
-"""capra.nav.map.occupancy — grid, distance field, and the unknown state.
+"""asena.nav.map.occupancy — grid, distance field, and the unknown state.
 
 The unknown cases carry the weight. A point cloud cannot express "I could not
 see there", so the corridor checker had to treat unseen space as free — which is
@@ -13,7 +13,7 @@ import math
 import numpy as np
 import pytest
 
-from capra.nav.map.occupancy import (
+from asena.nav.map.occupancy import (
     FREE,
     OCCUPIED,
     UNKNOWN,
@@ -128,7 +128,7 @@ def test_radius_is_not_baked_into_the_grid():
 def test_distance_transform_is_exact():
     """Against brute force, because 'approximately correct' clearance is a
     safety margin that is quietly wrong."""
-    from capra.nav.map.occupancy import _edt
+    from asena.nav.map.occupancy import _edt
     occ = np.zeros((40, 40), bool)
     occ[7, 9] = True
     occ[30, 25] = True
@@ -165,7 +165,7 @@ def test_the_distance_field_is_not_computed_until_it_is_read():
     only `state` — it was computing a 43 ms distance field and discarding it,
     which is most of why the 10 Hz loop ran at 5.8.
     """
-    from capra.nav.map import occupancy as O
+    from asena.nav.map import occupancy as O
 
     calls = []
     real = O._edt
@@ -191,7 +191,7 @@ def test_the_distance_field_is_not_computed_until_it_is_read():
 def test_the_lazy_distance_field_is_the_same_one():
     """Laziness must not change a single number: check_path and A* both read
     `dist`, and a subtly different field is a subtly different verdict."""
-    from capra.nav.map.occupancy import OCCUPIED, _edt, build_occupancy
+    from asena.nav.map.occupancy import OCCUPIED, _edt, build_occupancy
 
     g = build_occupancy(_wall(1.2), res=0.05, half=3.5)
     np.testing.assert_array_equal(g.dist, _edt(g.state == OCCUPIED, g.res))
@@ -202,7 +202,7 @@ def test_a_grid_stays_frozen():
     desynchronise a verdict from the field it was made on."""
     import dataclasses
 
-    from capra.nav.map.occupancy import build_occupancy
+    from asena.nav.map.occupancy import build_occupancy
 
     g = build_occupancy(_wall(1.0), res=0.05, half=3.5)
     _ = g.dist                                # caching must not unfreeze it
@@ -228,7 +228,7 @@ def test_a_sparse_sweep_does_not_carve_the_world_free():
     This pins the mechanism rather than the fix: FREE cells must not outgrow
     the evidence by an order of magnitude when the sweep thins out.
     """
-    from capra.nav.map.occupancy import FREE, build_occupancy
+    from asena.nav.map.occupancy import FREE, build_occupancy
 
     # A ROOM, not a wall: returns spread over every bearing. A wall occupies a
     # narrow arc, so subsampling it still populates those bins and the bug does
@@ -262,13 +262,13 @@ def _general_envelope_pass1(occ, big):
     field every clearance number is measured from, so the bar is np.array_equal,
     not a tolerance.
     """
-    from capra.nav.map.occupancy import _dt2_axis
+    from asena.nav.map.occupancy import _dt2_axis
     return _dt2_axis(np.where(occ, 0.0, big), axis=0)
 
 
 @pytest.mark.parametrize("shape", [(2, 2), (5, 5), (7, 13), (13, 7), (140, 140)])
 def test_binary_pass1_matches_the_general_envelope(shape):
-    from capra.nav.map.occupancy import _dt2_binary_axis0
+    from asena.nav.map.occupancy import _dt2_binary_axis0
     rng = np.random.default_rng(0)
     n, m = shape
     cases = {
@@ -298,7 +298,7 @@ def test_binary_pass1_matches_the_general_envelope(shape):
 
 def test_edt_is_unchanged_by_the_fast_pass1():
     """End to end, on grids build_occupancy actually produces."""
-    from capra.nav.map.occupancy import _dt2_axis, _edt
+    from asena.nav.map.occupancy import _dt2_axis, _edt
     rng = np.random.default_rng(1)
     for _ in range(12):
         npts = int(rng.integers(1, 3000))

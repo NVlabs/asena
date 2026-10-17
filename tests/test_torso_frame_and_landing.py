@@ -22,8 +22,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from capra.device import robot_model
-from capra.device import upper_body as ub
+from asena.device import robot_model
+from asena.device import upper_body as ub
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backends/g1_real/head_calib"))
@@ -651,7 +651,7 @@ def _state(q17) -> list[bytes]:
 
 
 def test_measured_frame_carries_the_frame_time_and_skips_repeats():
-    from capra.device.tap import WireTap
+    from asena.device.tap import WireTap
 
     tap = WireTap(None, None)  # fed by offer(), no socket
     t0 = time.time() - 0.1
@@ -686,7 +686,7 @@ def test_measured_frame_goes_by_the_samples_capture_time():
     import drive_server as ds
     import remote
 
-    from capra.device.tap import WireTap
+    from asena.device.tap import WireTap
 
     class _Motor:
         def __init__(self, q):
@@ -745,8 +745,8 @@ def test_the_twin_sampler_keeps_only_new_frames():
     with its capture time (these frames carry none: the time it arrived)."""
     import asyncio
 
-    from capra.device import twin as tw
-    from capra.device.tap import WireTap
+    from asena.device import twin as tw
+    from asena.device.tap import WireTap
 
     def lane(publish: bool):
         tap = WireTap(None, None)
@@ -786,8 +786,8 @@ def test_the_twin_samples_at_the_device_rate_not_the_job_poll():
     import asyncio
     import threading
 
-    from capra.device import twin as tw
-    from capra.device.tap import WireTap
+    from asena.device import twin as tw
+    from asena.device.tap import WireTap
 
     assert tw.SAMPLE_PERIOD_S == 0.05
     tap = WireTap(None, None)
@@ -903,8 +903,8 @@ def _box(tmp_path, proposal: dict):
     sys.path.insert(0, str(REPO / "tests/device"))
     from fakes import FakeEndpoint, FakeEvents
 
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_toolbox
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_toolbox
 
     box = build_toolbox(DeviceConfig(events_pub="", toolset="raw"))
     box.main = FakeEndpoint({})

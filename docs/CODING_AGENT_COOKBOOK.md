@@ -21,31 +21,32 @@ These safety rules never change:
 | The lidar, the SLAM lane, the 360 camera unit, the facade (probe :5566, IPC main socket), the drive (:5562), `stt` (:8095), the `deck` unit (:8092) | units on the Thor | `just groot-up` |
 | The device server, toolset **`raw`** (:5580 HTTP and MCP, :5581 events PUB) | the Thor, unit `device` | `just groot-up` (its last step), or `just groot-mode coding_agent` |
 | The agent harness (the Agent SDK plus the `claude` CLI), as the operator's user `unitree` | the Thor, a detached process | START TASK on the deck, or `run_agent.py --detach …` (§4) |
-| The agent's Bash | the Thor, as the user `capra-agent` (the jail) | the agent harness runs each command through `sudo -n` |
-| The workspace, the scratch and the transcripts | the Thor, `/srv/capra_agent/` | a shared root, setgid `capra` |
+| The agent's Bash | the Thor, as the user `asena-agent` (the jail) | the agent harness runs each command through `sudo -n` |
+| The workspace, the scratch and the transcripts | the Thor, `/srv/asena_agent/` | a shared root, setgid `asena` |
 | The deck | the `deck` unit on the robot | `http://<thor-ip>:8092/` (the same page is at `/agent`) |
 | The head camera units `oak` / `oak_stereo`, on demand, not in `groot-up` | units on the Thor, :5583 colour, :5585 depth, :5584 REP | `just groot-oak-up color\|stereo` (the mode is a positional word, §7), or the deck's STACK tab. Stop: `just groot-oak-stop` |
-| The head camera calibration | the Thor, `~/.capra/head_oak_calib.json` | `just groot-headcalib-install <left> <right>` with both arms. `--one-arm` records it as not cross-checked. Revoke: `just groot-headcalib-revoke` |
+| The head camera calibration | the Thor, `~/.asena/head_oak_calib.json` | `just groot-headcalib-install <left> <right>` with both arms. `--one-arm` records it as not cross-checked. Revoke: `just groot-headcalib-revoke` |
 | The Mac | the operator's computer, on the robot LAN | the `just …` recipes, this repo |
 
 ## 1. One-time setup per Thor (repeat after a reimage)
 
 1. Run `just groot-sync-all`. It syncs the code, the refs, the scripts (with `scripts/coding_agent`)
    and the robot model with the YAM grippers.
-2. Make sure that the runtime venv (`CAPRA_PY`, default `$CAPRA_HOME/.venv`) has `mujoco` and
+2. Make sure that the runtime venv (`ASENA_PY`, default `$ASENA_HOME/.venv`) has `mujoco` and
    `claude-agent-sdk`:
-   `just thor '$CAPRA_HOME/.venv/bin/python -m pip install mujoco claude-agent-sdk'`.
-3. Make sure that the `claude` CLI is at `~/.local/bin/claude` (`CAPRA_CLAUDE_CLI`) and that it has a
+   `just thor '$ASENA_HOME/.venv/bin/python -m pip install mujoco claude-agent-sdk'`.
+3. Make sure that the `claude` CLI is at `~/.local/bin/claude` (`ASENA_CLAUDE_CLI`) and that it has a
    login. Check with `just thor '~/.local/bin/claude --version'`.
 4. A person runs the jail script as root. The script is idempotent. It prints PASS or FAIL for its
    hostile checks, and it refuses to approve a jail that leaks:
 
    ```
-   ssh -t <thor> 'sudo CAPRA_PY=<venv>/bin/python bash <repo>/scripts/g1/thor_agent_jail.sh'
+   ssh -t <thor> 'sudo ASENA_PY=<venv>/bin/python bash <repo>/scripts/g1/thor_agent_jail.sh'
    ```
 
    Run the script from its path on the Thor, with `ssh -t`. With the script on stdin, sudo has no
-   terminal to ask on. `just groot-agent-jail-probe bash` runs the hostile probe again later.
+   terminal to ask on. `just groot-agent-jail-probe` runs the hostile probe again later, through the
+   wrapper.
 
    The probe also reads the usbfs node of the head camera. While `just groot-udev` keeps MODE 0666 for
    the vendor id 03e7, that node prints as `KNOWN OPEN, not failed`. `OAK_0666_PENDING` in the probe
@@ -92,7 +93,7 @@ These safety rules never change:
    3. Before you start the gripper service, run the read-only probe `just groot-grippers`.
       `groot-up` also runs it. The probe checks that no other software holds the dongles. A
       `yam_gripper_server` unit and timer must be inactive. The dongle serials must appear only in
-      the Capra rule file `90-capra-grippers.rules`.
+      the ASENA rule file `90-asena-grippers.rules`.
 
    **WARNING:** If the probe shows a `***`, do not power the grippers and do not start the service
    until you resolve the cause.
@@ -186,18 +187,18 @@ next step. HALT remains the stop. A note is only words.
 **From the Mac.** `just thor` refuses motion-capable command lines. This command line has none:
 
 ```
-just thor 'cd $CAPRA_ROOT && PYTHONPATH=. \
-  $CAPRA_HOME/.venv/bin/python scripts/coding_agent/run_agent.py --detach \
-  --root /srv/capra_agent --jail-user capra-agent --jail-group capra \
-  --python-bin $CAPRA_HOME/.venv/bin/python \
+just thor 'cd $ASENA_ROOT && PYTHONPATH=. \
+  $ASENA_HOME/.venv/bin/python scripts/coding_agent/run_agent.py --detach \
+  --root /srv/asena_agent --jail-user asena-agent --jail-group asena \
+  --python-bin $ASENA_HOME/.venv/bin/python \
   --cli-path /home/unitree/.local/bin/claude \
   --task "…the task, in the words you would say to a person…"'
 ```
 
 The defaults: the model `claude-fable-5-1`, effort max, up to 2000 turns, and a 900 s wait for your
 verdict. The command prints the pid of the detached process. The log is
-`/srv/capra_agent/run_agent.log`. The transcript is `/srv/capra_agent/transcripts/<task_id>.md`. The
-agent's files are in `/srv/capra_agent/scratch/<task_id>/`. Run one task at a time: there is one
+`/srv/asena_agent/run_agent.log`. The transcript is `/srv/asena_agent/transcripts/<task_id>.md`. The
+agent's files are in `/srv/asena_agent/scratch/<task_id>/`. Run one task at a time: there is one
 device server and one task card.
 
 The agent reads the refs first. Then it looks. Then it proposes.
@@ -211,7 +212,7 @@ incomplete. The deck does not offer resume.
 
 One-time setup per Thor:
 
-1. Install the SDK: `just thor '$CAPRA_HOME/.venv/bin/python -m pip install openai-codex'`. The SDK
+1. Install the SDK: `just thor '$ASENA_HOME/.venv/bin/python -m pip install openai-codex'`. The SDK
    brings its own runtime (`openai-codex-cli-bin`). It needs no node.
 2. Optional: put a newer Codex CLI in the venv. The CLI on PyPI can lag the release train. Download
    the npm platform package `@openai/codex` for `linux-arm64` on the Mac. Then rsync its
@@ -221,10 +222,10 @@ One-time setup per Thor:
    "codex-code-mode-host is missing". An unset `--codex-bin` means `<venv>/bin/codex` when it is
    present, else the bundled one.
 3. Run the jail script again as root. It opens the proxy port and creates
-   `/srv/capra_agent/codex_home`.
+   `/srv/asena_agent/codex_home`.
 4. Log the jailed user in one time (`scripts/coding_agent/codex_jail_login.sh` does these steps):
-   1. Start the proxy as `unitree`: `systemd-run --user --unit capra-api-proxy <venv python> scripts/coding_agent/api_proxy.py`.
-   2. Run `codex login --device-auth` as `capra-agent` with `CODEX_HOME=/srv/capra_agent/codex_home`
+   1. Start the proxy as `unitree`: `systemd-run --user --unit asena-api-proxy <venv python> scripts/coding_agent/api_proxy.py`.
+   2. Run `codex login --device-auth` as `asena-agent` with `CODEX_HOME=/srv/asena_agent/codex_home`
       and `HTTPS_PROXY=http://127.0.0.1:3128`.
    3. Open the printed URL on the Mac and enter the code. `auth.json` lands in the Codex home.
    4. Stop the proxy unit.
@@ -232,9 +233,9 @@ One-time setup per Thor:
 Start a task:
 
 ```
-just thor 'cd $CAPRA_ROOT && PYTHONPATH=. \
-  $CAPRA_HOME/.venv/bin/python scripts/coding_agent/run_agent_codex.py --detach \
-  --root /srv/capra_agent --jail-user capra-agent --jail-group capra \
+just thor 'cd $ASENA_ROOT && PYTHONPATH=. \
+  $ASENA_HOME/.venv/bin/python scripts/coding_agent/run_agent_codex.py --detach \
+  --root /srv/asena_agent --jail-user asena-agent --jail-group asena \
   --model gpt-6-astra --effort xhigh --api-proxy auto --task "…the task…"'
 ```
 
@@ -246,12 +247,12 @@ is missing, the deck refuses before the detach and shows the reason. If the agen
 first seconds, the launch fails. One cause: an earlier agent harness, still in its reflection, holds
 the proxy port.
 
-The log is `/srv/capra_agent/run_agent_codex.log`. The transcript is `transcripts/<task>.md` as
+The log is `/srv/asena_agent/run_agent_codex.log`. The transcript is `transcripts/<task>.md` as
 before. The thread id is in `transcripts/<task>.codex_thread`, and `--resume <task>` reopens it.
 
 A dry run on the Mac needs no jail and no robot. Its sandbox is the scratch. Run
 `python scripts/coding_agent/run_agent_codex.py --root <dir> --device http://127.0.0.1:5580 --task "…"`
-against a local `python -m capra.device.server --toolset raw`.
+against a local `python -m asena.device.server --toolset raw`.
 
 ## 4c. The physics twin on the Thor: the agent's experiment room beside the robot
 
@@ -482,7 +483,7 @@ per-stage plays of the chain land in the scratch: `upper_body_HHMMSS.json` under
   the agent reflects, with the motion tools denied. It writes `workspace/notes.md`, `normal.md` and
   any `workspace/skills/*.py` that it wants to keep. The workspace gets a commit in its own git.
 - To correct the agent's memory after the task, append a clearly attributed note to
-  `/srv/capra_agent/workspace/notes.md`. The file is group-writable. Do not rewrite the agent's
+  `/srv/asena_agent/workspace/notes.md`. The file is group-writable. Do not rewrite the agent's
   words.
 
 ## 6. Between tasks, and the end of the session
@@ -490,7 +491,7 @@ per-stage plays of the chain land in the scratch: `upper_body_HHMMSS.json` under
 - For the next task, start a task again. The workspace carries over (the notes, normal and the
   skills). The scratch is per task.
 - **Back up the agent's work to the Mac:** `just groot-pull-agent`. It copies
-  `/srv/capra_agent/workspace`, a git bundle of the workspace's own history (`workspace.bundle`), the
+  `/srv/asena_agent/workspace`, a git bundle of the workspace's own history (`workspace.bundle`), the
   transcripts and the small scratch files into `data/coding_agent/` (git ignores it). It is one way,
   Thor to Mac, read-only on the robot, and safe during a task.
 
@@ -506,7 +507,7 @@ per-stage plays of the chain land in the scratch: `upper_body_HHMMSS.json` under
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| A recipe given its parameter as `name=value` does the wrong thing. `groot-up` ends with `recipe groot-mode failed`. `groot-oak-up` exits 2 with `unknown mode mode=stereo`. `groot-agent-jail-probe` takes the wrapper road when you ask for bash. `groot-gripper-service` given `mode=motion` starts the TELEMETRY unit | `just` passes `mode=none`, `mode=stereo` or `road=bash` literally: it reads `name=value` after a recipe name as a positional value, not as the parameter. Four recipes strip a `mode=` / `road=` prefix (`groot-up`, `groot-oak-up`, `groot-agent-jail-probe`, `groot-gripper-service`), so both spellings work there. Every other recipe with a parameter still has the trap | Always pass the word alone: `just groot-up none`, `just groot-oak-up stereo`, `just groot-agent-jail-probe bash`, `just groot-gripper-service motion` |
+| A recipe given its parameter as `name=value` does the wrong thing. `groot-up` ends with `recipe groot-mode failed`. `groot-oak-up` exits 2 with `unknown mode mode=stereo`. `groot-gripper-service` given `mode=motion` starts the TELEMETRY unit | `just` passes `mode=none` or `mode=stereo` literally: it reads `name=value` after a recipe name as a positional value, not as the parameter. Four recipes strip a `mode=` / `road=` prefix (`groot-up`, `groot-oak-up`, `groot-agent-jail-probe`, `groot-gripper-service`), so both spellings work there. Every other recipe with a parameter still has the trap | Always pass the word alone: `just groot-up none`, `just groot-oak-up stereo`, `just groot-gripper-service motion` |
 | `sudo: a terminal is required` when you run the jail script over stdin | No pty | Run the script from its path on the Thor with `ssh -t … 'sudo bash <path>'` |
 | The agent's lessons describe a robot that never stood up | The robot stayed parked in the gantry | Write an attributed note in `notes.md`. Measure again with the robot standing |
 | The 360 camera is missing from USB | The camera left webcam mode (sleep or battery) | Hold Mode until Webcam. The unit self-heals |

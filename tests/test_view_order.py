@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from capra.nav.geometry.equirect import (
+from asena.nav.geometry.equirect import (
     CARDINALS,
     equirect_to_cardinals,
 )

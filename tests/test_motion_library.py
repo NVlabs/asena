@@ -13,7 +13,7 @@ pytest.importorskip("mujoco")
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backends/g1_mujoco"))
 sys.path.insert(0, str(REPO / "tests/device"))
-from capra.device import upper_body as ub  # noqa: E402
+from asena.device import upper_body as ub  # noqa: E402
 
 MODEL = REPO / ub.DEFAULT_MODEL
 pytestmark = pytest.mark.skipif(not MODEL.exists(), reason="Menagerie G1 model not fetched")
@@ -102,8 +102,8 @@ def test_landing_report_compares_measured_apex_with_the_command():
 async def test_device_tool_replays_a_saved_motion_by_name(monkeypatch, tmp_path):
     from fakes import FakeEndpoint, FakeEvents
 
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_toolbox
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_toolbox
 
     box = build_toolbox(DeviceConfig(events_pub="", toolset="raw"))
     box.main = FakeEndpoint({})

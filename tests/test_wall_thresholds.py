@@ -16,7 +16,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from capra.nav.map.walls import (
+from asena.nav.map.walls import (
     BLOCK_H_DM,
     BLOCK_H_M,
     WALL_BASE_MAX_DM,

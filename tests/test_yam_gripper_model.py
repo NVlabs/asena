@@ -12,8 +12,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from capra.device import robot_model
-from capra.device import upper_body as ub
+from asena.device import robot_model
+from asena.device import upper_body as ub
 
 REPO = Path(__file__).resolve().parents[1]
 MENAGERIE = REPO / robot_model.MENAGERIE
@@ -82,8 +82,8 @@ def test_the_solver_speaks_the_gripper_and_refuses_the_dex3_words():
     assert ub.ANCHORS == {"wrist": 0.0, "grip": SPEC["grip_m"], "tip": SPEC["tip_m"]}
     assert set(ub.RETIRED_WORDS) == {"palm", "fingertip"}
     assert ub.DEFAULT_MODEL == robot_model.MODEL
-    from capra.device.config import DeviceConfig
-    from capra.device.tools import Toolbox
+    from asena.device.config import DeviceConfig
+    from asena.device.tools import Toolbox
 
     assert DeviceConfig().robot_model == robot_model.MODEL
     assert Toolbox.robot_model == robot_model.MODEL
@@ -91,8 +91,8 @@ def test_the_solver_speaks_the_gripper_and_refuses_the_dex3_words():
 
 def test_no_agent_facing_text_points_at_the_dex3_model():
     for p in [REPO / "refs/robot.md", *sorted((REPO / "refs/robot").rglob("*.md")),
-              *sorted((REPO / "refs/robot").rglob("*.py")), REPO / "capra/device/upper_body.py",
-              REPO / "capra/device/tools.py", REPO / "capra/device/config.py"]:
+              *sorted((REPO / "refs/robot").rglob("*.py")), REPO / "asena/device/upper_body.py",
+              REPO / "asena/device/tools.py", REPO / "asena/device/config.py"]:
         assert "g1_with_hands" not in p.read_text(), p
 
 

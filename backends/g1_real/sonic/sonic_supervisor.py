@@ -21,18 +21,18 @@ import time
 # Repo-canonical deploy dir (same binary, same path in sim and real).
 # backends/g1_real/sonic/ -> <ROOT>/backends/gear_sonic/GR00T-WholeBodyControl/
 # gear_sonic_deploy — identical relative path on the workstation and the robot
-# (g1_real_sync.sh mirrors the repo layout to the robot's CAPRA_ROOT). Install
+# (g1_real_sync.sh mirrors the repo layout to the robot's ASENA_ROOT). Install
 # with scripts/install_gear_sonic.sh on each machine (builds for the host arch).
-# CAPRA_SONIC_DEPLOY_DIR overrides it.
+# ASENA_SONIC_DEPLOY_DIR overrides it.
 _ROOT = os.path.abspath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 DEPLOY_DIR = os.environ.get(
-    "CAPRA_SONIC_DEPLOY_DIR",
+    "ASENA_SONIC_DEPLOY_DIR",
     os.path.join(_ROOT, "backends", "gear_sonic",
                  "GR00T-WholeBodyControl", "gear_sonic_deploy"))
 #: the robot's DDS NIC; empty = the one on the robot's 192.168.123.x switch
 #: (sdk_path.resolve_iface), so no machine's NIC name is baked in here
-DDS_IFACE = os.environ.get("CAPRA_SONIC_IFACE", "")
+DDS_IFACE = os.environ.get("ASENA_SONIC_IFACE", "")
 # Runtime env deploy.sh's setup_env.sh would inject: the TensorRT 10.7 tarball's lib
 # (the cached.trt engines were serialized with it — the system libnvinfer aborts with
 # an engine-version mismatch), CUDA's lib dir (the REAL libcudla.so.1 with the cuDLA
@@ -58,7 +58,7 @@ def _env() -> dict:
 
 
 def _dds_iface() -> str:
-    """CAPRA_SONIC_IFACE, else the NIC on the robot's switch (raises when there is none)."""
+    """ASENA_SONIC_IFACE, else the NIC on the robot's switch (raises when there is none)."""
     from sdk_path import resolve_iface  # noqa: PLC0415 — beside this file, like the drive's
 
     return resolve_iface(DDS_IFACE)

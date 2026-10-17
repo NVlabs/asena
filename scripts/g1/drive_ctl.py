@@ -2,13 +2,13 @@
 """The deck's ARM / START / STOP buttons from a terminal — for the PERSON at the robot.
 
 The deck's buttons are plain requests to the drive server (:5562) carrying the human-held
-gate token (`~/.capra/gate_token` on the Thor). This is the same request, typed. It exists so the
+gate token (`~/.asena/gate_token` on the Thor). This is the same request, typed. It exists so the
 deck is not the only way to arm and start when a browser is not at hand; it does not change who is
 allowed to: the drive still refuses `arm` and `start` without the token, and the automation lanes
 never hold it.
 
     # on the Thor (or over ssh from the Mac):
-    PY=$CAPRA_PY      # the runtime venv's python ($CAPRA_HOME/.venv/bin/python)
+    PY=$ASENA_PY      # the runtime venv's python ($ASENA_HOME/.venv/bin/python)
     $PY scripts/g1/drive_ctl.py status         # armed? SONIC alive / started? odometry fresh?
     $PY scripts/g1/drive_ctl.py arm            # motion PERMITTED (drive runs --allow-motion)
     $PY scripts/g1/drive_ctl.py start          # command{start} to SONIC — the robot stands up
@@ -87,7 +87,7 @@ def main(argv=None) -> int:
     )
     ap.add_argument("verb", choices=sorted(VERBS))
     ap.add_argument("--drive", default="tcp://127.0.0.1:5562")
-    ap.add_argument("--token-file", default="~/.capra/gate_token")
+    ap.add_argument("--token-file", default="~/.asena/gate_token")
     ap.add_argument("--force", action="store_true", help="start: skip the Init-Done check")
     a = ap.parse_args(argv)
     action, needs_token = VERBS[a.verb]

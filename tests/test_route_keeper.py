@@ -7,7 +7,7 @@ near-tied alternative flipping sides must not swerve the robot.
 
 from __future__ import annotations
 
-from capra.nav.planner.route_keeper import RouteKeeper
+from asena.nav.planner.route_keeper import RouteKeeper
 
 
 def _straight(n=10, step=0.25, y=0.0):

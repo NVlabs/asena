@@ -38,7 +38,7 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-from capra.device import upper_body as ub  # noqa: E402
+from asena.device import upper_body as ub  # noqa: E402
 
 OUT = REPO / "refs/robot/motions"
 GESTURES = REPO / "refs/robot/poses/gestures.json"
@@ -238,7 +238,7 @@ The files are in the `upper_body` trajectory format, plus a description and
 a provenance. **Save your own motion** after a motion played well:
 
 ```python
-from capra.device import upper_body as ub
+from asena.device import upper_body as ub
 ub.save_motion("<workspace>/motions/<name>.json", "<name>", "one line on what it does", traj,
                targets_m=..., played="approved and played, landed within 4 cm")
 ```

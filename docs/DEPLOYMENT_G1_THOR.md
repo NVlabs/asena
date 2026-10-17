@@ -28,13 +28,13 @@ controller stops. No part of this software is an emergency stop.
 ```
  the Mac                               the Thor (on the robot)
  ───────                               ───────────────────────────────────────────────────────
- this repo, uv venv, just              $CAPRA_ROOT          the mirror of this repo (rsync)
- ssh $CAPRA_THOR_HOST                  $CAPRA_SONIC_DEPLOY  SONIC deploy tree (native build)
+ this repo, uv venv, just              $ASENA_ROOT          the mirror of this repo (rsync)
+ ssh $ASENA_THOR_HOST                  $ASENA_SONIC_DEPLOY  SONIC deploy tree (native build)
  just groot-* recipes                  supervisor :5564     starts and stops every unit below
  browser -> deck :8092                 deck :8092           the web page, served FROM the robot
                                        device :5580         the coding agent's tools (HTTP + MCP)
    robot LAN 192.168.123.0/24          facade :5565-5568    terrain map, planner, guard, safety ladder
-   Thor = $CAPRA_THOR_IP               drive_motion :5562   odometry-closed servo -> SONIC frames :5556
+   Thor = $ASENA_THOR_IP               drive_motion :5562   odometry-closed servo -> SONIC frames :5556
    (default 192.168.123.166)           SONIC                a person starts it; state :5557
    lidar = 192.168.123.120             slamlane :5561       Mid-360 driver + arise_slam + ZMQ bridge
                                        insta / theta :5571  the 360 camera stream
@@ -136,7 +136,7 @@ remote. Their rules are in `refs/attendant_protocol.md`.
 
 | Item | Notes |
 |---|---|
-| Unitree G1 EDU with a Jetson AGX Thor | The Thor is on the internal switch of the robot. The default address is `192.168.123.166` (`CAPRA_THOR_IP`). |
+| Unitree G1 EDU with a Jetson AGX Thor | The Thor is on the internal switch of the robot. The default address is `192.168.123.166` (`ASENA_THOR_IP`). |
 | Livox Mid-360 | Mounted **inverted** on the mast, dome down. Lidar address `192.168.123.120`. Config: `backends/g1_real/slam/MID360_config_g1.json`. The host address in that file must be the Thor's. |
 | Insta360 X5 or Ricoh Theta X | Clamped to the mast. The `insta` unit expects the X5 to **face backwards** (`--insta-lon-deg 180`). The X5 must be in the **Webcam** USB mode each time it wakes. |
 | OAK-D-W head camera | On the head. It runs on demand only (`just groot-oak-up`). |
@@ -148,23 +148,23 @@ remote. Their rules are in `refs/attendant_protocol.md`.
 
 ### 2.2 Software on the Thor
 
-One directory holds everything: `CAPRA_HOME` (default `/home/unitree/capra`). Each path below is the
+One directory holds everything: `ASENA_HOME` (default `/home/unitree/asena`). Each path below is the
 default. An environment variable overrides each one.
 
 | What | Default path (variable) | How it gets there |
 |---|---|---|
 | Ubuntu 24.04 (JetPack R38), CUDA 13, TensorRT 10, ROS 2 Jazzy, gcc 13, cmake, OpenCV, onnxruntime | system | JetPack and apt. The list is in `backends/g1_real/SONIC_NATIVE.md`. |
-| This repo, as a mirror | `$CAPRA_HOME/Capra` (`CAPRA_ROOT`) | `just groot-sync-all` from the Mac. It uses rsync, never with `--delete`. |
-| SONIC deploy tree, native build, and its weights | `$CAPRA_HOME/g1_deploy` (`CAPRA_SONIC_DEPLOY`) | §3.2 and `backends/g1_real/SONIC_NATIVE.md` |
-| Camera and lidar venv (Python 3.12, pyzmq, msgpack, numpy, pillow, depthai) | `$CAPRA_ROOT/backends/g1_real/venv` | `just groot-env` |
-| The runtime venv: Python 3.12 with a CUDA build of torch for the Thor, transformers (for `stt`), mujoco, claude-agent-sdk, and openai-codex for the Codex runtime | `$CAPRA_HOME/.venv` (`CAPRA_PY`) | **The repo has no installer for this venv.** Make it with Python 3.12, install torch for JetPack R38, then run `just groot-venv-deps` for the pure-Python dependencies. The facade, the deck, the device server, `stt` and the grasp lane run from it. |
-| The DDS venv: `unitree_sdk2py` with `cyclonedds` 0.10.2 | `$CAPRA_HOME/.venv_dds` (`CAPRA_DDS_PY`) | Make a Python 3.12 venv, then `pip install -e <unitree_sdk2_python>` with `CYCLONEDDS_HOME=/usr/local`. The drive, the gripper services, the twin drive and the supervisor run under it. |
-| The SLAM workspace: `livox_ros_driver2` and `arise_slam_mid360` (colcon) | `$CAPRA_HOME/SysNav` (`SYSNAV_ROOT`) | §3.3 |
-| Neural text to speech for `say` (piper) | `$CAPRA_HOME/piper-venv`, `$CAPRA_HOME/piper/` (`CAPRA_PIPER_BIN`, `CAPRA_PIPER_MODEL`) | Optional. Without it, `say` uses the robot's own speech. |
-| The `claude` CLI, logged in | `/home/unitree/.local/bin/claude` (`CAPRA_CLAUDE_CLI`) | The Claude Code installer. The deck's START TASK runs it. |
-| The agent jail | the users `capra-agent` and others, `/srv/capra_agent` | §3.7 |
-| The grasp lane (SAM and GraspGenX) | `~/.capra/venvs/`, `~/.capra/weights/` | §3.6 |
-| The lidar mount numbers (height 1.24 m, roll +1.5°, pitch −6.3°, inverted) | the constants in `capra/nav/map/lidar_obstacles.py` | `docs/G1_PERCEPTION_RUNBOOK.md` §3 and §4. ALIGN FLOOR on the deck corrects the floor fit at each session. |
+| This repo, as a mirror | `$ASENA_HOME/asena` (`ASENA_ROOT`) | `just groot-sync-all` from the Mac. It uses rsync, never with `--delete`. |
+| SONIC deploy tree, native build, and its weights | `$ASENA_HOME/g1_deploy` (`ASENA_SONIC_DEPLOY`) | §3.2 and `backends/g1_real/SONIC_NATIVE.md` |
+| Camera and lidar venv (Python 3.12, pyzmq, msgpack, numpy, pillow, depthai) | `$ASENA_ROOT/backends/g1_real/venv` | `just groot-env` |
+| The runtime venv: Python 3.12 with a CUDA build of torch for the Thor, transformers (for `stt`), mujoco, claude-agent-sdk, and openai-codex for the Codex runtime | `$ASENA_HOME/.venv` (`ASENA_PY`) | **The repo has no installer for this venv.** Make it with Python 3.12, install torch for JetPack R38, then run `just groot-venv-deps` for the pure-Python dependencies. The facade, the deck, the device server, `stt` and the grasp lane run from it. |
+| The DDS venv: `unitree_sdk2py` with `cyclonedds` 0.10.2 | `$ASENA_HOME/.venv_dds` (`ASENA_DDS_PY`) | Make a Python 3.12 venv, then `pip install -e <unitree_sdk2_python>` with `CYCLONEDDS_HOME=/usr/local`. The drive, the gripper services, the twin drive and the supervisor run under it. |
+| The SLAM workspace: `livox_ros_driver2` and `arise_slam_mid360` (colcon) | `$ASENA_HOME/SysNav` (`SYSNAV_ROOT`) | §3.3 |
+| Neural text to speech for `say` (piper) | `$ASENA_HOME/piper-venv`, `$ASENA_HOME/piper/` (`ASENA_PIPER_BIN`, `ASENA_PIPER_MODEL`) | Optional. Without it, `say` uses the robot's own speech. |
+| The `claude` CLI, logged in | `/home/unitree/.local/bin/claude` (`ASENA_CLAUDE_CLI`) | The Claude Code installer. The deck's START TASK runs it. |
+| The agent jail | the users `asena-agent` and others, `/srv/asena_agent` | §3.7 |
+| The grasp lane (SAM and GraspGenX) | `~/.asena/venvs/`, `~/.asena/weights/` | §3.6 |
+| The lidar mount numbers (height 1.24 m, roll +1.5°, pitch −6.3°, inverted) | the constants in `asena/nav/map/lidar_obstacles.py` | `docs/G1_PERCEPTION_RUNBOOK.md` §3 and §4. ALIGN FLOOR on the deck corrects the floor fit at each session. |
 
 ### 2.3 Accounts and keys
 
@@ -172,7 +172,7 @@ default. An environment variable overrides each one.
   Codex runtime (`docs/CODING_AGENT_COOKBOOK.md`). The jailed agent reaches the model API only through
   the proxy on `127.0.0.1:3128`.
 - **The SONIC policy weights.** This repo does not ship them. `just groot-sonic-mirror` copies them
-  into the deploy tree from a directory that you name with `CAPRA_SONIC_SRC`.
+  into the deploy tree from a directory that you name with `ASENA_SONIC_SRC`.
 
 **CAUTION:** Never put a key, a wifi passphrase or the gate token into the repository. Keys stay on the
 Thor (mode 600).
@@ -180,7 +180,7 @@ Thor (mode 600).
 ### 2.4 The Mac
 
 ```bash
-git clone <this repo> Capra && cd Capra
+git clone <this repo> asena && cd asena
 just fly-sync                          # uv sync --extra dev --extra web --extra viz --extra bags --extra mcp
 brew install just rsync                # macOS; `just` runs every recipe below
 ```
@@ -188,9 +188,9 @@ brew install just rsync                # macOS; `just` runs every recipe below
 Set the environment variables if your Thor differs from the defaults:
 
 ```bash
-export CAPRA_THOR_HOST=thor            # the ssh alias of the Thor
-export CAPRA_THOR_IP=192.168.123.166   # its address on the robot LAN
-export CAPRA_HOME=/home/unitree/capra  # its workspace root
+export ASENA_THOR_HOST=thor            # the ssh alias of the Thor
+export ASENA_THOR_IP=192.168.123.166   # its address on the robot LAN
+export ASENA_HOME=/home/unitree/asena  # its workspace root
 ```
 
 `~/.ssh/config` needs the alias that every recipe uses, with key authentication. The recipes run in
@@ -215,7 +215,7 @@ Do the steps in this order. Skip a step if its check passes.
 ### 3.1 The mirror and the venvs
 
 ```bash
-just groot-sync-all            # backends/g1_real, capra, backends/g1_mujoco, scripts, refs, the robot model
+just groot-sync-all            # backends/g1_real, asena, backends/g1_mujoco, scripts, refs, the robot model
 just groot-env                 # the camera and lidar venv
 just groot-venv-deps           # the pure-Python dependencies of the runtime venv
 ```
@@ -229,9 +229,9 @@ runs this checkout, and whether the processes restarted after the files landed.
 Follow `backends/g1_real/SONIC_NATIVE.md` from start to end. The short version:
 
 ```bash
-# on the Thor: your own checkout of the deploy tree, at $CAPRA_SONIC_DEPLOY
+# on the Thor: your own checkout of the deploy tree, at $ASENA_SONIC_DEPLOY
 # from the Mac:
-CAPRA_SONIC_SRC=<dir with the policy's exported/ files> just groot-sonic-mirror
+ASENA_SONIC_SRC=<dir with the policy's exported/ files> just groot-sonic-mirror
 just groot-fix-rosdds          # the ROS CycloneDDS shadows unitree's; this filter is required
 just groot-build-native        # builds target/release/g1_deploy_onnx_ref
 just groot-dds-resolve         # must show unitree's libddsc under the sourced environment
@@ -239,7 +239,7 @@ just groot-dds-resolve         # must show unitree's libddsc under the sourced e
 
 ### 3.3 The SLAM lane
 
-Build `livox_ros_driver2` and `arise_slam_mid360` into a colcon workspace at `$CAPRA_HOME/SysNav`:
+Build `livox_ros_driver2` and `arise_slam_mid360` into a colcon workspace at `$ASENA_HOME/SysNav`:
 
 - Install glog, gflags, PCL, image_transport and cv_bridge from apt.
 - Build Ceres with `-DUSE_CUDA=OFF`. Install Sophus, GTSAM and Livox-SDK2 to `/usr/local`.
@@ -253,7 +253,7 @@ the loop closure, run `just groot-slam-pose`.
 ### 3.4 The head camera calibration
 
 Follow `backends/g1_real/head_calib/README.md`. The device server reads
-`~/.capra/head_oak_calib.json`. Without it, `point_to_3d` and the drawn jaws refuse, and `head_look`
+`~/.asena/head_oak_calib.json`. Without it, `point_to_3d` and the drawn jaws refuse, and `head_look`
 still shows the picture.
 
 ### 3.5 The grippers
@@ -261,7 +261,7 @@ still shows the picture.
 Follow `backends/g1_real/grippers/README.md`. In short:
 
 1. Set the dongle serials on the Mac:
-   `export CAPRA_GRIPPER_SERIAL_RIGHT=<serial> CAPRA_GRIPPER_SERIAL_LEFT=<serial>`. The installer
+   `export ASENA_GRIPPER_SERIAL_RIGHT=<serial> ASENA_GRIPPER_SERIAL_LEFT=<serial>`. The installer
    runs under sudo and reads only these two variables.
 2. Run `just groot-grippers-install` one time. It builds the CAN driver for the Thor's kernel and
    installs the udev rules that name the dongles `can_right` and `can_left`.
@@ -277,12 +277,12 @@ Follow `docs/GRASP_PERCEPTION.md` §2. In short: `just groot-grasp-sync`, then
 Follow `docs/CODING_AGENT_COOKBOOK.md` §1. In short:
 
 ```bash
-ssh -t <thor> 'sudo CAPRA_PY=<venv>/bin/python bash <repo>/scripts/g1/thor_agent_jail.sh'
-just groot-agent-jail-probe bash
+ssh -t <thor> 'sudo ASENA_PY=<venv>/bin/python bash <repo>/scripts/g1/thor_agent_jail.sh'
+just groot-agent-jail-probe
 ```
 
 The jail script makes the jailed users, the seccomp exec wrapper, the per-user egress firewall and the
-agent's workspace under `/srv/capra_agent`. `docs/CODING_AGENT.md` §3 explains the jail.
+agent's workspace under `/srv/asena_agent`. `docs/CODING_AGENT.md` §3 explains the jail.
 
 ### 3.8 Preflight
 
@@ -306,14 +306,14 @@ It reports `READY` or
 
 ## 4. Network
 
-- **The robot LAN.** The Mac on `192.168.123.0/24` reaches the Thor at `$CAPRA_THOR_IP`. The deck is
+- **The robot LAN.** The Mac on `192.168.123.0/24` reaches the Thor at `$ASENA_THOR_IP`. The deck is
   `http://<thor-ip>:8092`. This works with no wifi.
 - **The wifi on the Thor** carries the traffic of the coding agent to its model API.
   **Lock the band** of the NetworkManager profile (`802-11-wireless.band bg`). Without the lock, the
   Realtek rtl8852ce driver can roam between the radios of an access point until the access point
   rejects it. A change to a wifi profile needs an interactive `sudo` on the Thor. The tools print the
   command and do not run it.
-- **The wifi keeper.** Run `CAPRA_WIFI_PROFILE=<connection name> just groot-wifi-install` one time.
+- **The wifi keeper.** Run `ASENA_WIFI_PROFILE=<connection name> just groot-wifi-install` one time.
   It makes the profile retry forever, adds a polkit rule for the robot's user, and adds a one-minute
   cron that reconnects. `just groot-wifi-up` reconnects by hand. Without the keeper, the Thor can drop
   off the wifi after four failed associations.
@@ -337,7 +337,7 @@ three actions by a person.
 
 3. Run `just groot-preflight`. It must report `READY`.
 4. **Run `just groot-up`.** It does these steps in this order:
-   - The gate token (`~/.capra/gate_token`, made once, mode 600)
+   - The gate token (`~/.asena/gate_token`, made once, mode 600)
    - The lidar reboot. This clears the error state after power-up
    - The supervisor
    - The SLAM lane. Then it checks that the lidar stream and the SLAM pose *flow*
@@ -379,7 +379,7 @@ notes to the agent, the verdict at the end. The rules of the people at the robot
 ## 7. Recordings and replay
 
 Press **REC** on the deck before a task. The deck records the session as an MCAP **bag** on the Thor
-(`$CAPRA_ROOT/bags/deck-YYYYMMDD-HHMMSS.mcap`). The bag holds the camera frames, the lidar, the poses,
+(`$ASENA_ROOT/bags/deck-YYYYMMDD-HHMMSS.mcap`). The bag holds the camera frames, the lidar, the poses,
 the proposals and cards, the agent's events (`/operator/events`) and the drive state.
 
 The bag also holds the head camera while it publishes: `/camera/oak` (the original JPEG and its
@@ -393,7 +393,7 @@ just groot-rerun                     # 3D view in Rerun (live)
 ```
 
 The deck replays bags at `/bags/`: the frames, the map, the agent's rows and an evaluation. For
-offline analysis, `scripts/eval/bag_eval.py` scores a bag and `capra/nav/offline/flightbag.py` reads it.
+offline analysis, `scripts/eval/bag_eval.py` scores a bag and `asena/nav/offline/flightbag.py` reads it.
 
 ---
 
@@ -424,10 +424,10 @@ offline analysis, `scripts/eval/bag_eval.py` scores a bag and `capra/nav/offline
 | Everything vanished after a reboot | Expected: the units die with the Thor. Run `just groot-up`, put the X5 into Webcam mode, start SONIC, then ARM and START. |
 | A walk to a remembered spot fails, and the spot "is a wall" | People stood still long enough to enter the SLAM map as walls. Run `just groot-map-health`, then `just groot-slam-reset`. |
 | `groot-up` says that a unit started, but the old code still serves | After a manual sync, run `uv run python scripts/g1/stack_ctl.py restart <unit>`. `just groot-drift` checks the result. |
-| `just groot-bags-pull` fails on the macOS rsync (`--info=progress2`) | Use a plain `rsync -a <thor>:$CAPRA_ROOT/bags/<file> bags/`. |
+| `just groot-bags-pull` fails on the macOS rsync (`--info=progress2`) | Use a plain `rsync -a <thor>:$ASENA_ROOT/bags/<file> bags/`. |
 
-The unit logs are on the Thor under `/tmp/capra-stack/<unit>.log`. A reboot deletes them. Example:
-`just thor 'tail -n 40 /tmp/capra-stack/facade.log'`. The STACK tab of the deck shows the state of
+The unit logs are on the Thor under `/tmp/asena-stack/<unit>.log`. A reboot deletes them. Example:
+`just thor 'tail -n 40 /tmp/asena-stack/facade.log'`. The STACK tab of the deck shows the state of
 each unit, and lets you start, stop and restart a unit and read its log.
 
 ---

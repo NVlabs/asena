@@ -11,7 +11,7 @@
 # built from the deploy_backup tree instead (backends/g1_real/SONIC_NATIVE.md).
 #
 # Stages (each independently skippable/resumable; rerun is idempotent):
-#   1. clone   — pinned checkout (reuses $CAPRA_GROOT_CACHE if present)
+#   1. clone   — pinned checkout (reuses $ASENA_GROOT_CACHE if present)
 #   2. simvenv — upstream install_mujoco_sim.sh (.venv_sim: MuJoCo sim loop)
 #   3. models  — download_from_hf.py (deployment ONNX into gear_sonic_deploy/)
 #   4. build   — cmake build of g1_deploy_onnx_ref (needs TensorRT_ROOT +
@@ -19,7 +19,7 @@
 #                so stages 1-3 remain usable without the binary)
 #
 # Usage:  bash scripts/install_gear_sonic.sh [stage...]   (default: all)
-# Env:    CAPRA_GROOT_CACHE   existing clone to copy from (skips network)
+# Env:    ASENA_GROOT_CACHE   existing clone to copy from (skips network)
 #         TensorRT_ROOT       TensorRT tarball root for stage 4
 #         ONNX_INSTALL_PATH   onnxruntime install dir (default: <dest>/.onnxruntime)
 
@@ -28,8 +28,8 @@ set -euo pipefail
 PIN_SHA="021df739f0b36e514399f0030e3a195683a46383"   # 2026-07 HEAD, sim2sim docs era
 REPO_URL="https://github.com/NVlabs/GR00T-WholeBodyControl.git"
 
-CAPRA_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DEST="$CAPRA_ROOT/backends/gear_sonic/GR00T-WholeBodyControl"
+ASENA_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+DEST="$ASENA_ROOT/backends/gear_sonic/GR00T-WholeBodyControl"
 DEPLOY="$DEST/gear_sonic_deploy"
 STAGES=("${@:-clone simvenv models build}")
 [ $# -eq 0 ] && STAGES=(clone simvenv models build)
@@ -43,9 +43,9 @@ if want clone; then
   mkdir -p "$(dirname "$DEST")"
   if [ -d "$DEST/.git" ]; then
     git -C "$DEST" fetch origin "$PIN_SHA" 2>/dev/null || git -C "$DEST" fetch origin
-  elif [ -n "${CAPRA_GROOT_CACHE:-}" ] && [ -d "$CAPRA_GROOT_CACHE/.git" ]; then
-    echo "[gear-sonic] copying from cache $CAPRA_GROOT_CACHE"
-    git clone "$CAPRA_GROOT_CACHE" "$DEST"
+  elif [ -n "${ASENA_GROOT_CACHE:-}" ] && [ -d "$ASENA_GROOT_CACHE/.git" ]; then
+    echo "[gear-sonic] copying from cache $ASENA_GROOT_CACHE"
+    git clone "$ASENA_GROOT_CACHE" "$DEST"
     git -C "$DEST" remote set-url origin "$REPO_URL"
     git -C "$DEST" fetch origin "$PIN_SHA" 2>/dev/null || git -C "$DEST" fetch origin
   else

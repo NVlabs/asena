@@ -14,7 +14,7 @@ the Thor's GPU. --model swaps it (any transformers ASR checkpoint;
 openai/whisper-* works and is the fallback when Parakeet's architecture is
 unavailable).
 
-    $CAPRA_PY stt_service.py --port 8095      # the runtime venv's python
+    $ASENA_PY stt_service.py --port 8095      # the runtime venv's python
 """
 
 from __future__ import annotations

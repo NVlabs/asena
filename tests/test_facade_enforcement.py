@@ -178,7 +178,7 @@ def _tmap_with_wall(wall_x: float, *, pose=(0.0, 0.0, 0.0), n: int = 900):
     """A terrain map holding a wall at `wall_x` in WORLD coordinates."""
     import threading
 
-    from capra.nav.map.terrain_map import LocalTerrainMap
+    from asena.nav.map.terrain_map import LocalTerrainMap
 
     m = LocalTerrainMap(half_extent_m=4.0, res_m=0.05, min_hits=1,
                         decay_after_s=1e9, self_radius_m=0.0,
@@ -231,7 +231,7 @@ def test_an_empty_room_still_uses_the_map():
     is free."""
     import threading
 
-    from capra.nav.map.terrain_map import LocalTerrainMap
+    from asena.nav.map.terrain_map import LocalTerrainMap
     f = _facade(_FakeLidar(wall_x=3.2))
     f._tmap = LocalTerrainMap(half_extent_m=4.0, res_m=0.05, min_hits=1,
                               assume_ground_z=0.0)
@@ -349,7 +349,7 @@ def test_the_reroute_bound_is_wide_enough_to_pass_a_person():
     obstacle's own half-width. A person is 0.25-0.30 m, so the requirement is
     0.60-0.65 m; the original 0.6 m cap sat exactly on it.
     """
-    from capra.nav.map.footprint import AGENT_RADIUS_M
+    from asena.nav.map.footprint import AGENT_RADIUS_M
     person_radius = 0.30
     needed = AGENT_RADIUS_M + person_radius
     assert NavFacade.REROUTE_MAX_DEV_M > needed, (
@@ -380,8 +380,8 @@ def test_a_blocked_endpoint_is_reported_as_such_not_as_a_narrow_bound():
     REROUTE_MAX_DEV_M" sends whoever is debugging to widen a bound that is not
     the cause, which is exactly what happened live at reach 1.0 m.
     """
-    from capra.nav.map.footprint import AGENT_RADIUS_M
-    from capra.nav.map.occupancy import build_occupancy
+    from asena.nav.map.footprint import AGENT_RADIUS_M
+    from asena.nav.map.occupancy import build_occupancy
 
     grid = build_occupancy(_person(1.0, 0.0), res=0.05, half=3.5)
     chunk = [[0.25, 0.0], [0.5, 0.0], [0.75, 0.0], [1.0, 0.0]]   # ends ON them
@@ -394,8 +394,8 @@ def test_a_blocked_endpoint_is_reported_as_such_not_as_a_narrow_bound():
 
 def test_a_detour_appears_once_the_chunk_ends_past_the_obstacle():
     """The same person, the same bound — only the endpoint moved."""
-    from capra.nav.map.footprint import AGENT_RADIUS_M
-    from capra.nav.map.occupancy import build_occupancy
+    from asena.nav.map.footprint import AGENT_RADIUS_M
+    from asena.nav.map.occupancy import build_occupancy
 
     grid = build_occupancy(_person(1.0, 0.0), res=0.05, half=3.5)
     chunk = [[0.25 * k, 0.0] for k in range(1, 9)]               # ends at 2.0 m
@@ -416,9 +416,9 @@ def test_a_reroute_may_exceed_the_eight_waypoint_horizon():
     import inspect
     import math
 
-    from capra.nav.map.footprint import AGENT_RADIUS_M
-    from capra.nav.map.occupancy import build_occupancy
-    from capra.nav.planner.astar import HORIZON_M
+    from asena.nav.map.footprint import AGENT_RADIUS_M
+    from asena.nav.map.occupancy import build_occupancy
+    from asena.nav.planner.astar import HORIZON_M
 
     src = inspect.getsource(NavFacade._reroute_why)
     assert "max_wp" in src, "reroute inherits the 2 m horizon and cannot arrive"
@@ -444,8 +444,8 @@ def test_the_live_guard_only_speaks_about_a_current_chunk():
     """
     import inspect
 
-    from capra.nav.planner.astar import HORIZON_M
-    from capra.nav.planner.inflight import NOMINAL_SPEED_MS
+    from asena.nav.planner.astar import HORIZON_M
+    from asena.nav.planner.inflight import NOMINAL_SPEED_MS
 
     bound = NavFacade.GUARD_PREVIEW_MAX_AGE_S
     travel_s = HORIZON_M / NOMINAL_SPEED_MS
@@ -501,9 +501,9 @@ def test_a_distant_block_is_not_reported_as_imminent():
     """
     import numpy as np
 
-    from capra.nav.map.footprint import AGENT_RADIUS_M
-    from capra.nav.map.occupancy import build_occupancy
-    from capra.nav.planner import inflight
+    from asena.nav.map.footprint import AGENT_RADIUS_M
+    from asena.nav.map.occupancy import build_occupancy
+    from asena.nav.planner import inflight
 
     rng = np.random.default_rng(0)
     a, rad = rng.uniform(0, 2 * np.pi, 1200), 0.28 * np.sqrt(rng.uniform(0, 1, 1200))
@@ -560,9 +560,9 @@ def test_a_one_and_a_half_metre_reach_demonstrates_both_repair_and_detour():
     """
     import logging
 
-    from capra.nav.map.footprint import AGENT_RADIUS_M
-    from capra.nav.map.occupancy import build_occupancy
-    from capra.nav.planner import inflight
+    from asena.nav.map.footprint import AGENT_RADIUS_M
+    from asena.nav.map.occupancy import build_occupancy
+    from asena.nav.planner import inflight
 
     reach = 1.5
     n = max(1, round(reach / 0.25))
@@ -601,11 +601,11 @@ def test_the_detour_the_panel_receives_is_the_smoothed_one():
 
     import numpy as np
 
-    from capra.nav.map.footprint import AGENT_RADIUS_M
-    from capra.nav.map.occupancy import build_occupancy
-    from capra.nav.planner import inflight
-    from capra.nav.planner.astar import plan_to_goal
-    from capra.nav.planner.bspline import max_turn_deg
+    from asena.nav.map.footprint import AGENT_RADIUS_M
+    from asena.nav.map.occupancy import build_occupancy
+    from asena.nav.planner import inflight
+    from asena.nav.planner.astar import plan_to_goal
+    from asena.nav.planner.bspline import max_turn_deg
 
     grid = build_occupancy(_person_pts(1.0, 0.4)[:, :2], res=0.05, half=3.5)
     wps = [[0.25 * k, 0.0] for k in range(1, 7)]
@@ -711,7 +711,7 @@ def test_each_chunk_gets_a_unique_tag():
     assert len(set(tags)) == 3, f"tags repeat across chunks: {tags}"
 
     # And the stand-down actually fires with these tags.
-    from capra.nav.planner.inflight import GuardState, guard_step
+    from asena.nav.planner.inflight import GuardState, guard_step
     job = {"job_active": True, "job": {"tag": tags[-1], "progress_m": 0.0}}
     v = guard_step(GuardState(), job, None, [[0.5, 0.0]], tag=tags[0])
     assert v.done and "replaced" in v.reason, (
@@ -749,7 +749,7 @@ def test_the_guard_loop_actually_runs():
 
     class _Map:
         def to_occupancy(self, pose, half=3.5, res=0.05):
-            from capra.nav.map.occupancy import build_occupancy
+            from asena.nav.map.occupancy import build_occupancy
             ticks.append(1)
             return build_occupancy(np.zeros((0, 2), np.float32),
                                    res=0.05, half=3.5)
@@ -805,8 +805,8 @@ def test_a_reroute_is_submitted_in_the_frame_it_was_planned_in():
     detour = [[0.3, 0.2], [0.6, 0.3]]
     f._reroute = lambda grid, wps, r, v, start=(0.0, 0.0): detour
 
-    import capra.nav.planner.inflight as _inf
-    from capra.nav.planner.inflight import ACT_REPLAN, GuardVerdict
+    import asena.nav.planner.inflight as _inf
+    from asena.nav.planner.inflight import ACT_REPLAN, GuardVerdict
     real_step = _inf.guard_step
     calls = []
 
@@ -886,7 +886,7 @@ def test_no_call_site_hardcodes_an_agent_radius():
 
     root = _P(__file__).resolve().parents[1]
     files = [root / "backends/g1_mujoco/nav_facade.py"]
-    files += sorted((root / "capra/nav").rglob("*.py"))
+    files += sorted((root / "asena/nav").rglob("*.py"))
     pat = re.compile(r"agent_radius[\"']?\s*[,=:]\s*[\"']?\s*(\d+\.\d+)")
     offenders = []
     for f in files:
@@ -943,8 +943,8 @@ def test_a_reroute_is_planned_from_the_robot_not_from_the_anchor():
 
     f._reroute = _capture
 
-    import capra.nav.planner.inflight as _inf
-    from capra.nav.planner.inflight import ACT_REPLAN, GuardVerdict
+    import asena.nav.planner.inflight as _inf
+    from asena.nav.planner.inflight import ACT_REPLAN, GuardVerdict
     real = _inf.guard_step
     _inf.guard_step = lambda st, ds, g, w, **kw: GuardVerdict(
         True, "blocked", 0.1, len(w), action=ACT_REPLAN,
@@ -1016,8 +1016,8 @@ def test_a_dropped_stop_reply_is_retried_and_reported():
                         "pts": [[0.5, 0.0]]}}
     f.drive.state = _state
 
-    import capra.nav.planner.inflight as _inf
-    from capra.nav.planner.inflight import ACT_STOP, GuardVerdict
+    import asena.nav.planner.inflight as _inf
+    from asena.nav.planner.inflight import ACT_STOP, GuardVerdict
     real = _inf.guard_step
     _inf.guard_step = lambda st, ds, g, w, **kw: GuardVerdict(
         True, "imminent", 0.1, len(w), action=ACT_STOP,
@@ -1051,8 +1051,8 @@ def test_a_stop_that_never_lands_is_not_reported_as_a_stop():
         "job": {"tag": "g1", "type": "follow_path", "progress_m": 0.0,
                 "pts": [[0.5, 0.0]]}}
 
-    import capra.nav.planner.inflight as _inf
-    from capra.nav.planner.inflight import ACT_STOP, GuardVerdict
+    import asena.nav.planner.inflight as _inf
+    from asena.nav.planner.inflight import ACT_STOP, GuardVerdict
     real = _inf.guard_step
     _inf.guard_step = lambda st, ds, g, w, **kw: GuardVerdict(
         True, "imminent", 0.1, len(w), action=ACT_STOP,
@@ -1203,7 +1203,7 @@ def _live_guard_facade():
 
 
 def _always_replan(state, ds, grid, wps, **kw):
-    from capra.nav.planner.inflight import ACT_REPLAN, GuardVerdict
+    from asena.nav.planner.inflight import ACT_REPLAN, GuardVerdict
     return GuardVerdict(True, "blocked", 0.1, len(wps), action=ACT_REPLAN,
                         block_xy=(0.6, 0.0), block_dist_m=0.6)
 
@@ -1215,7 +1215,7 @@ def test_an_observe_only_guard_never_steers():
     detours in three seconds (vla#5-rr-rr-rr-rr-rr-rr-rr), each superseding
     the drive job and resetting its chase controller — the robot writhed off
     every previewed trajectory while the deck said 'guard observe-only'."""
-    import capra.nav.planner.inflight as _inf
+    import asena.nav.planner.inflight as _inf
     f = _live_guard_facade()
     NavFacade.guard_enabled = False          # the operator's default posture
     ticks = []
@@ -1248,7 +1248,7 @@ def test_reroute_thrash_is_bounded():
     supersedes the drive job and resets its chase controller, so an unbounded
     chain is the robot writhing (seven splices in 3 s in one recorded session).
     At most REROUTE_MAX_PER_CHUNK splices, then the honest stop."""
-    import capra.nav.planner.inflight as _inf
+    import asena.nav.planner.inflight as _inf
     f = _live_guard_facade()
     f.REROUTE_MIN_GAP_S = 0.0                # unit test: no wall-clock pacing
     real_step = _inf.guard_step

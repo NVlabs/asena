@@ -1,4 +1,4 @@
-"""Robot extent constants (capra/nav/footprint.py).
+"""Robot extent constants (asena/nav/footprint.py).
 
 These are safety numbers, so the tests assert the PROPERTIES that make them
 safe rather than the values themselves — a future measurement should be free to
@@ -12,7 +12,7 @@ import inspect
 import numpy as np
 import pytest
 
-from capra.nav.map.footprint import (
+from asena.nav.map.footprint import (
     AGENT_RADIUS_M,
     SELF_RADIUS_M,
     annulus_m,
@@ -72,9 +72,9 @@ def test_signed_clearance_is_margin_beyond_the_body():
 def test_every_consumer_defaults_to_the_shared_constant():
     """The bug this module exists to prevent: four files, three values, one of
     them inherited from a different robot."""
-    from capra.nav.map.occupancy import check_path
-    from capra.nav.planner.feasibility import check_trajectory
-    from capra.nav.planner.repair import repair_trajectory
+    from asena.nav.map.occupancy import check_path
+    from asena.nav.planner.feasibility import check_trajectory
+    from asena.nav.planner.repair import repair_trajectory
 
     for fn in (check_path, repair_trajectory, check_trajectory):
         sig = inspect.signature(fn)
@@ -85,5 +85,5 @@ def test_every_consumer_defaults_to_the_shared_constant():
 
 
 def test_obstacle_params_uses_the_shared_self_radius():
-    from capra.nav.map.lidar_obstacles import ObstacleParams
+    from asena.nav.map.lidar_obstacles import ObstacleParams
     assert ObstacleParams().self_radius == SELF_RADIUS_M

@@ -117,8 +117,8 @@ page and frees the camera.
 
 `result.json` lives only on the Mac. `just groot-headcalib-install <left_session>
 <right_session>` (or `<session> --one-arm`) turns it into the ONE file that the
-robot reads: `~/.capra/head_oak_calib.json` on the Thor. The schema is
-`capra.head_oak_calib/1` (see `capra/sensors/head_oak_calib.py`). The install
+robot reads: `~/.asena/head_oak_calib.json` on the Thor. The schema is
+`asena.head_oak_calib/1` (see `asena/sensors/head_oak_calib.py`). The install
 has these steps:
 
 1. `install.py` gates each session beyond `trustworthy`. The `trustworthy`
@@ -175,7 +175,7 @@ has these steps:
 5. The recipe sends the file over ssh stdin (umask 077) only after these
    checks. The Thor writes the received file to its own temporary file beside the
    target. It checks the sha256 of the received file against the one that install.py
-   sent. It keeps a history copy in `~/.capra/head_calib_history/`. Then it
+   sent. It keeps a history copy in `~/.asena/head_calib_history/`. Then it
    swaps the file in with `mv`. Two installs at the same time each swap in
    their own bytes. A failed or cut transfer leaves no temporary file. The
    device server reads the file on its next call. Every refusal names the

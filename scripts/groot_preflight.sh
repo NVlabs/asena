@@ -20,15 +20,15 @@
 #
 # Usage: bash scripts/groot_preflight.sh [thor-host]
 # The Thor's paths are the recipes' environment variables (just/g1-real.just):
-# CAPRA_THOR_HOST, CAPRA_THOR_IP, CAPRA_HOME, CAPRA_ROOT, CAPRA_SONIC_DEPLOY, CAPRA_PY.
+# ASENA_THOR_HOST, ASENA_THOR_IP, ASENA_HOME, ASENA_ROOT, ASENA_SONIC_DEPLOY, ASENA_PY.
 set -uo pipefail
 
-HOST="${1:-${CAPRA_THOR_HOST:-thor}}"
-IP="${CAPRA_THOR_IP:-192.168.123.166}"
-CAPRA_HOME="${CAPRA_HOME:-/home/unitree/capra}"
-ROOT="${CAPRA_ROOT:-$CAPRA_HOME/Capra}"
-DEPLOY="${CAPRA_SONIC_DEPLOY:-$CAPRA_HOME/g1_deploy}"
-VENV="${CAPRA_PY:-$CAPRA_HOME/.venv/bin/python}"
+HOST="${1:-${ASENA_THOR_HOST:-thor}}"
+IP="${ASENA_THOR_IP:-192.168.123.166}"
+ASENA_HOME="${ASENA_HOME:-/home/unitree/asena}"
+ROOT="${ASENA_ROOT:-$ASENA_HOME/asena}"
+DEPLOY="${ASENA_SONIC_DEPLOY:-$ASENA_HOME/g1_deploy}"
+VENV="${ASENA_PY:-$ASENA_HOME/.venv/bin/python}"
 
 pass=0; fail=0; warn=0
 ok()   { printf '  \033[32mOK\033[0m    %s\n' "$1"; pass=$((pass+1)); }
@@ -72,11 +72,11 @@ say BRANCH "\$(git -C "\$DEPLOY" rev-parse --abbrev-ref HEAD 2>/dev/null || echo
 # The ROS-CycloneDDS filter is an UNCOMMITTED patch in the deploy tree, so a
 # fresh clone / git checkout / stash silently reverts it and SONIC dies in
 # dds_create_writer. Cheap to check, confusing to debug.
-grep -q "capra-ros-dds-filter" "\$DEPLOY/scripts/setup_env.sh" 2>/dev/null \
+grep -q "asena-ros-dds-filter" "\$DEPLOY/scripts/setup_env.sh" 2>/dev/null \
     && say DDSFIX ok || say DDSFIX missing
 
-# Capra lane
-[ -d "\$ROOT/capra" ] && say CAPRA ok || say CAPRA missing
+# ASENA lane
+[ -d "\$ROOT/asena" ] && say ASENA ok || say ASENA missing
 [ -d "\$ROOT/backends/g1_mujoco" ] && say FACADE ok || say FACADE missing
 
 # venv deps — msgpack is imported lazily by the facade's obs decoder, so a
@@ -124,8 +124,8 @@ while IFS= read -r line; do
     case "$line" in ok*) ok "asset ${line#ok }" ;; *) bad "asset ${line#missing }" ;; esac
 done < <(get ASSET)
 
-sec "Capra lane on the Thor"
-[ "$(get CAPRA)" = ok ] && ok "capra/ present (PYTHONPATH package)" || bad "capra/ missing — just groot-sync-capra"
+sec "ASENA lane on the Thor"
+[ "$(get ASENA)" = ok ] && ok "asena/ present (PYTHONPATH package)" || bad "asena/ missing — just groot-sync-asena"
 [ "$(get FACADE)" = ok ] && ok "backends/g1_mujoco present" || bad "backends/g1_mujoco missing — just groot-sync-nav"
 
 sec "Python deps (the runtime venv, $VENV)"

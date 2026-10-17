@@ -17,8 +17,8 @@ import mujoco
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from capra.device import robot_model  # noqa: E402
-from capra.device import upper_body as ub  # noqa: E402
+from asena.device import robot_model  # noqa: E402
+from asena.device import upper_body as ub  # noqa: E402
 
 xml = sys.argv[1] if len(sys.argv) > 1 else ub.DEFAULT_MODEL
 robot_model.ensure(xml)

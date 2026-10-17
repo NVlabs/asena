@@ -28,7 +28,7 @@ sys.path.insert(0, str(REPO / "scripts" / "g1"))
 
 from flight_recorder import Mcap  # noqa: E402
 
-from capra.web.bag_replay import router  # noqa: E402
+from asena.web.bag_replay import router  # noqa: E402
 
 T0 = 1_700_000_000_000_000_000
 
@@ -106,7 +106,7 @@ def bag(tmp_path: Path) -> Path:
 @pytest.fixture
 def client(bag: Path) -> TestClient:
     app = FastAPI()
-    app.include_router(router(bag.parent, REPO / "capra" / "web" / "static"))
+    app.include_router(router(bag.parent, REPO / "asena" / "web" / "static"))
     return TestClient(app)
 
 
@@ -208,7 +208,7 @@ def test_oak_replay_clears_missing_frames_and_ignores_previous_bag_responses() -
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
-    html = (REPO / "capra/web/static/g1_bags.html").read_text()
+    html = (REPO / "asena/web/static/g1_bags.html").read_text()
     script = re.findall(r"<script>([\s\S]*?)</script>", html)[0]
     script = script.rsplit("loadList();", 1)[0]  # no network during page setup
     harness = r"""
@@ -409,13 +409,13 @@ def test_the_page_is_served(client) -> None:
 
 def test_an_empty_directory_lists_nothing_rather_than_failing(tmp_path) -> None:
     app = FastAPI()
-    app.include_router(router(tmp_path, REPO / "capra" / "web" / "static"))
+    app.include_router(router(tmp_path, REPO / "asena" / "web" / "static"))
     d = TestClient(app).get("/bags/api/list").json()
     assert d["bags"] == []
 
 
 def _page() -> str:
-    return (REPO / "capra" / "web" / "static" / "g1_bags.html").read_text()
+    return (REPO / "asena" / "web" / "static" / "g1_bags.html").read_text()
 
 
 def test_every_api_path_is_absolute() -> None:
@@ -500,7 +500,7 @@ def test_delete_is_refused_for_the_bag_being_recorded(bag) -> None:
     """Unlinking it would leave the recorder appending to an unlinked inode:
     the session looks healthy, reports a growing size, and produces nothing."""
     app = FastAPI()
-    app.include_router(router(bag.parent, REPO / "capra" / "web" / "static",
+    app.include_router(router(bag.parent, REPO / "asena" / "web" / "static",
                               active_bag=lambda: str(bag)))
     c = TestClient(app)
     r = c.post("/bags/api/delete", json={"name": bag.name})
@@ -514,7 +514,7 @@ def test_a_broken_liveness_probe_refuses_rather_than_permits(bag) -> None:
     def boom():
         raise RuntimeError("supervisor down")
     app = FastAPI()
-    app.include_router(router(bag.parent, REPO / "capra" / "web" / "static",
+    app.include_router(router(bag.parent, REPO / "asena" / "web" / "static",
                               active_bag=boom))
     r = TestClient(app).post("/bags/api/delete", json={"name": bag.name})
     assert r.status_code == 503 and bag.exists()

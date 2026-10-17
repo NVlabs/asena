@@ -13,8 +13,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from capra.nav.map.walls import blocking
-from capra.nav.planner.global_route import GOAL_SNAP_M, plan_route
+from asena.nav.map.walls import blocking
+from asena.nav.planner.global_route import GOAL_SNAP_M, plan_route
 
 FIX = Path(__file__).parent / "fixtures" / "bag3_slam_map_688_crop.npz"
 

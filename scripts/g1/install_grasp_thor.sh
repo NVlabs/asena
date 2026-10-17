@@ -13,7 +13,7 @@
 #   bash scripts/g1/install_grasp_thor.sh check            # READ-ONLY: both smoke tests, installs nothing
 #   bash scripts/g1/install_grasp_thor.sh check --quick    # READ-ONLY: files and imports only (seconds)
 #
-#   sam    the SAM 2.1 weights where segment.py looks (~/.capra/weights), their size and sha256,
+#   sam    the SAM 2.1 weights where segment.py looks (~/.asena/weights), their size and sha256,
 #          then backends/g1_real/grasp/selftest.py in the runtime venv: load, encode and prompt times
 #   sam3   SAM 3 (text prompts), if its gated checkpoint has been put there; else how to get it
 #   ggx    a venv of its own for GraspGenX (.venv_graspgenx, made with uv) that borrows
@@ -30,15 +30,15 @@
 # ASSUMPTIONS — each is checked where a check is possible, and a broken one is named in the
 # failure line.
 #   A1  The host is the Thor: aarch64, Ubuntu 24.04 (glibc 2.39), user unitree.
-#   A2  The runtime venv (CAPRA_PY, default $CAPRA_HOME/.venv) exists with Python 3.12, torch
+#   A2  The runtime venv (ASENA_PY, default $ASENA_HOME/.venv) exists with Python 3.12, torch
 #       2.12.0+cu130 (CUDA usable from a plain ssh shell), torchvision 0.27, ultralytics 8.4.120,
 #       OpenCV, numpy. Six stack units run from it, so THIS SCRIPT NEVER WRITES INTO IT: what
 #       SAM 3 would add to it is printed as two commands for a person to run.
 #   A3  The mirror of the repo carries backends/g1_real/grasp/ (`just groot-sync`) and
-#       capra/sensors/ (`just groot-sync-capra`). The mirror is found from this file's own path.
-#   A4  `just groot-grasp-sync` has copied ~/.capra/weights/ (sam2.1_b.pt, sam2.1_l.pt, and
+#       asena/sensors/ (`just groot-sync-asena`). The mirror is found from this file's own path.
+#   A4  `just groot-grasp-sync` has copied ~/.asena/weights/ (sam2.1_b.pt, sam2.1_l.pt, and
 #       graspgenx/{graspgenx_checkpoints/release, gripper_descriptions, custom_grippers,
-#       wheelhouse_linux_aarch64_cp312}) and ~/.capra/src/GraspGenX (no .git, no ext/).
+#       wheelhouse_linux_aarch64_cp312}) and ~/.asena/src/GraspGenX (no .git, no ext/).
 #   A5  uv is on the Thor in ~/.local/bin (scripts/g1/twin_install.sh assumes the same). Without
 #       it `python -m venv` and pip are tried.
 #   A6  The wheels of the wheelhouse install on the Thor: cp312, manylinux aarch64 (glibc >= 2.28).
@@ -62,10 +62,10 @@
 # So GraspGenX is NOT pip-installed: its source tree and the base venv's site-packages are put on
 # the new venv's path by one .pth file, no resolver ever reads those pins, and what the base venv
 # lacks is added with --no-deps (diffusers 0.35.2, timm 1.0.30, ...). Stage ggx prints the pins it
-# found beside the versions it runs on, and leaves the same text in <venv>/CAPRA_OVERLAY.txt.
+# found beside the versions it runs on, and leaves the same text in <venv>/ASENA_OVERLAY.txt.
 #
-# Env: CAPRA_ROOT (the mirror), CAPRA_WEIGHTS (as segment.py), CAPRA_HOME (~/capra: holds the
-#      runtime venv .venv and the GraspGenX venv .venv_graspgenx), CAPRA_PY (the runtime venv's
+# Env: ASENA_ROOT (the mirror), ASENA_WEIGHTS (as segment.py), ASENA_HOME (~/asena: holds the
+#      runtime venv .venv and the GraspGenX venv .venv_graspgenx), ASENA_PY (the runtime venv's
 #      python, the base venv here), GRASP_GGX_VENV, GRASP_GGX_SRC, GRASP_WHEELHOUSE, GRASP_SAM_PY;
 #      GRASP_ALLOW_PYPI=1 lets stage ggx fetch from PyPI when there is no wheelhouse (never by
 #      itself); GRASP_ALLOW_CPU=1 lets the smoke tests run without CUDA (a rehearsal off the Thor).
@@ -75,19 +75,19 @@ export PATH="$HOME/.local/bin:$PATH"     # uv lives there on the Thor; a plain s
 abspath() { case "$1" in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"
-CAPRA_ROOT="$(abspath "${CAPRA_ROOT:-$(cd "$HERE/../.." && pwd)}")"
-CAPRA_HOME="$(abspath "${CAPRA_HOME:-$HOME/capra}")"
-BASE_PY="$(abspath "${CAPRA_PY:-$CAPRA_HOME/.venv/bin/python}")" # the runtime venv's python
+ASENA_ROOT="$(abspath "${ASENA_ROOT:-$(cd "$HERE/../.." && pwd)}")"
+ASENA_HOME="$(abspath "${ASENA_HOME:-$HOME/asena}")"
+BASE_PY="$(abspath "${ASENA_PY:-$ASENA_HOME/.venv/bin/python}")" # the runtime venv's python
 BASE_VENV="$(dirname "$(dirname "$BASE_PY")")"                     # read-only here (A2)
-GGX_VENV="$(abspath "${GRASP_GGX_VENV:-$CAPRA_HOME/.venv_graspgenx}")" # made by stage ggx
-WEIGHTS="$(abspath "${CAPRA_WEIGHTS:-$HOME/.capra/weights}")"          # the variable segment.py reads
-GGX_SRC="$(abspath "${GRASP_GGX_SRC:-$HOME/.capra/src/GraspGenX}")"
+GGX_VENV="$(abspath "${GRASP_GGX_VENV:-$ASENA_HOME/.venv_graspgenx}")" # made by stage ggx
+WEIGHTS="$(abspath "${ASENA_WEIGHTS:-$HOME/.asena/weights}")"          # the variable segment.py reads
+GGX_SRC="$(abspath "${GRASP_GGX_SRC:-$HOME/.asena/src/GraspGenX}")"
 GGX_WEIGHTS="$WEIGHTS/graspgenx"
 WHEELHOUSE="$(abspath "${GRASP_WHEELHOUSE:-$GGX_WEIGHTS/wheelhouse_linux_aarch64_cp312}")"
 ASSETS="$GGX_WEIGHTS/custom_grippers" # yam_graspgenx.py --out
 SAM_PY="$(abspath "${GRASP_SAM_PY:-$BASE_PY}")"
 GGX_PY="$GGX_VENV/bin/python"
-GRASP_DIR="$CAPRA_ROOT/backends/g1_real/grasp"
+GRASP_DIR="$ASENA_ROOT/backends/g1_real/grasp"
 GGX_PORT=5791
 ALLOW_CPU="${GRASP_ALLOW_CPU:-0}"
 DOC="docs/GRASP_PERCEPTION.md"
@@ -231,8 +231,8 @@ place_weight() {
     die "$f is a link to a file that is not there: $(readlink "$f")"
   fi
   if [ "$READONLY" = 0 ]; then
-    for c in "$CAPRA_HOME/weights/$name" "$CAPRA_HOME/checkpoints/$name" "$CAPRA_HOME/$name" \
-      "$CAPRA_ROOT/$name" "$HOME/Downloads/$name" "$HOME/$name"; do
+    for c in "$ASENA_HOME/weights/$name" "$ASENA_HOME/checkpoints/$name" "$ASENA_HOME/$name" \
+      "$ASENA_ROOT/$name" "$HOME/Downloads/$name" "$HOME/$name"; do
       if [ -f "$c" ]; then
         mkdir -p "$WEIGHTS"
         ln -s "$c" "$f"
@@ -242,7 +242,7 @@ place_weight() {
     done
   fi
   if [ "$need" = required ]; then
-    die "$name is not in $WEIGHTS: on the Mac run \`just groot-grasp-sync\` (it copies ~/.capra/weights/)"
+    die "$name is not in $WEIGHTS: on the Mac run \`just groot-grasp-sync\` (it copies ~/.asena/weights/)"
   fi
   return 1
 }
@@ -250,7 +250,7 @@ place_weight() {
 # run_selftest <model> <log>: backends/g1_real/grasp/selftest.py, its output shown as it comes
 run_selftest() {
   local model="$1" log="$2" rc=0
-  (cd "$CAPRA_ROOT" && "$SAM_PY" -u backends/g1_real/grasp/selftest.py --model "$WEIGHTS/$model") 2>&1 |
+  (cd "$ASENA_ROOT" && "$SAM_PY" -u backends/g1_real/grasp/selftest.py --model "$WEIGHTS/$model") 2>&1 |
     tee "$log" || rc=$?
   return "$rc"
 }
@@ -286,13 +286,13 @@ else:
     print("   *** cuda: NONE. SAM will run on the CPU here, seconds per frame (assumption A2)")
 PY
 
-  step "the grasp code in the mirror: $CAPRA_ROOT"
+  step "the grasp code in the mirror: $ASENA_ROOT"
   local f
   for f in backends/g1_real/grasp/segment.py backends/g1_real/grasp/points.py \
-    backends/g1_real/grasp/selftest.py capra/sensors/oak_geometry.py; do
-    [ -f "$CAPRA_ROOT/$f" ] || die "$CAPRA_ROOT/$f is missing: on the Mac run \`just groot-sync\` (backends/g1_real/) and \`just groot-sync-capra\` (capra/)"
+    backends/g1_real/grasp/selftest.py asena/sensors/oak_geometry.py; do
+    [ -f "$ASENA_ROOT/$f" ] || die "$ASENA_ROOT/$f is missing: on the Mac run \`just groot-sync\` (backends/g1_real/) and \`just groot-sync-asena\` (asena/)"
   done
-  say "   segment.py, points.py, selftest.py, capra/sensors/oak_geometry.py: there"
+  say "   segment.py, points.py, selftest.py, asena/sensors/oak_geometry.py: there"
 
   step "the weights where segment.py looks: $WEIGHTS"
   place_weight sam2.1_b.pt required
@@ -345,7 +345,7 @@ stage_sam3() {
   if ! place_weight sam3.pt optional; then
     say "   no sam3.pt in $WEIGHTS. Ultralytics never downloads it and Meta approves access by hand:"
     say "     1. signed in on Hugging Face, request access on https://huggingface.co/facebook/sam3"
-    say "     2. once approved, on the Mac: download sam3.pt to ~/.capra/weights/sam3.pt"
+    say "     2. once approved, on the Mac: download sam3.pt to ~/.asena/weights/sam3.pt"
     say "     3. just groot-grasp-sync && just groot-grasp-install sam3"
     note sam3 "not installed" "no sam3.pt (gated checkpoint): $DOC §6"
     return 0
@@ -615,8 +615,8 @@ PY
 
   step "the overlay: the base venv's packages and the GraspGenX source on this venv's path"
   sp="$("$GGX_PY" -c 'import site; print(site.getsitepackages()[0])')"
-  pth="$sp/_capra_graspgenx_overlay.pth"
-  tmp="$(mktemp "$sp/.capra_overlay.XXXXXX")"
+  pth="$sp/_asena_graspgenx_overlay.pth"
+  tmp="$(mktemp "$sp/.asena_overlay.XXXXXX")"
   "$BASE_PY" -c 'import sys
 for p in sys.path:
     if p.rstrip("/").endswith(("site-packages", "dist-packages")):
@@ -668,7 +668,7 @@ for p in sys.path:
     mkdir -p "$sp/pointnet2_ops"
     tmp="$(mktemp "$sp/pointnet2_ops/.init.XXXXXX")"
     cat > "$tmp" <<'PY'
-"""Placeholder written by scripts/g1/install_grasp_thor.sh (Capra): there is no pointnet2_ops here.
+"""Placeholder written by scripts/g1/install_grasp_thor.sh (ASENA): there is no pointnet2_ops here.
 
 GraspGenX's pointnet2_utils does `from pointnet2_ops import _ext as ops`; None is the value its own
 fallback ends with after a failed JIT compile, so PointNet++ models report "not available" and
@@ -689,7 +689,7 @@ PY
     target="$GGX_WEIGHTS/$d"
     if [ ! -d "$target" ] && [ "$d" = gripper_descriptions ]; then
       mkdir -p "$target"
-      echo "Placeholder (scripts/g1/install_grasp_thor.sh): the built-in grippers were not synced. Ours is under custom_grippers/." > "$target/README.capra.txt"
+      echo "Placeholder (scripts/g1/install_grasp_thor.sh): the built-in grippers were not synced. Ours is under custom_grippers/." > "$target/README.asena.txt"
       say "   $target was not synced: an empty placeholder (the 26 built-in grippers are not available; ours is)"
     fi
     link="$GGX_SRC/ext/$d"
@@ -771,9 +771,9 @@ if not ((ck / "gen" / "config.yaml").exists() and (ck / "dis" / "config.yaml").e
 print(f"   checkpoints: {ck}")
 PY
 
-  tmp="$(mktemp "$GGX_VENV/.capra_overlay_note.XXXXXX")"
+  tmp="$(mktemp "$GGX_VENV/.asena_overlay_note.XXXXXX")"
   cat > "$tmp" <<EOF
-This venv was made by scripts/g1/install_grasp_thor.sh (Capra) on $(date '+%Y-%m-%d %H:%M').
+This venv was made by scripts/g1/install_grasp_thor.sh (ASENA) on $(date '+%Y-%m-%d %H:%M').
 
 It holds only what the base venv lacks. Through $pth
 it imports everything else from $BASE_VENV (read-only)
@@ -785,9 +785,9 @@ here). pointnet2_ops is a one-line placeholder (_ext = None): nothing is compile
 
 The server, if you start it, takes --port $GGX_PORT: its default 5556 is the SONIC planner port.
 EOF
-  mv -f "$tmp" "$GGX_VENV/CAPRA_OVERLAY.txt"
+  mv -f "$tmp" "$GGX_VENV/ASENA_OVERLAY.txt"
   note ggx "installed" "the venv imports GraspGenX; not exercised yet (stage smoke does that)"
-  say "   installed. The record of what this venv is: $GGX_VENV/CAPRA_OVERLAY.txt"
+  say "   installed. The record of what this venv is: $GGX_VENV/ASENA_OVERLAY.txt"
 }
 
 # ───────────────────────────── stage: smoke ─────────────────────────────────
@@ -984,7 +984,7 @@ summary_line() { # <label> <key>
   printf '[grasp]   %-10s %-14s %s\n' "$1" "$state" "$detail"
 }
 
-say "host $(hostname) $(uname -m) · mirror $CAPRA_ROOT · stages: ${STAGES[*]}$MODE"
+say "host $(hostname) $(uname -m) · mirror $ASENA_ROOT · stages: ${STAGES[*]}$MODE"
 case "$(uname -m)" in
   aarch64) ;;
   *) say "NOTE: this is not an aarch64 machine (A1): a rehearsal, not the Thor" ;;
@@ -1014,7 +1014,7 @@ if [ -f "$RUN/status.ggx" ] && grep -q '^usable' "$RUN/status.ggx"; then
   say "For a planner on the Mac, GraspGenX's server in a tmux pane HERE (always --port: its default,"
   say "5556, is the SONIC planner port):"
   say "  $GGX_PY $GGX_SRC/client-server/graspgenx_server.py --config $GGX_WEIGHTS/graspgenx_checkpoints/release --assets_dir $ASSETS --default_gripper $("$GGX_PY" -c "import sys; sys.path.insert(0, '$GRASP_DIR'); import yam_graspgenx; print(yam_graspgenx.NAME)" 2>/dev/null || echo yam_finray) --host 127.0.0.1 --port $GGX_PORT"
-  say "then on the Mac:  ssh -N -L $GGX_PORT:127.0.0.1:$GGX_PORT <thor>   and   export CAPRA_GGX_SERVER=tcp://127.0.0.1:$GGX_PORT"
+  say "then on the Mac:  ssh -N -L $GGX_PORT:127.0.0.1:$GGX_PORT <thor>   and   export ASENA_GGX_SERVER=tcp://127.0.0.1:$GGX_PORT"
 elif [ -f "$RUN/status.ggx" ] && grep -q '^NOT usable\|^runs, BUT' "$RUN/status.ggx"; then
   say "$(fallback_line smoke)"
 fi
@@ -1035,7 +1035,7 @@ print(f"[grasp]   GraspGenX python  {s['python']}" + ("" if same(s["python"], sy
 print(f"[grasp]   gripper assets    {s['assets']}" + ("" if same(s["assets"], sys.argv[3]) else "   <- NOT the directory this script wrote"))
 print(f"[grasp]   server            {s['server'] or 'none set (one process per grasp: ggx_propose.py)'}")
 if not (same(s["python"], sys.argv[2]) and same(s["assets"], sys.argv[3])):
-    print(f"[grasp]   to point it here: export CAPRA_GGX_PYTHON={sys.argv[2]} CAPRA_GGX_ASSETS={sys.argv[3]}")
+    print(f"[grasp]   to point it here: export ASENA_GGX_PYTHON={sys.argv[2]} ASENA_GGX_ASSETS={sys.argv[3]}")
 missing = [m for m in ("mujoco", "cv2", "numpy") if importlib.util.find_spec(m) is None]
 print("[grasp]   grasp_plan.py in this interpreter: " + ("mujoco, cv2 and numpy import" if not missing else "LACKS " + ", ".join(missing) + " (plan on the Mac instead: uv run --no-sync --with mujoco python ...)"))
 PY

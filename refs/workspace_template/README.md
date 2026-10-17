@@ -8,6 +8,6 @@ agent can edit files freely, but it cannot rewrite history. Day zero is the
 
 - `notes.md`: lessons to keep.
 - `normal.md`: the model of what this floor looks like if nothing is wrong.
-- `skills/`: compiled procedures (Python that imports `capra.device.client`).
+- `skills/`: compiled procedures (Python that imports `asena.device.client`).
 - `proposals/`: platform bugs for a person.
 - `scratch/`: disposable files.

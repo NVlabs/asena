@@ -12,9 +12,9 @@ from pathlib import Path
 
 import numpy as np
 
-from capra.nav.map.footprint import SELF_RADIUS_M
-from capra.nav.map.walls import blocking, obstacle
-from capra.nav.planner.global_route import plan_route
+from asena.nav.map.footprint import SELF_RADIUS_M
+from asena.nav.map.walls import blocking, obstacle
+from asena.nav.planner.global_route import plan_route
 
 
 def test_obstacle_is_walls_plus_persistent_furniture_above_the_band_edge() -> None:

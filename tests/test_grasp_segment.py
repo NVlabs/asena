@@ -179,7 +179,7 @@ def test_overlay_draws_on_a_copy(painted):
 
 
 class FakeRobot:
-    """capra.device.client.Robot's four reads, from arrays."""
+    """asena.device.client.Robot's four reads, from arrays."""
 
     def __init__(self, look, calib):
         self.look, self.calib = look, calib
@@ -226,7 +226,7 @@ class FakeRobot:
 
 def test_grab_look_writes_what_load_look_reads(painted, tmp_path):
     look = painted["look"]
-    calib = {"schema": "capra.head_oak_calib/1", "T_torso_cam_optical": selftest.T_CAM.tolist()}
+    calib = {"schema": "asena.head_oak_calib/1", "T_torso_cam_optical": selftest.T_CAM.tolist()}
     robot = FakeRobot(look, calib)
     info = grab_look.grab(robot, tmp_path / "looks" / "a1")
     # the colour frame asked for is the depth frame's own (run, seq)
@@ -296,7 +296,7 @@ def test_grab_look_writes_what_load_look_reads(painted, tmp_path):
     assert stale["body_gap_s"] == pytest.approx(3.0) and stale["frame"]["stale_body_ok"] is True
 
 
-CALIB = {"schema": "capra.head_oak_calib/1", "T_torso_cam_optical": selftest.T_CAM.tolist()}
+CALIB = {"schema": "asena.head_oak_calib/1", "T_torso_cam_optical": selftest.T_CAM.tolist()}
 
 
 def test_grab_look_keeps_the_body_sample_nearest_the_frame(painted, tmp_path):

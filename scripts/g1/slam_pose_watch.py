@@ -24,8 +24,8 @@ import zmq
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--host", default=os.environ.get("CAPRA_THOR_IP", "192.168.123.166"),
-                    help="the Thor's address (default: CAPRA_THOR_IP, else 192.168.123.166)")
+    ap.add_argument("--host", default=os.environ.get("ASENA_THOR_IP", "192.168.123.166"),
+                    help="the Thor's address (default: ASENA_THOR_IP, else 192.168.123.166)")
     a = ap.parse_args()
 
     ctx = zmq.Context.instance()

@@ -27,7 +27,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-from capra.device import upper_body as ub  # noqa: E402
+from asena.device import upper_body as ub  # noqa: E402
 
 OUT = REPO / "refs/robot/motions"
 GESTURES = REPO / "refs/robot/poses/gestures.json"

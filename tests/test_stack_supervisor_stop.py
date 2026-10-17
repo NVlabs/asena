@@ -21,7 +21,7 @@ pytest.importorskip("zmq")
 import importlib.util
 from pathlib import Path
 
-import capra  # noqa: F401  (path sanity)
+import asena  # noqa: F401  (path sanity)
 
 _spec = importlib.util.spec_from_file_location(
     "stack_supervisor",

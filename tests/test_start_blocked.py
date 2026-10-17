@@ -15,8 +15,8 @@ import math
 
 import numpy as np
 
-from capra.nav.map.occupancy import FREE, OCCUPIED, OccupancyGrid
-from capra.nav.planner.astar import astar_grid, narrate, plan_to_goal
+from asena.nav.map.occupancy import FREE, OCCUPIED, OccupancyGrid
+from asena.nav.planner.astar import astar_grid, narrate, plan_to_goal
 
 RES, HALF = 0.05, 3.5
 N = int(2 * HALF / RES)
@@ -144,7 +144,7 @@ def test_the_checker_accepts_what_the_annealed_planner_produced() -> None:
     """The stuck signature from the bag: A* 'planned', check_path 'blocked',
     four times in a row, robot frozen. Whatever the planner emits from a tight
     start, the checker — given the same here-clearance — must accept."""
-    from capra.nav.map.occupancy import check_path
+    from asena.nav.map.occupancy import check_path
     g = _wall_beside_robot(gap_cells=4)                  # 0.20 m from a wall
     here = float(g.dist[MID, MID])
     path, _ = astar_grid(g, (MID, MID), (MID + 30, MID - 20), agent_radius=0.35)
@@ -162,7 +162,7 @@ def test_the_guard_does_not_kill_an_escape_it_is_standing_in() -> None:
     """Ten of twelve legs ended 'stopped' on the bag, several with 'imminent
     (0.03 m, 0.10-0.28 m clear)' — the guard demanding the full margin in the
     first centimetres of a leg that was approved at the start's own clearance."""
-    from capra.nav.planner.inflight import GuardState, guard_step
+    from asena.nav.planner.inflight import GuardState, guard_step
     g = _wall_beside_robot(gap_cells=4)
     wps = [(0.25 * k, -0.12 * k) for k in range(1, 9)]   # walking out at an angle
     drive = {"job_active": True, "job": {"tag": "t", "progress_m": 0.0}}
@@ -175,8 +175,8 @@ def test_the_guard_still_trips_on_a_person_at_range() -> None:
     escape neighbourhood, so something appearing on the path ahead trips
     exactly as before."""
 
-    from capra.nav.map.occupancy import OCCUPIED
-    from capra.nav.planner.inflight import GuardState, guard_step
+    from asena.nav.map.occupancy import OCCUPIED
+    from asena.nav.planner.inflight import GuardState, guard_step
     g = _wall_beside_robot(gap_cells=4)
     st = g.state.copy()
     # a person 1.5 m ahead, straddling the path
@@ -202,8 +202,8 @@ def test_a_one_cell_dip_at_the_nose_does_not_trip_the_guard() -> None:
     clearance far below that and trips exactly as before."""
     import numpy as np
 
-    from capra.nav.map.occupancy import FREE, OCCUPIED, OccupancyGrid
-    from capra.nav.planner.inflight import GuardState, guard_step
+    from asena.nav.map.occupancy import FREE, OCCUPIED, OccupancyGrid
+    from asena.nav.planner.inflight import GuardState, guard_step
     st = np.full((N, N), FREE, np.uint8)
     j = MID + 4                                  # wall 0.20 m to the left
     st[0:N, j:j + 2] = OCCUPIED
@@ -221,8 +221,8 @@ def test_a_real_obstacle_at_the_nose_still_stops() -> None:
     path collapses clearance toward zero and trips immediately."""
     import numpy as np
 
-    from capra.nav.map.occupancy import FREE, OCCUPIED, OccupancyGrid
-    from capra.nav.planner.inflight import GuardState, guard_step
+    from asena.nav.map.occupancy import FREE, OCCUPIED, OccupancyGrid
+    from asena.nav.planner.inflight import GuardState, guard_step
     st = np.full((N, N), FREE, np.uint8)
     st[MID + 4:MID + 10, MID - 3:MID + 3] = OCCUPIED   # block dead ahead
     g = OccupancyGrid(state=st, res=RES, half=HALF)

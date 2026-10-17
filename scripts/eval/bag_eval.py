@@ -22,9 +22,9 @@ BAGS_DIR = Path(__file__).resolve().parents[2] / "bags"
 
 
 def evaluate(path: Path, frames: bool = False) -> dict:
-    from capra.eval.bag.core import run
-    from capra.eval.bag.extractors import DEFAULT
-    from capra.eval.bag.report import markdown
+    from asena.eval.bag.core import run
+    from asena.eval.bag.extractors import DEFAULT
+    from asena.eval.bag.report import markdown
     out = run(str(path), [cls() for cls in DEFAULT])
     (path.parent / (path.stem + ".eval.json")).write_text(
         json.dumps(out, indent=2))
@@ -39,7 +39,7 @@ def _frames(path: Path, incidents: list) -> None:
     """Second, targeted pass: one camera JPEG per incident timestamp."""
     import base64
 
-    from capra.eval.bag.reader import stream_messages
+    from asena.eval.bag.reader import stream_messages
     want = sorted(i["t"] for i in incidents)
     outdir = path.parent / (path.stem + ".incidents")
     outdir.mkdir(exist_ok=True)
@@ -61,7 +61,7 @@ def main() -> int:
     ap.add_argument("--dir", type=Path, default=BAGS_DIR)
     a = ap.parse_args()
     if a.trend:
-        from capra.eval.bag.report import trend_row
+        from asena.eval.bag.report import trend_row
         rows = []
         for j in sorted(a.dir.glob("*.eval.json")):
             rows.append(trend_row(j.stem.replace(".eval", ""),

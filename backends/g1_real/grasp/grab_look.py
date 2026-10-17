@@ -2,7 +2,7 @@
 """One look of the head camera from the device server, as the files points.load_look reads.
 
 Reads only: the colour frame (/raw/oak), its stereo depth (/raw/oak_depth), the body sample
-(/raw/body) and the installed calibration (/raw/oak_calib), through capra.device.client.Robot.
+(/raw/body) and the installed calibration (/raw/oak_calib), through asena.device.client.Robot.
 Commands nothing. Writes, for a prefix P:
 
     P_rgb.jpg      the raw 1280x800 CAM_A JPEG, byte for byte
@@ -95,7 +95,7 @@ def _read(what: str, call):
     HTTPError with the reason in its JSON body, and a device server that is down as a URLError."""
     import urllib.error
 
-    from capra.device.client import DeviceError
+    from asena.device.client import DeviceError
 
     try:
         return call()
@@ -156,10 +156,10 @@ def existing(prefix) -> list[str]:
 def write_rulers(jpeg: bytes, path, title: str = "") -> str | None:
     """The frame as head_look shows it — whole, 768x480, the rulers labelled in FULL-FRAME
     pixels, the numbers --point and --box take — written to `path` as a PNG by the device's own
-    renderer (capra.device.head_view.render). Returns None, or why it could not be drawn: a look
+    renderer (asena.device.head_view.render). Returns None, or why it could not be drawn: a look
     is whole without it."""
     try:
-        from capra.device import head_view as hv
+        from asena.device import head_view as hv
 
         Path(path).write_bytes(hv.render(jpeg, hv.window(), title=title))
     except Exception as exc:  # noqa: BLE001 — a picture for the eye, never the look itself
@@ -168,7 +168,7 @@ def write_rulers(jpeg: bytes, path, title: str = "") -> str | None:
 
 
 def grab(robot, prefix, seq: int | None = None, run: str | None = None, *, stale_body_ok=False):
-    """Fetch one look through `robot` (a capra.device.client.Robot) into <prefix>_*. Returns
+    """Fetch one look through `robot` (an asena.device.client.Robot) into <prefix>_*. Returns
     {seq, run, age_s, body_gap_s (the kept body sample's time minus the frame's capture time),
     calibration ("ok"), files, warnings}.
 
@@ -298,7 +298,7 @@ def main(argv=None) -> int:
         "not moved since the frame was taken",
     )
     a = ap.parse_args(argv)
-    from capra.device.client import Robot
+    from asena.device.client import Robot
 
     try:
         info = grab(

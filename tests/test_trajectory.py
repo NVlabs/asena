@@ -10,7 +10,7 @@ import math
 
 import pytest
 
-from capra.nav import (
+from asena.nav import (
     Delta,
     Pose2D,
     compose,

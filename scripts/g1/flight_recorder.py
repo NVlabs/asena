@@ -38,13 +38,13 @@ Lanes (each optional; an absent publisher = a quiet lane, never a crash):
                                                   head calibration)
 
 NEEDS `mcap` IN THE INTERPRETER THAT RUNS IT. The deck launches this with its
-own sys.executable, so on the robot that is the runtime venv (CAPRA_PY), and a
+own sys.executable, so on the robot that is the runtime venv (ASENA_PY), and a
 missing mcap means the REC button writes nothing. `pip install mcap` (pulls
 lz4 + zstandard; pure wheels on aarch64, nothing that touches the Jetson torch
 build).
 
 MCAP with jsonschema-encoded channels: Foxglove Studio renders the camera and
-point-cloud lanes natively, and `capra.nav.offline.flightbag` reads any lane
+point-cloud lanes natively, and `asena.nav.offline.flightbag` reads any lane
 back as (t_ns, dict) with the cloud decoded to numpy. One session, one file,
 every system time-aligned — the artifact that lets the agent's decisions be
 replayed against exactly the geometry and imagery they were made from.
@@ -265,7 +265,7 @@ def _route_stream(mc: Mcap, camera_every: int,
         # on the fake scene with 0.2 px stereo noise and 5 % holes it was
         # 653 KB in 12 ms against level 3's 617 KB in 27 ms (on a Mac),
         # and the Thor's CPU is shared with the stack.
-        # Foxglove does not draw it; capra.nav.offline.flightbag.iter_depth
+        # Foxglove does not draw it; asena.nav.offline.flightbag.iter_depth
         # reads it back as the array the device published.
         import zlib
         mc.write("/camera/oak_depth", "json", {
@@ -394,7 +394,7 @@ _SECRETISH = ("key", "token", "secret", "password", "passwd", "api_key")
 def _redact(v):
     """Config, minus anything that looks like a credential.
 
-    A bag is an artifact people download and pass around, and ~/.capra/config
+    A bag is an artifact people download and pass around, and ~/.asena/config
     holds provider API keys. Recording the model name is provenance;
     recording the key beside it is a leak with a long tail — the file outlives
     the session, the rotation, and the person who made it.
@@ -407,8 +407,8 @@ def _redact(v):
     return v
 
 
-#: the device server's default (capra/device/config.py head_calib_path)
-HEAD_CALIB = "~/.capra/head_oak_calib.json"
+#: the device server's default (asena/device/config.py head_calib_path)
+HEAD_CALIB = "~/.asena/head_oak_calib.json"
 
 
 def _on_robot(host: str) -> bool:
@@ -426,7 +426,7 @@ def _head_calib_meta(path: str | None, host: str) -> dict:
     Like lidar_cal, it is a property of the session, not of the code: it is
     reinstalled and revoked at runtime, and a replay that projected with
     today's file would draw overlays the operator never had. calib_id is
-    the loader's (capra/sensors/head_oak_calib.py): the first 12 hex digits
+    the loader's (asena/sensors/head_oak_calib.py): the first 12 hex digits
     of the file's sha256. Whether the loader ACCEPTS the file is not decided
     here; the doc carries quality.trustworthy, and head_look's own events say
     `calibrated` per call. path None means the default, read only when
@@ -519,7 +519,7 @@ def _session_meta(host: str, lidar_cal: str = "",
         except Exception:  # noqa: BLE001
             pass
     try:
-        cfg = json.loads((Path.home() / ".capra" / "config.json").read_text())
+        cfg = json.loads((Path.home() / ".asena" / "config.json").read_text())
         out["config"] = _redact(cfg)
     except Exception as e:  # noqa: BLE001
         out["config"] = {"error": str(e)}
@@ -675,9 +675,9 @@ def _drive_lane(mc: Mcap, stop: threading.Event, endpoint: str,
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--host", default=os.environ.get("CAPRA_THOR_IP", "192.168.123.166"),
+    ap.add_argument("--host", default=os.environ.get("ASENA_THOR_IP", "192.168.123.166"),
                     help="robot (Thor) address for all ZMQ lanes (default: "
-                         "CAPRA_THOR_IP, else 192.168.123.166)")
+                         "ASENA_THOR_IP, else 192.168.123.166)")
     ap.add_argument("--lidar-port", type=int, default=5561)
     ap.add_argument("--camera-port", type=int, default=5571)
     ap.add_argument("--plan-port", type=int, default=5565)

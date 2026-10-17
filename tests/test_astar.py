@@ -1,4 +1,4 @@
-"""Goal -> path search (capra/nav/astar.py, Phase 3).
+"""Goal -> path search (asena/nav/astar.py, Phase 3).
 
 The headline test is the U-trap: it is the concrete reason this is A* and not a
 motion-primitive library (docs/G1_PLANNER.md §6c).
@@ -11,8 +11,8 @@ import math
 import numpy as np
 import pytest
 
-from capra.nav.map.occupancy import build_occupancy
-from capra.nav.planner.astar import HORIZON_M, MAX_WP, STEP_M, astar_grid, plan_to_goal, shortcut
+from asena.nav.map.occupancy import build_occupancy
+from asena.nav.planner.astar import HORIZON_M, MAX_WP, STEP_M, astar_grid, plan_to_goal, shortcut
 
 
 def _grid(obstacles_xy, res=0.05, half=3.5):
@@ -99,7 +99,7 @@ def test_unknown_is_traversable_at_cost_not_blocked():
     """check_path treats UNKNOWN as blocked, which is right for verifying a
     proposed path and fatal for generating one — in fog-of-war the search would
     fail before the robot left its own footprint."""
-    from capra.nav.map.occupancy import UNKNOWN
+    from asena.nav.map.occupancy import UNKNOWN
     g = _grid([])
     assert (g.state == UNKNOWN).sum() > 0, "scene has no unknown region"
     r = plan_to_goal(g, (0.0, 3.0))
@@ -189,7 +189,7 @@ def test_a_near_goal_arrives_exactly_rather_than_stopping_short():
 def test_resample_keeps_the_path_it_was_given():
     """Only vertices are added; none is moved. A collision-free polyline must
     survive re-spacing collision-free."""
-    from capra.nav.planner.astar import resample
+    from asena.nav.planner.astar import resample
     pts, trunc = resample([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)], max_wp=64)
     assert not trunc
     for x, y in pts:
@@ -201,7 +201,7 @@ def test_resample_keeps_the_path_it_was_given():
 def test_resample_survives_a_degenerate_polyline():
     """Repeated vertices are what a shortcut through one cell leaves, and
     np.interp needs a strictly increasing arclength."""
-    from capra.nav.planner.astar import resample
+    from asena.nav.planner.astar import resample
     pts, _ = resample([(0.0, 0.0), (0.0, 0.0), (0.5, 0.0), (0.5, 0.0)])
     assert pts and abs(pts[-1][0] - 0.5) < 1e-6
     assert resample([(0.3, 0.3), (0.3, 0.3)]) == ([], False)
@@ -342,7 +342,7 @@ def test_shortcut_samples_against_the_grid_it_is_checking():
     """The step must be a fraction of the resolution, not a constant equal to
     it. Pinned so a future grid at another resolution cannot silently inherit
     the 0.05 that was correct only by coincidence."""
-    from capra.nav.map.occupancy import SAMPLES_PER_CELL
+    from asena.nav.map.occupancy import SAMPLES_PER_CELL
 
     for res in (0.05, 0.10):
         g = _grid([_box(1.0, 0.45, 0.15, 0.9, seed=1),

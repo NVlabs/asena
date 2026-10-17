@@ -1,4 +1,4 @@
-# Capra: command runner for the G1 + Jetson Thor coding-agent stack.
+# ASENA: command runner for the G1 + Jetson Thor coding-agent stack.
 # Usage: just <recipe>       List all: just --list
 #
 # Organization: the laptop-side core recipes live here (install, test, lint);

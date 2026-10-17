@@ -1,5 +1,5 @@
 """: upper_body(grasp=) — the grasp line FIRST in the card's summary and the card's
-picture block (capra/device/tools.py upper_body, _grasp_*), which the facade stores as the
+picture block (asena/device/tools.py upper_body, _grasp_*), which the facade stores as the
 proposal's `preview` (tests/test_facade_grasp_picture.py) and the deck draws over its head-camera
 snapshot.
 
@@ -43,13 +43,13 @@ from test_gripper_overlay import (  # noqa: E402
     _still,
 )
 
-from capra.device import head_view as hv  # noqa: E402
-from capra.device import (
+from asena.device import head_view as hv  # noqa: E402
+from asena.device import (
     robot_model,  # noqa: E402
     tools,  # noqa: E402
 )
-from capra.device import upper_body as ub  # noqa: E402
-from capra.device.tools import Toolbox  # noqa: E402
+from asena.device import upper_body as ub  # noqa: E402
+from asena.device.tools import Toolbox  # noqa: E402
 
 #: the card's picture block, key for key (the facade's PREVIEW_KEYS)
 PREVIEW_KEYS = {
@@ -279,7 +279,7 @@ async def test_preview_block_is_whitelisted_and_under_4096_bytes(model, reach, t
     assert pv["text"] == "grasp right: grip 0 mm from target · jaws straddle it"
     # the camera pose the marks were drawn for: the waist of the torso
     # the picture was taken from (SONIC_IDLE's three waist joints) and the body's IMU quaternion
-    from capra.device.upper_body import SONIC_IDLE
+    from asena.device.upper_body import SONIC_IDLE
 
     cam = pv["cam"]
     assert set(cam) == {"t", "waist", "quat"} and cam["t"] > 1e9

@@ -1,4 +1,4 @@
-"""Latched decisions (capra/web/g1_real_viewer.py::DecisionLog).
+"""Latched decisions (asena/web/g1_real_viewer.py::DecisionLog).
 
 The plan panel was carrying two things with opposite requirements down one
 channel: live geometry, where the latest frame wins, and decisions, which an
@@ -10,7 +10,7 @@ A decision is a record: it is latched, and the panel draws the newest one.
 
 from __future__ import annotations
 
-from capra.web.g1_real_viewer import DecisionLog
+from asena.web.g1_real_viewer import DecisionLog
 
 
 def _dec(dec="clear", n_orig=4, n_enf=4):
@@ -79,7 +79,7 @@ def test_the_merged_view_takes_the_map_from_LIVE_and_the_verdict_from_the_DECISI
     and /api/frame each built that merge themselves and drifted: the image drew
     a guard marker while the caption reported `guard: None`, because the guard
     rides live frames and the trajectories come from the decision."""
-    from capra.web.g1_real_viewer import merge_plan_view
+    from asena.web.g1_real_viewer import merge_plan_view
     live = ({"kind": "live", "t": 100.0, "grid_n": 140, "memory": True,
              "guard": {"action": "replan"}, "n_remembered": 7}, b"planes")
     dec = ({"kind": "decision", "t": 90.0, "decision": "truncated",
@@ -94,7 +94,7 @@ def test_the_merged_view_takes_the_map_from_LIVE_and_the_verdict_from_the_DECISI
 
 def test_a_decision_with_no_live_frame_still_draws():
     """Before the first live frame arrives, a verdict is all there is."""
-    from capra.web.g1_real_viewer import merge_plan_view
+    from asena.web.g1_real_viewer import merge_plan_view
     dec = ({"kind": "decision", "t": 5.0, "grid_n": 40, "decision": "clear"},
            b"decision-planes")
     meta, planes = merge_plan_view(None, dec)
@@ -102,6 +102,6 @@ def test_a_decision_with_no_live_frame_still_draws():
 
 
 def test_live_only_carries_no_stale_verdict():
-    from capra.web.g1_real_viewer import merge_plan_view
+    from asena.web.g1_real_viewer import merge_plan_view
     meta, _ = merge_plan_view(({"kind": "live", "grid_n": 40}, b"p"), None)
     assert "decision" not in meta and "decision_age_s" not in meta

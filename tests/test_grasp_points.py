@@ -1,7 +1,7 @@
 """backends/g1_real/grasp/points.py: mask -> 3D points, footprint, pose and cloud in torso_link.
 
 Pure geometry, no torch: a desk plane with a flat bar and a tall box on it is ray-cast into a
-depth image through three lenses — a pinhole, the OAK-D-W's radial model (capra.sensors.oak), and
+depth image through three lenses — a pinhole, the OAK-D-W's radial model (asena.sensors.oak), and
 the recorded look's own K and 14 coefficients when data/grasp/recorded/ is on this machine — and
 the module has to give back what was put in. The recorded looks, when present, also pin the desk
 plane to the numbers of the first grasp heuristic."""
@@ -16,7 +16,7 @@ import pytest
 
 cv2 = pytest.importorskip("cv2")
 
-from capra.sensors.oak import OAK_DIST  # noqa: E402
+from asena.sensors.oak import OAK_DIST  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backends/g1_real/grasp"))
@@ -154,7 +154,7 @@ def test_waist_rotation_is_yaw_roll_pitch_and_gravity_follows_the_imu():
 
 def test_waist_rotation_matches_the_platform_model():
     pytest.importorskip("mujoco")
-    from capra.device import upper_body as ub
+    from asena.device import upper_body as ub
 
     q17 = list(ub.NEUTRAL)
     q17[:3] = [0.21, -0.07, 0.15]

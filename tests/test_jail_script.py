@@ -28,9 +28,9 @@ def test_it_parses():
 
 
 def test_the_wrapper_path_matches_the_harness_default():
-    assert "JAIL_EXEC=/usr/local/libexec/capra/agent-exec" in SH
-    assert harness.JAIL_EXEC.endswith("/usr/local/libexec/capra/agent-exec") or \
-        "CAPRA_JAIL_EXEC" in str(harness.JAIL_EXEC)
+    assert "JAIL_EXEC=/usr/local/libexec/asena/agent-exec" in SH
+    assert harness.JAIL_EXEC.endswith("/usr/local/libexec/asena/agent-exec") or \
+        "ASENA_JAIL_EXEC" in str(harness.JAIL_EXEC)
 
 
 def test_sudoers_names_only_the_wrapper_and_is_checked_then_swapped_in_atomically():
@@ -43,13 +43,13 @@ def test_sudoers_names_only_the_wrapper_and_is_checked_then_swapped_in_atomicall
     ]
     assert "NOPASSWD: /bin/bash" not in SH
     i_check = CODE.index('visudo -cf "$SUDOERS_TMP"')
-    i_install = CODE.index('"/etc/sudoers.d/.capra-agent.new"')
-    i_swap = CODE.index('mv -f /etc/sudoers.d/.capra-agent.new "$SUDOERS"')
+    i_install = CODE.index('"/etc/sudoers.d/.asena-agent.new"')
+    i_swap = CODE.index('mv -f /etc/sudoers.d/.asena-agent.new "$SUDOERS"')
     assert i_check < i_install < i_swap
 
 
 def test_the_wrapper_is_built_from_the_repo_checked_and_installed_before_sudoers_names_it():
-    assert 'cp "$JAIL_SRC/capra_agent_exec.c" "$JAIL_SRC/Makefile" "$BUILD/"' in CODE
+    assert 'cp "$JAIL_SRC/asena_agent_exec.c" "$JAIL_SRC/Makefile" "$BUILD/"' in CODE
     assert 'grep -qx "source sha256: $want"' in CODE
     assert 'install -o root -g root -m 0755 "$BUILD/agent-exec" "$JAIL_EXEC.new"' in CODE
     assert "[ \"$rc\" -eq 126 ]" in CODE, "the installed wrapper must refuse root"
@@ -74,8 +74,8 @@ def test_the_roads_around_sudo_are_closed():
     assert "for f in /etc/cron.deny /etc/at.deny; do" in CODE
     assert 'crontab -r -u "$JAIL_USER"' in CODE and "atrm" in CODE
     assert 'loginctl disable-linger "$JAIL_USER"' in CODE
-    assert 'JAILED_USERS="capra-agent"' in SH
-    assert "SSHD_DROPIN=/etc/ssh/sshd_config.d/capra-jail.conf" in SH
+    assert 'JAILED_USERS="asena-agent"' in SH
+    assert "SSHD_DROPIN=/etc/ssh/sshd_config.d/asena-jail.conf" in SH
     assert "DenyUsers %s" in CODE
     sshd = CODE.split("if ! sshd -t; then", 1)[1].split("\n    fi\n", 1)[0]
     assert 'rm -f "$SSHD_DROPIN"' in sshd and "exit 2" in sshd
@@ -123,7 +123,7 @@ def test_a_legacy_gitdir_in_the_shared_root_is_made_operator_only():
 def test_the_just_recipe_runs_the_probe_through_the_wrapper():
     just = (REPO / "just/g1-real.just").read_text()
     body = just.split('groot-agent-jail-probe road="wrapper":', 1)[1].split("\n\n", 1)[0]
-    assert "/usr/local/libexec/capra/agent-exec -c" in body and "agent_jail_probe.py" in body
+    assert "/usr/local/libexec/asena/agent-exec -c" in body and "agent_jail_probe.py" in body
     assert "--expect-leak" in body and "/bin/bash -c" in body
 
 
@@ -137,8 +137,8 @@ def test_the_header_prescribes_the_path_form_the_thor_can_run(tmp_path):
     assert "ssh -t <thor> 'sudo bash <repo>/scripts/g1/thor_agent_jail.sh'" in SH
     assert "bash -s" not in SH
     # sudo drops an exported variable: a non-default venv goes on the sudo command line
-    assert "'sudo CAPRA_PY=<venv>/bin/python bash <repo>/scripts/g1/thor_agent_jail.sh'" in SH
-    assert 'VENV_PY="${CAPRA_PY:-$CAPRA_HOME/.venv/bin/python}"' in CODE
+    assert "'sudo ASENA_PY=<venv>/bin/python bash <repo>/scripts/g1/thor_agent_jail.sh'" in SH
+    assert 'VENV_PY="${ASENA_PY:-$ASENA_HOME/.venv/bin/python}"' in CODE
     (line,) = [ln for ln in CODE.splitlines() if ln.startswith("REPO=")]
     probe = tmp_path / "repo" / "scripts" / "g1" / "repo_line.sh"
     probe.parent.mkdir(parents=True)

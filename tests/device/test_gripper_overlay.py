@@ -1,6 +1,6 @@
 """: the YAM gripper drawn into the head camera's frame through the calibration
-(capra/device/head_view.py gripper_marks / gripper_draw / gripper_words), the gripper telemetry the
-device tap keys by side (capra/device/tap.py), and head_look(gripper=) (capra/device/tools.py).
+(asena/device/head_view.py gripper_marks / gripper_draw / gripper_words), the gripper telemetry the
+device tap keys by side (asena/device/tap.py), and head_look(gripper=) (asena/device/tools.py).
 
 The overlay is upper_body's MuJoCo FK, expressed in torso_link as the frame's torso stood, and
 projected WITH the lens. The pixels pinned here were measured in the Phase 2D investigation, with the stock D435-slot pose as a synthetic calibration, the OAK's native K and its
@@ -32,14 +32,14 @@ from PIL import Image  # noqa: E402
 sys.path.insert(0, os.path.dirname(__file__))
 from fakes import FakeEndpoint, FakeEvents  # noqa: E402
 
-from capra.device import head_view as hv  # noqa: E402
-from capra.device import robot_model  # noqa: E402
-from capra.device import upper_body as ub  # noqa: E402
-from capra.device.config import DeviceConfig  # noqa: E402
-from capra.device.tap import GRIPPER_TOPICS, WireTap  # noqa: E402
-from capra.sensors import head_oak_calib as hoc  # noqa: E402
-from capra.sensors import oak_geometry as og  # noqa: E402
-from capra.sensors.oak import OAK_DIST  # noqa: E402
+from asena.device import head_view as hv  # noqa: E402
+from asena.device import robot_model  # noqa: E402
+from asena.device import upper_body as ub  # noqa: E402
+from asena.device.config import DeviceConfig  # noqa: E402
+from asena.device.tap import GRIPPER_TOPICS, WireTap  # noqa: E402
+from asena.sensors import head_oak_calib as hoc  # noqa: E402
+from asena.sensors import oak_geometry as og  # noqa: E402
+from asena.sensors.oak import OAK_DIST  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "backends/g1_real/head_calib"))
@@ -197,13 +197,13 @@ def _grip_reading(tap, side: str = "right", width_mm=62.0, t_wall: float | None 
 def _box(tmp_path: Path):
     """The raw arm as build_toolbox makes it, with a colour-only tap fed by hand (the wire is
     configured, never started), the calibration slot and the agent's scratch in tmp."""
-    from capra.device.server import build_toolbox
+    from asena.device.server import build_toolbox
 
     box = build_toolbox(DeviceConfig(events_pub="", toolset="raw"))
     box.probe, box.main = FakeEndpoint({}), FakeEndpoint({})
     box.events = FakeEvents()
     box.tap = WireTap(None, None, oak_wire="tcp://127.0.0.1:1")
-    box.head_calib_path = str(tmp_path / "head_oak_calib.json")  # never the real ~/.capra
+    box.head_calib_path = str(tmp_path / "head_oak_calib.json")  # never the real ~/.asena
     (tmp_path / "scratch").mkdir(exist_ok=True)
     box.agent_scratch_root = str(tmp_path / "scratch")
     return box
@@ -435,7 +435,7 @@ def test_tap_keys_the_two_grippers_apart():
     assert [s[2] for s in off] == ["right"]
     assert WireTap(None, None)._specs() == []  # no gripper wires unless asked
     # the device server hands the config's wires to its tap
-    from capra.device import server
+    from asena.device import server
 
     assert "gripper_wires=dict(cfg.gripper_wires)" in inspect.getsource(server.main)
 
@@ -676,7 +676,7 @@ async def test_bad_gripper_arguments_are_refused_before_any_wait(tmp_path, kw, s
 
 
 def test_head_look_lists_the_gripper_arguments_in_its_schema():
-    from capra.device.tools import Toolbox
+    from asena.device.tools import Toolbox
 
     sig = inspect.signature(Toolbox.head_look)
     assert [p for p in sig.parameters][-4:] == ["gripper", "q17", "side", "save_dir"]

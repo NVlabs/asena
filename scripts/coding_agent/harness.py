@@ -2,7 +2,7 @@
 records, verdict matching, the per-task layout. Everything here is testable without the SDK,
 the robot or a network; `run_agent.py` wires these into a Claude Agent SDK session.
 
-Layout (`CAPRA_AGENT_ROOT`, default ~/capra_agent):
+Layout (`ASENA_AGENT_ROOT`, default ~/asena_agent):
     workspace/            the agent's persistent memory: notes.md, normal.md, skills/  (git-tracked
                           by workspace_git with the gitdir OUTSIDE the tree)
     scratch/<task_id>/    everything else the agent writes during ONE task; TMPDIR points here;
@@ -31,8 +31,8 @@ from pathlib import Path
 
 #: the only program sudo runs as the jailed user: it installs the seccomp filter (no raw
 #: CAN, no packet sockets, no io_uring, no new namespaces) and execs bash with the same arguments
-JAIL_EXEC = os.environ.get("CAPRA_JAIL_EXEC") or "/usr/local/libexec/capra/agent-exec"
-JAIL_SRC = Path(__file__).resolve().parents[2] / "scripts/g1/jail/capra_agent_exec.c"
+JAIL_EXEC = os.environ.get("ASENA_JAIL_EXEC") or "/usr/local/libexec/asena/agent-exec"
+JAIL_SRC = Path(__file__).resolve().parents[2] / "scripts/g1/jail/asena_agent_exec.c"
 _JAIL_FIX = "re-run scripts/g1/thor_agent_jail.sh as root"
 
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -60,7 +60,7 @@ BASH_DENY = re.compile(
     re.I | re.S,
 )
 #: substrings no Bash command may mention — the same places Read/Grep/Glob are denied
-BASH_DENY_PATHS = (".capra/", ".ssh/", "gate_token", "/bags/", "id_rsa", "id_ed25519", "/.git/")
+BASH_DENY_PATHS = (".asena/", ".ssh/", "gate_token", "/bags/", "id_rsa", "id_ed25519", "/.git/")
 #: the gripper CAN buses: the wrapper's filter is the barrier; this is the refusal the
 #: agent can read
 BASH_DENY_CAN = re.compile(
@@ -132,7 +132,7 @@ class Boundary:
             writable=[layout.workspace, layout.scratch],
             # the deployment's own secrets and the human's records never read
             denied_read=[
-                Path("~/.capra").expanduser(),
+                Path("~/.asena").expanduser(),
                 Path("~/.ssh").expanduser(),
                 repo / "bags",
                 repo / ".git",
@@ -194,15 +194,15 @@ def jail_command(cmd: str, user: str, group: str, cwd: Path, tmpdir: Path,
     prompt) to exactly the seccomp wrapper, which execs bash with the filter attached; the
     working directory and TMPDIR kept, HOME the jailed user's own, umask 002 so what it writes stays
     readable by the harness, and the runtime interpreter first on PATH so `python` is the one with
-    numpy/scipy/PIL/mujoco/capra."""
+    numpy/scipy/PIL/mujoco/asena."""
     import shlex
 
     pre = ["umask 002", f"cd {shlex.quote(str(cwd))}", f"export TMPDIR={shlex.quote(str(tmpdir))}",
-           f"export HOME=/home/{user}", f"export CAPRA_AGENT_TASK={shlex.quote(task_id)}"]
+           f"export HOME=/home/{user}", f"export ASENA_AGENT_TASK={shlex.quote(task_id)}"]
     if python_bin:
         pre.append(f"export PATH={shlex.quote(str(Path(python_bin).parent))}:$PATH")
     if repo is not None:
-        pre.append(f"export PYTHONPATH={shlex.quote(str(repo))}")  # import capra, no install
+        pre.append(f"export PYTHONPATH={shlex.quote(str(repo))}")  # import asena, no install
     inner = "; ".join(pre) + "; " + cmd
     return f"sudo -n -u {user} -g {group} {shlex.quote(JAIL_EXEC)} -lc {shlex.quote(inner)}"
 
@@ -391,7 +391,7 @@ def decide(tool_name: str, tool_input: dict, boundary: Boundary, cwd: Path) -> t
             return False, (
                 f"REFUSED: `{m.group(0).strip()}` is outside this lane (git state, deletion, "
                 "privilege, robot recipes, network, installs). Run your code with the `python` on "
-                "your PATH (numpy, scipy, PIL, mujoco and capra are installed); motion goes "
+                "your PATH (numpy, scipy, PIL, mujoco and asena are installed); motion goes "
                 "through "
                 "the device tools."
             )

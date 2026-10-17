@@ -7,8 +7,8 @@
 # When that lasts WEDGED_RUNS runs in a row, the driver is reloaded — the only thing that clears it
 # short of a reboot — through the sudoers line the installer adds (modprobe, nothing else).
 # the NetworkManager connection to keep up: no default (the cron line the installer writes sets it)
-PROFILE="${PROFILE:-${CAPRA_WIFI_PROFILE:-}}"
-[ -n "$PROFILE" ] || { echo "wifi_keeper: set PROFILE (or CAPRA_WIFI_PROFILE) to the NetworkManager connection name" >&2; exit 2; }
+PROFILE="${PROFILE:-${ASENA_WIFI_PROFILE:-}}"
+[ -n "$PROFILE" ] || { echo "wifi_keeper: set PROFILE (or ASENA_WIFI_PROFILE) to the NetworkManager connection name" >&2; exit 2; }
 DEV="${DEV:-wlP1p1s0}"
 DRIVER="${DRIVER:-rtl8852ce}"
 WEDGED_RUNS="${WEDGED_RUNS:-3}"

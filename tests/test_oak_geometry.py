@@ -16,8 +16,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from capra.sensors import oak_geometry as og
-from capra.sensors.oak import OAK_DIST
+from asena.sensors import oak_geometry as og
+from asena.sensors.oak import OAK_DIST
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -566,7 +566,7 @@ def test_lateral_sigma_is_the_local_jacobian_not_fx():
 # ---- the import rule
 
 
-@pytest.mark.parametrize("module", ["capra.sensors.oak_geometry", "capra.sensors.head_oak_calib"])
+@pytest.mark.parametrize("module", ["asena.sensors.oak_geometry", "asena.sensors.head_oak_calib"])
 def test_numpy_only(module):
     """The jailed agent imports these through PYTHONPATH alone (scripts/coding_agent/harness.py:197):
     importing them must need none of cv2, scipy, PIL or mujoco."""

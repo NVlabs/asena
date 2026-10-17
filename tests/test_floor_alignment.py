@@ -8,12 +8,12 @@ import unittest
 
 import numpy as np
 
-from capra.nav.geometry.floor_alignment import (
+from asena.nav.geometry.floor_alignment import (
     fit_floor_alignment,
     floor_elevation_bounds,
     floor_visibility,
 )
-from capra.nav.map.lidar_obstacles import LidarExtrinsic, lidar_to_body, rot_rpy
+from asena.nav.map.lidar_obstacles import LidarExtrinsic, lidar_to_body, rot_rpy
 
 
 def scene(seed=0, *, roll=5.0, pitch=-12.0, height=1.23, rpy=None, clutter=True):

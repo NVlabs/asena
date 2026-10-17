@@ -23,7 +23,7 @@ INSTALL = REPO / "scripts/g1/install_grasp_thor.sh"
 SYNC = REPO / "scripts/g1/grasp_sync.sh"
 JUST = REPO / "just/g1-real.just"
 FALLBACK = "the pipeline will use the geometric candidates"
-HOME_WEIGHTS = Path.home() / ".capra/weights"
+HOME_WEIGHTS = Path.home() / ".asena/weights"
 
 
 def _code_lines(path: Path) -> list[str]:
@@ -89,11 +89,11 @@ def test_the_assumptions_and_the_dropped_pins_are_at_the_top():
     # ...and the run says it too, where the operator reads it
     text = INSTALL.read_text()
     assert "torch<2.7 is RELAXED" in text
-    assert "CAPRA_OVERLAY.txt" in text
+    assert "ASENA_OVERLAY.txt" in text
 
 
 def test_the_installer_writes_into_the_graspgenx_venv_only():
-    """The runtime venv (CAPRA_PY) runs six stack units: nothing is installed into it. What SAM 3
+    """The runtime venv (ASENA_PY) runs six stack units: nothing is installed into it. What SAM 3
     would add there is printed for a person, never executed."""
     installing = re.compile(r'^(uv pip install\b|"\$\w+" -m pip\b.*\binstall\b)')
     making = re.compile(r'^(uv venv\b|"\$\w+" -m venv\b)')
@@ -123,12 +123,12 @@ def test_the_installer_writes_into_the_graspgenx_venv_only():
     # no import leaves a.pyc in the base venv; the venv written through is its own tree
     assert "export PYTHONDONTWRITEBYTECODE=1" in text
     assert "check_venv_is_its_own ||" in text and "check_graspgenx_is_the_clone ||" in text
-    # the base venv is the runtime venv, named by its python as every unit names it (CAPRA_PY)
-    assert 'CAPRA_HOME="$(abspath "${CAPRA_HOME:-$HOME/capra}")"' in text
-    assert 'BASE_PY="$(abspath "${CAPRA_PY:-$CAPRA_HOME/.venv/bin/python}")"' in text
+    # the base venv is the runtime venv, named by its python as every unit names it (ASENA_PY)
+    assert 'ASENA_HOME="$(abspath "${ASENA_HOME:-$HOME/asena}")"' in text
+    assert 'BASE_PY="$(abspath "${ASENA_PY:-$ASENA_HOME/.venv/bin/python}")"' in text
     assert 'BASE_VENV="$(dirname "$(dirname "$BASE_PY")")"' in text
-    assert '"${GRASP_GGX_VENV:-$CAPRA_HOME/.venv_graspgenx}"' in text
-    assert '"${CAPRA_WEIGHTS:-$HOME/.capra/weights}"' in text  # where segment.py looks
+    assert '"${GRASP_GGX_VENV:-$ASENA_HOME/.venv_graspgenx}"' in text
+    assert '"${ASENA_WEIGHTS:-$HOME/.asena/weights}"' in text  # where segment.py looks
     # ultralytics neither probes the network nor pip-installs what it misses while this runs
     assert "export YOLO_OFFLINE=true YOLO_AUTOINSTALL=false" in text
 
@@ -152,7 +152,7 @@ def test_the_fallback_lines():
     )  # SAM's: the Mac against the robot
     # the gripper comes from the repo's generator, by running it
     assert '"$GGX_PY" "$GRASP_DIR/yam_graspgenx.py" --out "$ASSETS"' in text
-    assert 'GRASP_DIR="$CAPRA_ROOT/backends/g1_real/grasp"' in text
+    assert 'GRASP_DIR="$ASENA_ROOT/backends/g1_real/grasp"' in text
 
 
 # ---- its control flow, with nothing installed --------------------------------------------------
@@ -163,8 +163,8 @@ def test_a_run_with_nothing_there_names_the_step_and_the_fallback(tmp_path):
     r = _run(
         [],
         {
-            "CAPRA_WEIGHTS": str(tmp_path / "no_weights"),
-            "CAPRA_PY": str(fake),
+            "ASENA_WEIGHTS": str(tmp_path / "no_weights"),
+            "ASENA_PY": str(fake),
             "GRASP_GGX_VENV": str(tmp_path / "ggx_venv"),
             "GRASP_GGX_SRC": str(tmp_path / "no_clone"),
         },
@@ -197,7 +197,7 @@ def test_a_weight_cut_short_is_caught_by_its_size(tmp_path):
     (weights / "sam2.1_b.pt").write_bytes(b"half a file")
     r = _run(
         ["check", "--quick"],
-        {"CAPRA_WEIGHTS": str(weights), "CAPRA_PY": str(ok)},
+        {"ASENA_WEIGHTS": str(weights), "ASENA_PY": str(ok)},
         tmp_path,
     )
     out = r.stdout + r.stderr
@@ -223,12 +223,12 @@ def test_a_read_only_run_makes_no_venv_and_links_nothing(tmp_path):
     (home / "Downloads/sam2.1_b.pt").write_bytes(b"x")
     r = _run(
         ["check", "--quick"],
-        {"CAPRA_PY": str(ok), "GRASP_GGX_VENV": str(tmp_path / "ggx_venv")},
+        {"ASENA_PY": str(ok), "GRASP_GGX_VENV": str(tmp_path / "ggx_venv")},
         tmp_path,
     )
     assert r.returncode == 1
     assert "sam2.1_b.pt is not in" in r.stdout
-    assert not (home / ".capra").exists() and not (tmp_path / "ggx_venv").exists()
+    assert not (home / ".asena").exists() and not (tmp_path / "ggx_venv").exists()
 
 
 # ---- what this Mac staged is what the installer expects (skipped where it is not staged) -------
@@ -290,7 +290,7 @@ def test_the_known_sizes_are_this_macs_files():
 # ---- the sync script: what may travel, and where it lands --------------------------------------
 
 
-def test_the_sync_script_ships_only_capra_home_trees_and_never_into_the_mirror():
+def test_the_sync_script_ships_only_asena_home_trees_and_never_into_the_mirror():
     text = SYNC.read_text()
     assert "\nset -euo pipefail\n" in text
     code = "\n".join(_code_lines(SYNC))
@@ -306,15 +306,15 @@ def test_the_sync_script_ships_only_capra_home_trees_and_never_into_the_mirror()
         assert m, ln
         src, dst = m.groups()
         assert src.startswith(('"$WEIGHTS/', '"$SRC/')), ln
-        assert dst in (".capra/weights/", ".capra/src/GraspGenX/", ".capra/src/graspgenx_tools/"), (
+        assert dst in (".asena/weights/", ".asena/src/GraspGenX/", ".asena/src/graspgenx_tools/"), (
             ln
         )
         assert "--exclude .git" in ln or "graspgenx_tools" in ln, ln
     clone = next(ln for ln in pushes if "src/GraspGenX/" in ln)
     for must in ("--exclude /ext", "--exclude .venv", "--exclude /assets/x_grippers"):
         assert must in clone, must
-    # the Thor's side is its home's.capra/, never the mirror of the repo
-    assert "CAPRA_ROOT" not in code and "groot_root" not in code
+    # the Thor's side is its home's .asena/, never the mirror of the repo
+    assert "ASENA_ROOT" not in code and "groot_root" not in code
     assert 'dest() { echo "$HOST:$1"; }' in text
 
 
@@ -343,7 +343,7 @@ def test_the_sync_rehearsal_copies_the_trees_without_git_ext_or_venv(tmp_path):
     ):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(body)
-    env = {**os.environ, "CAPRA_WEIGHTS": str(w), "CAPRA_SRC": str(src)}
+    env = {**os.environ, "ASENA_WEIGHTS": str(w), "ASENA_SRC": str(src)}
     r = subprocess.run(
         ["bash", str(SYNC), "--local", str(dest)],
         capture_output=True,
@@ -355,25 +355,25 @@ def test_the_sync_rehearsal_copies_the_trees_without_git_ext_or_venv(tmp_path):
     assert "identical on both machines" in r.stdout
     got = {str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file()}
     for must in (
-        ".capra/weights/sam2.1_b.pt",
-        ".capra/weights/graspgenx/graspgenx_checkpoints/release/gen/epoch_736.pth",
-        ".capra/weights/graspgenx/graspgenx_checkpoints/release/gen/config.yaml",
-        ".capra/weights/graspgenx/wheelhouse_linux_aarch64_cp312/six-1.17.0-py2.py3-none-any.whl",
-        ".capra/src/GraspGenX/graspgenx/__init__.py",
-        ".capra/src/GraspGenX/assets/proc_grippers/p/config.json",
-        ".capra/src/graspgenx_tools/ggx_infer_npz.py",
+        ".asena/weights/sam2.1_b.pt",
+        ".asena/weights/graspgenx/graspgenx_checkpoints/release/gen/epoch_736.pth",
+        ".asena/weights/graspgenx/graspgenx_checkpoints/release/gen/config.yaml",
+        ".asena/weights/graspgenx/wheelhouse_linux_aarch64_cp312/six-1.17.0-py2.py3-none-any.whl",
+        ".asena/src/GraspGenX/graspgenx/__init__.py",
+        ".asena/src/GraspGenX/assets/proc_grippers/p/config.json",
+        ".asena/src/graspgenx_tools/ggx_infer_npz.py",
     ):
         assert must in got, must
     assert not any("/.git/" in p or "/ext/" in p or "/.venv/" in p for p in got), sorted(got)
-    assert not any(p.startswith(".capra/src/GraspGenX/assets/x_grippers") for p in got)
+    assert not any(p.startswith(".asena/src/GraspGenX/assets/x_grippers") for p in got)
     # other bytes under the same size and time: rsync would leave the file; the sha256 sees it,
     # and one pass that ignores size and time repairs it. A file that exists only over there
     # (a checkpoint someone put on the Thor) is not this script's to judge.
-    bad = dest / ".capra/weights/sam2.1_b.pt"
+    bad = dest / ".asena/weights/sam2.1_b.pt"
     bad.write_bytes(b"cut")
     os.utime(bad, (1, 1))
     os.utime(w / "sam2.1_b.pt", (1, 1))
-    (dest / ".capra/weights/only_on_the_thor.pt").write_bytes(b"theirs")
+    (dest / ".asena/weights/only_on_the_thor.pt").write_bytes(b"theirs")
     r = subprocess.run(
         ["bash", str(SYNC), "--local", str(dest)],
         capture_output=True,
@@ -385,11 +385,11 @@ def test_the_sync_rehearsal_copies_the_trees_without_git_ext_or_venv(tmp_path):
     assert "the copies differ: sending the model files again" in r.stdout
     assert "identical on both machines" in r.stdout
     assert bad.read_bytes() == b"sam"
-    assert (dest / ".capra/weights/only_on_the_thor.pt").read_bytes() == b"theirs"
+    assert (dest / ".asena/weights/only_on_the_thor.pt").read_bytes() == b"theirs"
 
 
 def test_the_sync_script_says_what_is_missing_and_sends_nothing(tmp_path):
-    env = {**os.environ, "CAPRA_WEIGHTS": str(tmp_path / "w"), "CAPRA_SRC": str(tmp_path / "s")}
+    env = {**os.environ, "ASENA_WEIGHTS": str(tmp_path / "w"), "ASENA_SRC": str(tmp_path / "s")}
     r = subprocess.run(
         ["bash", str(SYNC), "--local", str(tmp_path / "dest")],
         capture_output=True,
@@ -399,7 +399,7 @@ def test_the_sync_script_says_what_is_missing_and_sends_nothing(tmp_path):
     )
     assert r.returncode == 1
     assert r.stdout.count("*** missing on this Mac") == 4 and "nothing sent" in r.stdout
-    assert not (tmp_path / "dest/.capra").exists()
+    assert not (tmp_path / "dest/.asena").exists()
 
 
 # ---- the three recipes -------------------------------------------------------------------------
@@ -408,7 +408,7 @@ def test_the_sync_script_says_what_is_missing_and_sends_nothing(tmp_path):
 def test_the_three_recipes():
     sync, install, check = (_recipe(f"groot-grasp-{n}") for n in ("sync", "install", "check"))
     assert sync.splitlines()[1].strip() == (
-        "CAPRA_THOR_HOST={{groot_host}} bash scripts/g1/grasp_sync.sh"
+        "ASENA_THOR_HOST={{groot_host}} bash scripts/g1/grasp_sync.sh"
     )
     # the installer travels as one file, into the mirror's scripts/g1/, and runs there
     rsyncs = [ln for ln in install.splitlines() if "rsync" in ln]
@@ -420,7 +420,7 @@ def test_the_three_recipes():
     assert "bash {{groot_root}}/scripts/g1/install_grasp_thor.sh {{stages}}" in install
     assert "tee /tmp/grasp-install.log" in install and "bash -o pipefail" in install
     assert "install_grasp_thor.sh" in check and 'bash "$f" check {{args}}' in check
-    # the Thor's paths (CAPRA_HOME, CAPRA_ROOT, CAPRA_PY) travel with the command
+    # the Thor's paths (ASENA_HOME, ASENA_ROOT, ASENA_PY) travel with the command
     assert "{{thor_env}} bash {{groot_root}}/scripts/g1/install_grasp_thor.sh" in install
     assert '{{thor_env}} bash "$f" check {{args}}' in check
     assert "rsync" not in check  # read-only: it ships nothing
@@ -497,7 +497,7 @@ def test_the_runbook_gives_the_install_sequence_and_the_per_grasp_steps():
         assert must in limits, must
     sam3 = _flat(r[r.index("## 6. SAM 3") : r.index("## 7. Known limits")])
     assert "https://huggingface.co/facebook/sam3" in sam3 and "has never run" in sam3
-    assert "~/.capra/weights/sam3.pt" in sam3 and "just groot-grasp-install sam3" in sam3
+    assert "~/.asena/weights/sam3.pt" in sam3 and "just groot-grasp-install sam3" in sam3
     assert "**Never 5556**" in r and "The geometric candidates" in r
 
 

@@ -99,19 +99,19 @@ def test_a_process_older_than_the_sync_is_still_running_old_code(
         dc, "_sh", lambda cmd, timeout=30.0:
         (0, "2000\n---\n"
             "1500|/x/python -u stack_supervisor.py --port 5564\n"
-            "2500|/y/python -u -m capra.device.server --port 5580\n", ""))
+            "2500|/y/python -u -m asena.device.server --port 5580\n", ""))
     ok, why = dc.check_running("h", "/r")
     assert not ok
     # NAMED, not counted (round-6 follow-up): '2 of 4' sent the human to
     # the robot to learn the stale pair was the supervisor, whose code
     # had not even changed
     assert "STALE: stack_supervisor" in why
-    assert "fresh: capra.device.server" in why
+    assert "fresh: asena.device.server" in why
     assert "Restart" in why
 
 
 def test_the_process_probe_cannot_match_its_own_command_line():
-    """`pgrep -f capra.device.server` matches the ssh command that CONTAINS
+    """`pgrep -f asena.device.server` matches the ssh command that CONTAINS
     that pattern, and the self-matched subshell is gone by the time
     `stat /proc/$p` runs — so the loop exited non-zero and the check
     reported 'could not read process start times' on a healthy robot.
@@ -161,7 +161,7 @@ def test_dirtiness_is_scoped_to_the_trees_the_sync_carries(monkeypatch):
     _, dirty = dc.local_head(".")
     assert not dirty
     status = next(c for c in calls if "status" in c)
-    assert "--" in status and "capra" in status, \
+    assert "--" in status and "asena" in status, \
         "git status must be scoped to the synced trees"
     assert "docs/TEAM_HANDOVER.md" not in status and "docs" not in status
 
@@ -179,23 +179,23 @@ def test_the_scope_lists_match_the_stamp_writer():
 def test_a_unit_is_only_accused_by_its_own_trees(monkeypatch):
     """The fourth false STALE in two days: syncing scripts/eval advanced a
     TREE-WIDE epoch and accused the device server, which loads none of it.
-    Per-tree epochs: capra/ changed after the supervisor started but the
-    supervisor loads backends/, so only a capra-loading unit is stale."""
+    Per-tree epochs: asena/ changed after the supervisor started but the
+    supervisor loads backends/, so only an asena-loading unit is stale."""
     stamp = json.dumps({
         "content_at": 3000,
-        "trees": {"capra": {"hash": "a", "at": 3000},
+        "trees": {"asena": {"hash": "a", "at": 3000},
                   "refs": {"hash": "b", "at": 1000},
                   "backends/g1_real": {"hash": "c", "at": 1000},
                   "scripts/eval": {"hash": "d", "at": 3000}}})
     body = ("2000|/x/python -u stack_supervisor.py --port 5564\n"
-            "2000|/y/python -u -m capra.device.server --port 5580\n")
+            "2000|/y/python -u -m asena.device.server --port 5580\n")
     monkeypatch.setattr(dc, "_sh",
                         lambda cmd, timeout=30.0: (0, stamp + "\n---\n" + body, ""))
     ok, why = dc.check_running("h", "/r")
     assert not ok
-    assert "STALE: capra.device.server" in why, why
+    assert "STALE: asena.device.server" in why, why
     assert "stack_supervisor" not in why.split("fresh:")[0].replace(
-        "STALE: capra.device.server", ""), \
+        "STALE: asena.device.server", ""), \
         "the supervisor loads backends/, which did not change — no accusation"
 
 
@@ -226,7 +226,7 @@ def test_the_watch_lists_agree_across_writer_and_reader():
     stamp_sync, or its epoch silently falls back to the blunt tree."""
     import stamp_sync
     repo = os.path.join(os.path.dirname(__file__), "..", "..")
-    for u in ("capra.device.server", "stack_supervisor", "g1_real_viewer",
+    for u in ("asena.device.server", "stack_supervisor", "g1_real_viewer",
               "nav_facade", "drive_server", "stream_server"):
         assert u in stamp_sync.UNIT_WATCH, u
         for w in stamp_sync.UNIT_WATCH[u]:

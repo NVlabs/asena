@@ -30,14 +30,14 @@
 
 WHERE THE OTHER INTERPRETERS ARE (environment; each default is tried in the order given):
 
-    CAPRA_SAM_PYTHON   runs segment.py.        ~/.capra/venvs/sam/bin/python (the Mac),
-                                               $CAPRA_PY, $CAPRA_HOME/.venv/bin/python (Thor)
-    CAPRA_SAM_MODEL    the SAM weights' name in CAPRA_WEIGHTS, or a path   (default sam2.1_b.pt)
-    CAPRA_SAM_DEVICE   cuda:0 | mps | cpu                       (default: the best there is)
-    CAPRA_WEIGHTS      the weights directory segment.py reads   (default ~/.capra/weights)
-    CAPRA_GGX_PYTHON, CAPRA_GGX_ASSETS, CAPRA_GGX_SERVER, CAPRA_GGX_GRIPPER, CAPRA_GGX_TIMEOUT
+    ASENA_SAM_PYTHON   runs segment.py.        ~/.asena/venvs/sam/bin/python (the Mac),
+                                               $ASENA_PY, $ASENA_HOME/.venv/bin/python (Thor)
+    ASENA_SAM_MODEL    the SAM weights' name in ASENA_WEIGHTS, or a path   (default sam2.1_b.pt)
+    ASENA_SAM_DEVICE   cuda:0 | mps | cpu                       (default: the best there is)
+    ASENA_WEIGHTS      the weights directory segment.py reads   (default ~/.asena/weights)
+    ASENA_GGX_PYTHON, ASENA_GGX_ASSETS, ASENA_GGX_SERVER, ASENA_GGX_GRIPPER, ASENA_GGX_TIMEOUT
                        GraspGenX: grasp_candidates.graspgenx_settings() has each default
-    CAPRA_GRASP_REAL_MODEL  the MuJoCo model the rooms are read on (the real gripper's geometry;
+    ASENA_GRASP_REAL_MODEL  the MuJoCo model the rooms are read on (the real gripper's geometry;
                        default data/grasp/g1_with_yam_real.xml when that
                        file exists, else, or with the value
                        "platform", the platform's model. Either gets, in memory, one box for
@@ -86,12 +86,12 @@ for _p in (str(HERE), str(REPO)):
 import grasp_candidates as gc  # noqa: E402
 import yam_graspgenx as yg  # noqa: E402
 
-SCHEMA = "capra.grasp_plan/1"
+SCHEMA = "asena.grasp_plan/1"
 DEFAULT_LOOKS = "data/grasp/looks"
 DEFAULT_REAL_MODEL = "data/grasp/g1_with_yam_real.xml"
 CORRECTIONS = HERE / "grasp_corrections.json"
 ROOM_CAP_MM = 30.0
-GRIPPER_WIDTH_MM = (3.0, 91.0)  # capra/device/tools.py: the jaws' travel the service accepts
+GRIPPER_WIDTH_MM = (3.0, 91.0)  # asena/device/tools.py: the jaws' travel the service accepts
 STEPS = ("look", "mask", "cloud", "grasps", "chains", "correct", "plan")
 STAGE_KEYS = ("PRE-GRASP", "GRASP", "LIFT")
 #: a mask over this share of the frame is not one thing on a desk. Measured on a recorded look
@@ -251,20 +251,20 @@ def sam_settings(env=None) -> dict:
     """The SAM interpreter, model and device from the environment (the module's docstring)."""
     env = os.environ if env is None else env
     home = Path(env.get("HOME", str(Path.home())))
-    capra_home = Path(env.get("CAPRA_HOME") or "/home/unitree/capra")
+    asena_home = Path(env.get("ASENA_HOME") or "/home/unitree/asena")
     tries = (
-        home / ".capra/venvs/sam/bin/python",
-        *([Path(env["CAPRA_PY"]).expanduser()] if env.get("CAPRA_PY") else []),
-        capra_home / ".venv/bin/python",  # the Thor's runtime venv carries SAM
+        home / ".asena/venvs/sam/bin/python",
+        *([Path(env["ASENA_PY"]).expanduser()] if env.get("ASENA_PY") else []),
+        asena_home / ".venv/bin/python",  # the Thor's runtime venv carries SAM
     )
-    if env.get("CAPRA_SAM_PYTHON"):
-        python = Path(env["CAPRA_SAM_PYTHON"]).expanduser()
+    if env.get("ASENA_SAM_PYTHON"):
+        python = Path(env["ASENA_SAM_PYTHON"]).expanduser()
     else:
         python = next((p for p in tries if p.exists()), None)
     return {
         "python": python,
-        "model": env.get("CAPRA_SAM_MODEL") or "sam2.1_b.pt",
-        "device": env.get("CAPRA_SAM_DEVICE") or None,
+        "model": env.get("ASENA_SAM_MODEL") or "sam2.1_b.pt",
+        "device": env.get("ASENA_SAM_DEVICE") or None,
     }
 
 
@@ -292,8 +292,8 @@ def run_sam(image: Path, work: Path, name: str, settings: dict, **prompt):
 
     if settings["python"] is None or not Path(settings["python"]).exists():
         raise Refused(
-            "no SAM interpreter: set CAPRA_SAM_PYTHON (looked for ~/.capra/venvs/sam/bin/python, "
-            "$CAPRA_PY and $CAPRA_HOME/.venv/bin/python), or give a ready --mask"
+            "no SAM interpreter: set ASENA_SAM_PYTHON (looked for ~/.asena/venvs/sam/bin/python, "
+            "$ASENA_PY and $ASENA_HOME/.venv/bin/python), or give a ready --mask"
         )
     mask_path, overlay = work / f"{name}_mask.png", work / f"{name}_sam.jpg"
     cmd = sam_command(image, mask_path, overlay, settings, **prompt)
@@ -364,7 +364,7 @@ def neighbour_boxes(
     like the desk): each cluster, split into tight parts (partition_clusters), as its
     extent grown by pad_m. The camera saw their near side only, so a box ends where the seen
     surface ends."""
-    from capra.device import upper_body as ub
+    from asena.device import upper_body as ub
 
     tf = ub.torso_frame(list(q17))
     P, R = np.array(tf["pos"]), np.array(tf["R"])
@@ -540,7 +540,7 @@ def step_look(a) -> dict:
     import grab_look
     import points as pt
 
-    from capra.device import upper_body as ub
+    from asena.device import upper_body as ub
 
     looks = Path(a.looks) if Path(a.looks).is_absolute() else REPO / a.looks
     prefix = Path(a.look).expanduser()
@@ -548,7 +548,7 @@ def step_look(a) -> dict:
     if bare and not Path(str(prefix) + "_rgb.jpg").exists():
         prefix = looks / a.look  # a name: under --looks (a path, or a look right here, is itself)
     if a.live:
-        from capra.device.client import Robot
+        from asena.device.client import Robot
 
         there = grab_look.existing(prefix)
         if there:
@@ -903,7 +903,7 @@ def step_chains(a, ctx: dict) -> None:
     # the model the rooms are read on. One that was ASKED for must load; the Mac's local file is
     # used when it is there; otherwise the platform's model. Each gets the real fingers' travel
     # box (never the platform's jaws as they are: they end 17 mm short of the fingers)
-    asked = a.clearance_model or os.environ.get("CAPRA_GRASP_REAL_MODEL")
+    asked = a.clearance_model or os.environ.get("ASENA_GRASP_REAL_MODEL")
     local = REPO / DEFAULT_REAL_MODEL
     if asked == "platform":  # as on a machine without the file: for an A/B, or the Thor's view
         asked = real = None
@@ -1075,7 +1075,7 @@ def step_plan(a, ctx: dict) -> Path:
     import grasp_stages as gs
     import points as pt
 
-    from capra.device import upper_body as ub
+    from asena.device import upper_body as ub
 
     cand, plan, desk, obj = ctx["cand"], ctx["plan"], ctx["desk"], ctx["obj"]
     corr, notes = ctx["corr"], ctx["notes"]
@@ -1208,8 +1208,8 @@ def step_plan(a, ctx: dict) -> Path:
 def parse(argv=None):
     ap = argparse.ArgumentParser(
         description="one look + a prompt -> a validated grasp chain (plan JSON + preview)",
-        epilog="Environment: CAPRA_SAM_PYTHON, CAPRA_SAM_MODEL, CAPRA_SAM_DEVICE, CAPRA_WEIGHTS, "
-        "CAPRA_GGX_PYTHON, CAPRA_GGX_ASSETS, CAPRA_GGX_SERVER, CAPRA_GRASP_REAL_MODEL "
+        epilog="Environment: ASENA_SAM_PYTHON, ASENA_SAM_MODEL, ASENA_SAM_DEVICE, ASENA_WEIGHTS, "
+        "ASENA_GGX_PYTHON, ASENA_GGX_ASSETS, ASENA_GGX_SERVER, ASENA_GRASP_REAL_MODEL "
         "(the module's docstring says what each is).",
     )
     add = ap.add_argument
@@ -1229,7 +1229,7 @@ def parse(argv=None):
     add("--box", metavar="X0,Y0,X1,Y1", help="a box around the object, pixels")
     add("--text", help="a phrase (SAM 3 only)")
     add("--mask", help="a ready mask image (non-zero = object) instead of SAM")
-    add("--sam-model", help="SAM weights (default CAPRA_SAM_MODEL, else sam2.1_b.pt)")
+    add("--sam-model", help="SAM weights (default ASENA_SAM_MODEL, else sam2.1_b.pt)")
     add(
         "--height",
         type=float,
@@ -1267,7 +1267,7 @@ def parse(argv=None):
     add("--no-hand-offsets", action="store_true", help="command the grip point where it is wanted")
     add("--no-torso-shift", action="store_true", help="take the scene where the look saw it")
     add("--clearance-model",
-        help="the MuJoCo model the rooms are read on (default CAPRA_GRASP_REAL_MODEL, else the "
+        help="the MuJoCo model the rooms are read on (default ASENA_GRASP_REAL_MODEL, else the "
         "local real-gripper model when it exists, else 'platform': the platform's model with "
         "the real fingers' travel box added)")  # fmt: skip
     add(

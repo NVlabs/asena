@@ -10,7 +10,7 @@ The arm parts need mujoco and the platform's model, and skip without them:
 
     uv run --no-sync --with mujoco pytest tests/test_grasp_plan_geometry.py -q
 
-No SAM, no GraspGenX, no robot. CAPRA_GRASP_E2E=1 adds one run of grasp_plan.py on a recorded
+No SAM, no GraspGenX, no robot. ASENA_GRASP_E2E=1 adds one run of grasp_plan.py on a recorded
 look with a ready mask (it needs data/grasp/recorded, which is not in the repository).
 """
 
@@ -601,8 +601,8 @@ def test_the_desks_edge_is_found_in_a_painted_look():
 
 
 def test_graspgenx_settings_come_from_the_environment(tmp_path):
-    capra_home = tmp_path / "capra"  # the Thor's workspace (CAPRA_HOME)
-    env = {"HOME": str(tmp_path), "CAPRA_HOME": str(capra_home)}
+    asena_home = tmp_path / "asena"  # the Thor's workspace (ASENA_HOME)
+    env = {"HOME": str(tmp_path), "ASENA_HOME": str(asena_home)}
     s = gc.graspgenx_settings(env)
     assert s == {
         "server": None,
@@ -611,27 +611,27 @@ def test_graspgenx_settings_come_from_the_environment(tmp_path):
         "gripper": "yam_finray",
         "timeout_s": 300.0,
     }
-    thor = capra_home / ".venv_graspgenx/bin"
+    thor = asena_home / ".venv_graspgenx/bin"
     thor.mkdir(parents=True)
     (thor / "python").write_text("")
-    assets = capra_home / "graspgenx/weights/custom_grippers"
+    assets = asena_home / "graspgenx/weights/custom_grippers"
     assets.mkdir(parents=True)
     s = gc.graspgenx_settings(env)  # the Thor's staged locations are found without a variable
     assert s["python"] == thor / "python" and s["assets"] == assets
-    mac = tmp_path / ".capra/venvs/graspgenx/bin"
+    mac = tmp_path / ".asena/venvs/graspgenx/bin"
     mac.mkdir(parents=True)
     (mac / "python").write_text("")
     assert gc.graspgenx_settings(env)["python"] == mac / "python", "the Mac's location first"
-    env.update(CAPRA_GGX_PYTHON="/x/python", CAPRA_GGX_ASSETS="/x/assets", CAPRA_GGX_GRIPPER="g",
-               CAPRA_GGX_SERVER="tcp://127.0.0.1:5791", CAPRA_GGX_TIMEOUT="12")  # fmt: skip
+    env.update(ASENA_GGX_PYTHON="/x/python", ASENA_GGX_ASSETS="/x/assets", ASENA_GGX_GRIPPER="g",
+               ASENA_GGX_SERVER="tcp://127.0.0.1:5791", ASENA_GGX_TIMEOUT="12")  # fmt: skip
     s = gc.graspgenx_settings(env)
     assert (str(s["python"]), str(s["assets"]), s["gripper"]) == ("/x/python", "/x/assets", "g")
     assert s["server"] == "tcp://127.0.0.1:5791" and s["timeout_s"] == 12.0
-    with pytest.raises(gc.GraspGenXUnavailable, match="CAPRA_GGX_PYTHON"):
+    with pytest.raises(gc.GraspGenXUnavailable, match="ASENA_GGX_PYTHON"):
         gc.propose_graspgenx(
             np.zeros((100, 3)),
             tmp_path,
-            settings=gc.graspgenx_settings({"HOME": "/nowhere", "CAPRA_HOME": "/nowhere"}),
+            settings=gc.graspgenx_settings({"HOME": "/nowhere", "ASENA_HOME": "/nowhere"}),
         )
 
 
@@ -639,7 +639,7 @@ STAND_IN = """
 import json, sys
 import numpy as np
 req = json.load(open(sys.argv[sys.argv.index("--request") + 1]))
-assert req["protocol"] == "capra.grasp_proposals/1" and req["gripper"] == "yam_finray"
+assert req["protocol"] == "asena.grasp_proposals/1" and req["gripper"] == "yam_finray"
 pts = np.load(req["cloud"])["points"]
 T = np.tile(np.eye(4, dtype=np.float32), (3, 1, 1))
 T[:, :3, 3] = pts.mean(axis=0)
@@ -675,8 +675,8 @@ def test_the_file_protocol_with_a_stand_in_worker(tmp_path):
     worker.write_text(STAND_IN.replace("reply=json.dumps(reply)", 'reply="[]"'))
     with pytest.raises(gc.GraspGenXUnavailable, match="reply is not an object"):
         gc.propose_graspgenx(pts, tmp_path / "work", settings=s)
-    with pytest.raises(gc.GraspGenXUnavailable, match="CAPRA_GGX_TIMEOUT"):
-        gc.graspgenx_settings({"HOME": str(tmp_path), "CAPRA_GGX_TIMEOUT": "300s"})
+    with pytest.raises(gc.GraspGenXUnavailable, match="ASENA_GGX_TIMEOUT"):
+        gc.graspgenx_settings({"HOME": str(tmp_path), "ASENA_GGX_TIMEOUT": "300s"})
     # a worker that fails is "unavailable", with its own last words
     worker.write_text("import sys\nprint('no torch here', file=sys.stderr)\nsys.exit(3)\n")
     with pytest.raises(gc.GraspGenXUnavailable, match="exited 3: no torch here"):
@@ -733,10 +733,10 @@ def test_prompts_ranking_and_the_close_width():
     assert cmd[:2] == ["/v/python", str(GRASP / "segment.py")]
     rest = "--image a.jpg --point 717 530 --neg 1 2 --model sam2.1_b.pt --out m.png --overlay o.jpg"
     assert cmd[2:] == (rest + " --device cuda:0").split()
-    env = {"HOME": "/nowhere", "CAPRA_SAM_PYTHON": "/t/python", "CAPRA_SAM_MODEL": "sam3.pt"}
+    env = {"HOME": "/nowhere", "ASENA_SAM_PYTHON": "/t/python", "ASENA_SAM_MODEL": "sam3.pt"}
     assert gp.sam_settings(env) == {"python": Path("/t/python"), "model": "sam3.pt", "device": None}
     assert gp.sam_settings({"HOME": "/nowhere"})["python"] is None
-    with pytest.raises(gp.Refused, match="CAPRA_SAM_PYTHON"):
+    with pytest.raises(gp.Refused, match="ASENA_SAM_PYTHON"):
         gp.run_sam(
             Path("a.jpg"),
             Path("."),
@@ -912,8 +912,8 @@ def test_no_chain_with_not_one_candidate_says_why_and_points_at_no_empty_file():
 @pytest.fixture(scope="module")
 def planner():
     pytest.importorskip("mujoco")
-    from capra.device import robot_model
-    from capra.device import upper_body as ub
+    from asena.device import robot_model
+    from asena.device import upper_body as ub
 
     if not robot_model.resolve(robot_model.BASE).exists():
         pytest.skip("Menagerie's g1.xml is not installed (scripts/install_g1.sh)")
@@ -1302,8 +1302,8 @@ def test_a_run_that_builds_no_candidate_ends_no_chain_with_its_reasons(planner, 
 
 
 def test_grasp_plan_end_to_end_on_the_recorded_look(tmp_path):
-    if os.environ.get("CAPRA_GRASP_E2E") != "1":
-        pytest.skip("set CAPRA_GRASP_E2E=1 (30 s; needs data/grasp/recorded and mujoco)")
+    if os.environ.get("ASENA_GRASP_E2E") != "1":
+        pytest.skip("set ASENA_GRASP_E2E=1 (30 s; needs data/grasp/recorded and mujoco)")
     pytest.importorskip("mujoco")
     mask = REPO / "data/grasp/recorded/sam_out/locate_t3/bar_mask.png"
     if not mask.exists():
@@ -1313,7 +1313,7 @@ def test_grasp_plan_end_to_end_on_the_recorded_look(tmp_path):
                     "geometric", "--work", str(tmp_path), "--out", str(out)])  # fmt: skip
     assert code == 0
     plan = json.loads(out.read_text())
-    assert plan["schema"] == "capra.grasp_plan/1" and plan["obs"] == "t3"
+    assert plan["schema"] == "asena.grasp_plan/1" and plan["obs"] == "t3"
     assert plan["candidate"]["kind"] == "edge_pinch" and plan["close"]["width_mm"] == 18.0
     # the look's own pairing travels with the plan: its body sample 0.34 s after its frame
     assert plan["body_gap_s"] == pytest.approx(0.335, abs=0.01) and plan["stale_body_ok"] is False

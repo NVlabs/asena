@@ -16,7 +16,7 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("zmq")
 
-from capra.web.g1_real_viewer import StackClient  # noqa: E402
+from asena.web.g1_real_viewer import StackClient  # noqa: E402
 
 #: A localhost port with nothing bound — connect() succeeds (ZMQ connects
 #: lazily) and recv blocks until RCVTIMEO, exactly like the dead supervisor.
@@ -54,7 +54,7 @@ def test_operator_commands_ignore_the_backoff():
     # And the poll set must be REAL names the deck sends — the first version
     # guarded "list"/"log", which exist nowhere, so the 5 s status poll still
     # took the 20 s path and the queue came straight back.
-    from capra.web.g1_real_viewer import _STACK_ACTIONS
+    from asena.web.g1_real_viewer import _STACK_ACTIONS
     for a in StackClient._POLL_ACTIONS:
         assert a in _STACK_ACTIONS, f"poll action '{a}' is not a deck action"
     assert "status" in StackClient._POLL_ACTIONS, "the 5 s poll is 'status'"

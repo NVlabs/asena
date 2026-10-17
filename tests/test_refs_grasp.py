@@ -460,7 +460,6 @@ def test_no_just_invocation_writes_a_recipe_argument_in_the_named_spelling():
     for must in (
         "`just groot-oak-up stereo`",
         "`just groot-up none`",
-        "`just groot-agent-jail-probe bash`",
     ):
         assert must in c, must
     assert "`just groot-up none`" in texts["CLAUDE.md"]
@@ -496,7 +495,7 @@ def test_the_jail_self_test_names_what_step_9_checks():
     assert phrase in _flat(_section(c, "**The first grasp session, in order.**", "2. The head camera calibration"))
     b4 = _flat(_section(c, "4b. For a grasp task", "5. Open the deck's"))
     assert "`just groot-grippers`" in b4 and "`yam_gripper_server` unit and timer" in b4
-    assert "`90-capra-grippers.rules`" in b4
+    assert "`90-asena-grippers.rules`" in b4
 
 
 def test_the_drive_down_row_is_in_every_stop_table():
@@ -522,8 +521,8 @@ def test_the_cookbook_expects_what_the_thors_device_unit_serves():
     """The Thor's device unit passes the twin flags (stack_supervisor), which add the twin's tools
     and relabel the toolset `raw+twin`. The expectation is built here with the unit's own config,
     not typed."""
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_toolbox, tool_names
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_toolbox, tool_names
 
     sup = (REPO / "backends/g1_real/stack_supervisor.py").read_text()
     unit = sup[sup.index('"device": {') :][:900]

@@ -17,8 +17,8 @@
 #
 # Idempotent. Revert with: git checkout scripts/setup_env.sh
 set -euo pipefail
-F="${1:-${CAPRA_SONIC_DEPLOY:-${CAPRA_HOME:-/home/unitree/capra}/g1_deploy}/scripts/setup_env.sh}"
-MARK="capra-ros-dds-filter"
+F="${1:-${ASENA_SONIC_DEPLOY:-${ASENA_HOME:-/home/unitree/asena}/g1_deploy}/scripts/setup_env.sh}"
+MARK="asena-ros-dds-filter"
 
 grep -q "$MARK" "$F" && { echo "  already patched: $F"; exit 0; }
 

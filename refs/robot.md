@@ -72,10 +72,10 @@ this posture gains almost nothing over the arms-down posture. For a door, plan w
   still. A person approves it like any motion.
 
 ### Design a motion fast (hand targets to a validated trajectory, about 30 ms)
-You can import `capra.device.upper_body` in your Python. The repository root is on
+You can import `asena.device.upper_body` in your Python. The repository root is on
 `PYTHONPATH`:
 ```python
-from capra.device import upper_body as ub
+from asena.device import upper_body as ub
 q_now = <the 17 measured joints, SONIC order — read them first>
 sol  = ub.solve_hands({"right": [0.40, -0.15, 0.9418]}, q_now)          # wrist target(s), metres
 traj = ub.trajectory_between(q_now, sol["q"], duration_s=2.5, hold_s=1.0, back=True,
@@ -368,7 +368,7 @@ ub.hand_positions(q17)                                                  # where 
   `refs/robot/motions/`. Its README lists the motions: the six gestures as timed motions,
   a wave that played on the robot, the yes and no answers, and `present_right`.
   `present_right` is the hand-off that ends AT its hand-off pose ("Grasp (v1)"). Your own
-  motions go in `<workspace>/motions/` (`capra.device.upper_body.save_motion`). The platform
+  motions go in `<workspace>/motions/` (`asena.device.upper_body.save_motion`). The platform
   finds them by name too.
 - Do NOT redesign, render or record for a repeat. The motion passed validation at save time,
   and the platform re-validates it at replay. The tool result now reports the landing: the
@@ -399,7 +399,7 @@ ub.hand_positions(q17)                                                  # where 
   inward, not a larger elbow angle. Renders and validated vectors are in
   `refs/robot/poses/README.md`.
 - Between motions, your arms are NOT at the neutral of this process. Two sessions of
-  measurement gave the idle pose of SONIC (`capra.device.upper_body.SONIC_IDLE`). The
+  measurement gave the idle pose of SONIC (`asena.device.upper_body.SONIC_IDLE`). The
   shoulders are vertical (pitch about 0), rolled out 0.27 and yawed inward 0.55. The elbows
   are at 1.04 to 1.06. The wrists are turned. The waist pitch is 0.14. Your hands hang 6 cm
   to 9 cm IN FRONT of the hip centres, and 19 cm out to each side. The fingers point

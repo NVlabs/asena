@@ -125,7 +125,7 @@ NEIGHBOUR_ABOVE_M = 0.015
 NEIGHBOUR_TOP_M = 0.03
 EDGE_YAWS_DEG = (0.0, 10.0, 20.0, 30.0, 45.0, 60.0, 75.0, 90.0, -10.0, -20.0)
 SIDE_THETAS_DEG = (0.0, 20.0, 40.0, 60.0, 80.0, 100.0, -20.0, -40.0)
-PROTOCOL = "capra.grasp_proposals/1"
+PROTOCOL = "asena.grasp_proposals/1"
 
 
 class EdgeError(ValueError):
@@ -828,25 +828,25 @@ def screen(
 
 def graspgenx_settings(env=None) -> dict:
     """Where GraspGenX is, from the environment (each with a default: the Mac's location first,
-    then the Thor's staged location under $CAPRA_HOME, default /home/unitree/capra):
+    then the Thor's staged location under $ASENA_HOME, default /home/unitree/asena):
 
-      CAPRA_GGX_SERVER   tcp://host:port of a running graspgenx_server.py (never port 5556: the
+      ASENA_GGX_SERVER   tcp://host:port of a running graspgenx_server.py (never port 5556: the
                          SONIC drive's). Set: the server is asked and no interpreter is started.
-      CAPRA_GGX_PYTHON   the GraspGenX venv's python (runs ggx_propose.py).
-                         Mac ~/.capra/venvs/graspgenx/bin/python,
-                         Thor $CAPRA_HOME/.venv_graspgenx/bin/python
-      CAPRA_GGX_ASSETS   the directory that holds x_grippers/<gripper>/ (GraspGenX's assets_dir).
-                         ~/.capra/weights/graspgenx/custom_grippers on the Mac and, as
+      ASENA_GGX_PYTHON   the GraspGenX venv's python (runs ggx_propose.py).
+                         Mac ~/.asena/venvs/graspgenx/bin/python,
+                         Thor $ASENA_HOME/.venv_graspgenx/bin/python
+      ASENA_GGX_ASSETS   the directory that holds x_grippers/<gripper>/ (GraspGenX's assets_dir).
+                         ~/.asena/weights/graspgenx/custom_grippers on the Mac and, as
                          scripts/g1/install_grasp_thor.sh leaves it, on the Thor; else
-                         $CAPRA_HOME/graspgenx/weights/custom_grippers
-      CAPRA_GGX_GRIPPER  the gripper's name there (default yam_finray)
-      CAPRA_GGX_TIMEOUT  seconds to wait for one answer (default 300)
+                         $ASENA_HOME/graspgenx/weights/custom_grippers
+      ASENA_GGX_GRIPPER  the gripper's name there (default yam_finray)
+      ASENA_GGX_TIMEOUT  seconds to wait for one answer (default 300)
 
     Returns {server, python (a path that exists, or None), assets, gripper, timeout_s}. Raises
     GraspGenXUnavailable for a timeout that is not a number."""
     env = os.environ if env is None else env
     home = Path(env.get("HOME", str(Path.home())))
-    capra_home = Path(env.get("CAPRA_HOME") or "/home/unitree/capra")
+    asena_home = Path(env.get("ASENA_HOME") or "/home/unitree/asena")
 
     def first(name, *defaults):
         if env.get(name):
@@ -854,29 +854,29 @@ def graspgenx_settings(env=None) -> dict:
         return next((p for p in defaults if p.exists()), None)
 
     python = first(
-        "CAPRA_GGX_PYTHON",
-        home / ".capra/venvs/graspgenx/bin/python",
-        capra_home / ".venv_graspgenx/bin/python",
+        "ASENA_GGX_PYTHON",
+        home / ".asena/venvs/graspgenx/bin/python",
+        asena_home / ".venv_graspgenx/bin/python",
     )
     assets = first(
-        "CAPRA_GGX_ASSETS",
-        home / ".capra/weights/graspgenx/custom_grippers",
-        capra_home / "graspgenx/weights/custom_grippers",
+        "ASENA_GGX_ASSETS",
+        home / ".asena/weights/graspgenx/custom_grippers",
+        asena_home / "graspgenx/weights/custom_grippers",
     )
-    timeout = env.get("CAPRA_GGX_TIMEOUT") or 300.0
+    timeout = env.get("ASENA_GGX_TIMEOUT") or 300.0
     try:
         timeout = float(timeout)
         if not (math.isfinite(timeout) and timeout > 0):
             raise ValueError
     except ValueError:
         raise GraspGenXUnavailable(
-            f"CAPRA_GGX_TIMEOUT={timeout!r} is not a number of seconds above 0"
+            f"ASENA_GGX_TIMEOUT={timeout!r} is not a number of seconds above 0"
         ) from None
     return {
-        "server": env.get("CAPRA_GGX_SERVER") or None,
+        "server": env.get("ASENA_GGX_SERVER") or None,
         "python": python,
         "assets": assets,
-        "gripper": env.get("CAPRA_GGX_GRIPPER") or yg.NAME,
+        "gripper": env.get("ASENA_GGX_GRIPPER") or yg.NAME,
         "timeout_s": timeout,
     }
 
@@ -889,7 +889,7 @@ def _ask_server(addr: str, points: np.ndarray, timeout_s: float, num_grasps: int
         import msgpack
         import zmq
     except ImportError as exc:
-        raise GraspGenXUnavailable(f"CAPRA_GGX_SERVER is set but {exc.name} is not installed here")
+        raise GraspGenXUnavailable(f"ASENA_GGX_SERVER is set but {exc.name} is not installed here")
 
     def enc(o):
         if isinstance(o, np.ndarray):
@@ -977,12 +977,12 @@ def propose_graspgenx(
     """Every proposal GraspGenX makes for one object's points (N, 3, torso_link, metres), with
     their scores, unsorted and unfiltered: {grasps (K, 4, 4), scores (K,), tags (K,), meta}.
 
-    THE FILE PROTOCOL (capra.grasp_proposals/1), when no server is set. Written into work_dir:
+    THE FILE PROTOCOL (asena.grasp_proposals/1), when no server is set. Written into work_dir:
       ggx_request.json  {"protocol", "cloud": <.npz with `points` (N, 3) float32>, "gripper":
                         "yam_finray", "assets_dir", "planner", "num_grasps", "seed",
                         "max_points", "out": <.npz>}
       ggx_cloud.npz     points
-    then  <CAPRA_GGX_PYTHON> ggx_propose.py --request ggx_request.json  writes
+    then  <ASENA_GGX_PYTHON> ggx_propose.py --request ggx_request.json  writes
       ggx_grasps.npz    grasps (K, 4, 4) float32: the pose of the gripper's base frame G in the
                         cloud's frame (+Z approach, +X closing; yam_graspgenx's docstring),
                         scores (K,) float32 in 0..1, tags (K,) "diff" | "obb", and `reply`, a JSON
@@ -1013,12 +1013,12 @@ def propose_graspgenx(
         return {"grasps": grasps, "scores": scores, "tags": tags, "meta": meta}
     if s["python"] is None or not Path(s["python"]).exists():
         raise GraspGenXUnavailable(
-            "no GraspGenX interpreter: set CAPRA_GGX_PYTHON (or CAPRA_GGX_SERVER) — looked for "
-            "~/.capra/venvs/graspgenx/bin/python and $CAPRA_HOME/.venv_graspgenx/bin/python"
+            "no GraspGenX interpreter: set ASENA_GGX_PYTHON (or ASENA_GGX_SERVER) — looked for "
+            "~/.asena/venvs/graspgenx/bin/python and $ASENA_HOME/.venv_graspgenx/bin/python"
         )
     if s["assets"] is None:
         raise GraspGenXUnavailable(
-            "no GraspGenX assets directory: set CAPRA_GGX_ASSETS to the directory that holds "
+            "no GraspGenX assets directory: set ASENA_GGX_ASSETS to the directory that holds "
             "x_grippers/ (yam_graspgenx.py --out <it> writes the gripper there)"
         )
     work = Path(work_dir)

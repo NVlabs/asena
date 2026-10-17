@@ -28,9 +28,9 @@ x, y and heading of `raw_pose()`. So nothing that you send back needs a
 conversion.
 
 For geometry, you can prefer a right-handed, z-up copy: `raw_scan(frame="flu")`
-and the `flu` block of `raw_pose()`. `capra.twin` works in that frame. The
+and the `flu` block of `raw_pose()`. `asena.twin` works in that frame. The
 way back is one sign change. A goal in map coordinates is `(x, -y_flu)`
-(`capra.twin.geometry.to_map_xy`). A heading is `-heading_flu`.
+(`asena.twin.geometry.to_map_xy`). A heading is `-heading_flu`.
 
 If you mix the two frames, you mirror the world.
 
@@ -87,7 +87,7 @@ your chest**, not of the room.
 - **Scene boxes stay in the BODY frame**, whichever frame your targets are
   in. The room does not turn with your waist. To put a torso point into a
   scene, or a scene point into the torso frame, use `torso_frame(q_now)`
-  from `capra.device.upper_body`. It gives `pos` and `R`. `pos` is the
+  from `asena.device.upper_body`. It gives `pos` and `R`. `pos` is the
   torso origin in the body frame. The columns of `R` are the axes of the
   torso in the body frame. Forward: `body = pos + R @ torso`. Back: `torso = R.T @ (body - pos)`.
   Use the MEASURED `q_now`: the waist that you hold is part of the

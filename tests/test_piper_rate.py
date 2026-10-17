@@ -26,5 +26,5 @@ def test_piper_output_is_resampled_to_the_wire_rate() -> None:
 def test_the_speed_is_no_longer_compensating_for_the_bug() -> None:
     """0.8 was tuned by ear UNDER the rate bug, to fix the tempo half of it.
     With the rate corrected, 0.8 is just 25 % rushed."""
-    assert 'CAPRA_PIPER_SPEED", "1.0"' in SRC
+    assert 'ASENA_PIPER_SPEED", "1.0"' in SRC
     assert '"voice": "ryan", "speed": 1.0' in SRC

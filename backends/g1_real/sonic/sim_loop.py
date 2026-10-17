@@ -35,7 +35,7 @@ real controller wired to the twin (twin_guard.py).
 
 Run from the GR00T repo root in .venv_sim (see the Thor's `sim_loop` unit in
 stack_supervisor.py; `just groot-twin-up` starts it):
-    .venv_sim/bin/python <this file> [--socket ipc:///tmp/capra-simloop.sock]
+    .venv_sim/bin/python <this file> [--socket ipc:///tmp/asena-simloop.sock]
         [--robot-scene <xml>] [--domain-id N]
 """
 
@@ -179,7 +179,7 @@ def _reset_body(env, name: str, pos, quat) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--socket", default="ipc:///tmp/capra-simloop.sock")
+    ap.add_argument("--socket", default="ipc:///tmp/asena-simloop.sock")
     ap.add_argument(
         "--env-name", default=None, help="override SimLoopConfig.env_name (default: upstream's)"
     )

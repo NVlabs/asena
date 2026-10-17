@@ -169,7 +169,7 @@ def test_a_walked_nudge_needs_no_turn_branch():
 
 def test_deck_passes_turn_deg_through_the_go_button():
     deck = (Path(__file__).resolve().parents[1]
-            / "capra/web/static/g1_agent_deck.html").read_text()
+            / "asena/web/static/g1_agent_deck.html").read_text()
     i = deck.index("async function go()")
     body = deck[i:deck.index("\n}", i)]
     assert "turn_deg: p.turn_deg || 0" in body

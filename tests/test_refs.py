@@ -84,18 +84,18 @@ def test_refs_does_carry_the_safety_facts():
 #: model and its calibration loader, whose reasons head_look and
 #: point_to_3d pass on verbatim
 PLATFORM_PROSE_FILES = (
-    "capra/device/tools.py",
-    "capra/device/head_view.py",
-    "capra/sensors/oak_geometry.py",
-    "capra/sensors/head_oak_calib.py",
-    "capra/device/client.py",  # Robot's docstrings: the agent's code reads them
+    "asena/device/tools.py",
+    "asena/device/head_view.py",
+    "asena/sensors/oak_geometry.py",
+    "asena/sensors/head_oak_calib.py",
+    "asena/device/client.py",  # Robot's docstrings: the agent's code reads them
 )
 
 #: the parts of a module the agent reads when the rest is the harness's:
 #: the device server's /raw/oak* replies, which Robot.raw_oak* raise
 #: word for word as DeviceError
 PLATFORM_PROSE_PARTS = {
-    "capra/device/server.py": ("_ask", "_OAK_DEPTH_NOTE", "_raw_oak"),
+    "asena/device/server.py": ("_ask", "_OAK_DEPTH_NOTE", "_raw_oak"),
 }
 
 
@@ -234,14 +234,14 @@ def test_the_sync_source_parser_actually_matches_the_recipes():
     just = (REFS.parent / "just/g1-real.just").read_text()
     srcs = _rsync_sources(just)
     assert len(srcs) >= 4, f"the parser sees only {srcs} — it is not parsing"
-    assert any(s.startswith("capra/") for s in srcs)
+    assert any(s.startswith("asena/") for s in srcs)
     assert any(s.startswith("refs/") for s in srcs)
 
 
 #: what a groot recipe is ALLOWED to rsync to the robot. An allow-list,
 #: not a denylist: a first version rejected three exact strings, so any OTHER way
 #: of writing the root sailed through.
-_SYNC_ALLOWED = ("capra/", "backends/", "refs/", "scripts/")
+_SYNC_ALLOWED = ("asena/", "backends/", "refs/", "scripts/")
 
 # The ONE thing outside the repo that may reach the Thor, and only as this exact path: the
 # promoted catalog. Exact match, not a prefix: logbook/ itself — laps.jsonl, the scoreboard, the

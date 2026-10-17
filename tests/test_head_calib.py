@@ -16,7 +16,7 @@ cv2 = pytest.importorskip("cv2")
 pytest.importorskip("scipy")
 from scipy.spatial.transform import Rotation  # noqa: E402
 
-from capra.sensors.oak import OAK_DIST  # noqa: E402
+from asena.sensors.oak import OAK_DIST  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backends/g1_real/head_calib"))

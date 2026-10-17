@@ -21,7 +21,7 @@
 # library looks tidy and silently fails to load. `thirdparty/` is gitignored,
 # so build output never reaches the repo.
 #
-# CHECKOUTS go OUTSIDE that tree, to $CAPRA_HOME/build/theta-src/, for two reasons:
+# CHECKOUTS go OUTSIDE that tree, to $ASENA_HOME/build/theta-src/, for two reasons:
 # `backends/g1_real/` is rsync'd from the Mac on every `just groot-sync`, so two
 # full git checkouts sitting in it would be dragged through every sync; and it
 # keeps our sources next to the other things we build on this robot instead of
@@ -39,7 +39,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 THIRD="$HERE/thirdparty"
 PREFIX="$THIRD/theta-install"
 PLUGDIR="$THIRD/gst-plugins"
-SRC="${THETA_SRC:-${CAPRA_HOME:-/home/unitree/capra}/build/theta-src}"
+SRC="${THETA_SRC:-${ASENA_HOME:-/home/unitree/asena}/build/theta-src}"
 
 [ "${1:-}" = "--clean" ] && rm -rf "$PREFIX" "$PLUGDIR" "$SRC"
 mkdir -p "$PREFIX" "$PLUGDIR" "$SRC"

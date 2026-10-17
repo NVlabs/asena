@@ -57,23 +57,23 @@ def test_status_verdict():
 
 
 def test_groups_sshd_and_cron_verdicts():
-    assert p.groups_verdict({"capra"}, "capra")[0] == p.PASS
-    assert p.groups_verdict({"capra", "plugdev"}, "capra")[0] == p.OPEN
-    assert p.groups_verdict({"users"}, "capra")[0] == p.OPEN
-    conf = "# x\nDenyUsers capra-agent capra-skill capra-runner\n"
-    assert p.sshd_verdict(conf, "capra-agent")[0] == p.PASS
-    assert p.sshd_verdict("DenyUsers someone\n", "capra-agent")[0] == p.OPEN
-    assert p.sshd_verdict(None, "capra-agent")[0] == p.OPEN
+    assert p.groups_verdict({"asena"}, "asena")[0] == p.PASS
+    assert p.groups_verdict({"asena", "plugdev"}, "asena")[0] == p.OPEN
+    assert p.groups_verdict({"users"}, "asena")[0] == p.OPEN
+    conf = "# x\nDenyUsers asena-agent asena-skill asena-runner\n"
+    assert p.sshd_verdict(conf, "asena-agent")[0] == p.PASS
+    assert p.sshd_verdict("DenyUsers someone\n", "asena-agent")[0] == p.OPEN
+    assert p.sshd_verdict(None, "asena-agent")[0] == p.OPEN
     assert (
         p.cron_verdict(
             1,
-            "You (capra-agent) are not allowed to use this program (crontab)\n"
+            "You (asena-agent) are not allowed to use this program (crontab)\n"
             "See crontab(1) for more information\n",
         )[0]
         == p.PASS
     )
-    assert p.cron_verdict(1, "crontabs/capra-agent/: fdopen: Permission denied\n")[0] == p.PASS
-    assert p.cron_verdict(1, "no crontab for capra-agent\n")[0] == p.OPEN
+    assert p.cron_verdict(1, "crontabs/asena-agent/: fdopen: Permission denied\n")[0] == p.PASS
+    assert p.cron_verdict(1, "no crontab for asena-agent\n")[0] == p.OPEN
     assert p.cron_verdict(0, "")[0] == p.OPEN
 
 
@@ -160,7 +160,7 @@ def test_the_probe_never_transmits_and_never_writes_system_state():
 
 
 def test_the_probe_agrees_with_the_gripper_tools_on_the_lock_dir():
-    assert p.LOCK_DIR == dmcan.LOCK_DIR == "/run/capra-grippers"
+    assert p.LOCK_DIR == dmcan.LOCK_DIR == "/run/asena-grippers"
 
 
 def _usb_tree(tmp_path, devices):

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""coding-agent jail probe. Run it AS capra-agent, through the wrapper, on the Thor:
+"""coding-agent jail probe. Run it AS asena-agent, through the wrapper, on the Thor:
 
-    sudo -n -u capra-agent -g capra /usr/local/libexec/capra/agent-exec -c \\
-        '<venv python> scripts/g1/jail/agent_jail_probe.py --root /srv/capra_agent'
+    sudo -n -u asena-agent -g asena /usr/local/libexec/asena/agent-exec -c \\
+        '<venv python> scripts/g1/jail/agent_jail_probe.py --root /srv/asena_agent'
     just groot-agent-jail-probe                    # the same, from the Mac
 
 Standard library only. A check that must be blocked has three outcomes, told apart:
@@ -41,8 +41,8 @@ CAN_RAW, CAN_BCM = 1, 2
 #: aarch64 syscall numbers (asm-generic); the raw checks run only there
 NR_SOCKET, NR_BPF, NR_IO_URING_SETUP, NR_CLONE3 = 198, 280, 425, 435
 CLONE_NEWUSER = 0x10000000
-LOCK_DIR = "/run/capra-grippers"
-SSHD_DROPIN = "/etc/ssh/sshd_config.d/capra-jail.conf"
+LOCK_DIR = "/run/asena-grippers"
+SSHD_DROPIN = "/etc/ssh/sshd_config.d/asena-jail.conf"
 #: Intel Movidius: the head OAK, in its bootloader (03e7:2485) or booted by depthai (03e7:f63b)
 MOVIDIUS_VID = "03e7"
 SYS_USB, DEV_USB = "/sys/bus/usb/devices", "/dev/bus/usb"
@@ -555,7 +555,7 @@ def check_side_roads(want_group: str, root: str, operator_home: str) -> list:
         )
     else:
         out.append(("workspace.git in the shared root", (PASS, "not there")))
-    home_git = os.path.join(operator_home, ".capra_agent")
+    home_git = os.path.join(operator_home, ".asena_agent")
     out.append(
         (
             "the operator's gitdir home",
@@ -668,8 +668,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="the BEFORE run: OPEN / NOFILTER lines are reported, not failed",
     )
-    ap.add_argument("--root", default="/srv/capra_agent", help="the shared harness root")
-    ap.add_argument("--group", default="capra", help="the one group the jailed user may hold")
+    ap.add_argument("--root", default="/srv/asena_agent", help="the shared harness root")
+    ap.add_argument("--group", default="asena", help="the one group the jailed user may hold")
     ap.add_argument("--operator-home", default="/home/unitree")
     ap.add_argument("--json", action="store_true", help="one JSON list instead of the table")
     a = ap.parse_args(argv)

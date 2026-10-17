@@ -6,7 +6,7 @@ from the GR00T-WholeBodyControl project (`github.com/NVlabs/GR00T-WholeBodyContr
 `gear_sonic_deploy` part). The native path has fewer components than the container path. See "Why
 not Docker" below.
 
-The deploy tree on the Thor is `$CAPRA_SONIC_DEPLOY` (default `$CAPRA_HOME/g1_deploy`).
+The deploy tree on the Thor is `$ASENA_SONIC_DEPLOY` (default `$ASENA_HOME/g1_deploy`).
 
 ---
 
@@ -16,7 +16,7 @@ If the deploy tree already exists and builds, go to "Build".
 
 ### 1. Your own checkout
 
-Clone a SONIC deploy tree to `$CAPRA_SONIC_DEPLOY`. It must build the binary
+Clone a SONIC deploy tree to `$ASENA_SONIC_DEPLOY`. It must build the binary
 `g1_deploy_onnx_ref` (see "Wire formats" below for the other binary, `g1_deploy`).
 
 **The checkout must be your own.** `deploy.sh` rebuilds on every launch and writes into `target/`.
@@ -26,11 +26,11 @@ If two people share one tree, they overwrite each other's binaries.
 
 The clone does not contain the policy weights, and this repo does not either. Get the ONNX pair
 (`model_step_100000_encoder.onnx`, `model_step_100000_decoder.onnx`) from the source of your SONIC
-policy, and put it in a directory on the Thor. Then copy it into the tree, with `CAPRA_SONIC_SRC` set
+policy, and put it in a directory on the Thor. Then copy it into the tree, with `ASENA_SONIC_SRC` set
 to that directory:
 
 ```bash
-CAPRA_SONIC_SRC=<dir> just groot-sonic-mirror
+ASENA_SONIC_SRC=<dir> just groot-sonic-mirror
 ```
 
 These five paths are necessary. The preflight checks all five:
@@ -134,7 +134,7 @@ of SONIC (the `O` key) stays within reach, and no program can start a second wri
 `just groot-sonic-cmd` prints the launch line. It has this shape:
 
 ```bash
-cd $CAPRA_SONIC_DEPLOY
+cd $ASENA_SONIC_DEPLOY
 bash deploy.sh real \
   --cp policy/sonic_release_3pt_heading_thor-20260416_052919/exported/model_step_100000 \
   --obs-config policy/token/three_mode/observation_config_heading.yaml \

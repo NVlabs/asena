@@ -1,4 +1,4 @@
-"""`capra.nav` must stay extractable (docs/G1_PLANNER.md).
+"""`asena.nav` must stay extractable (docs/G1_PLANNER.md).
 
 The claim worth defending is that this planner runs from `(N,3) points plus an
 SE(2) pose` with numpy and nothing else — no ROS, no colcon, no workstation.
@@ -18,7 +18,7 @@ import pathlib
 
 import pytest
 
-_NAV = pathlib.Path("capra/nav")
+_NAV = pathlib.Path("asena/nav")
 
 #: Third-party imports the planner may use. Deliberately tiny.
 ALLOWED_THIRD_PARTY = {"numpy"}
@@ -30,7 +30,7 @@ ALLOWED_THIRD_PARTY = {"numpy"}
 LAZY_ONLY = {"mcap", "mcap_ros2",
              # scipy: morphology/labelling for the global router + frontier
              # extraction — function-local imports, so pure-geometry
-             # consumers of capra.nav never pay for it
+             # consumers of asena.nav never pay for it
              "scipy"}
 
 _STDLIB = {
@@ -64,21 +64,21 @@ def _imports(path: pathlib.Path, module_scope_only: bool = False):
 def test_no_module_imports_outside_the_package(path):
     """The whole claim in one assertion."""
     for mod, _ in _imports(path):
-        if mod == "capra":
-            continue                      # capra.nav.* — checked below
+        if mod == "asena":
+            continue                      # asena.nav.* — checked below
         assert (mod in _STDLIB or mod in ALLOWED_THIRD_PARTY
                 or mod in LAZY_ONLY), f"{path.name} imports {mod!r}"
 
 
 @pytest.mark.parametrize("path", _modules(), ids=lambda p: p.name)
-def test_capra_imports_stay_inside_capra_nav(path):
-    """`from capra.agent import ...` would tie the planner to the agent
+def test_asena_imports_stay_inside_asena_nav(path):
+    """`from asena.agent import ...` would tie the planner to the agent
     runtime and end the extraction story quietly."""
     src = path.read_text()
     for line in src.splitlines():
         line = line.strip()
-        if line.startswith(("from capra", "import capra")):
-            assert "capra.nav" in line, f"{path.name}: {line}"
+        if line.startswith(("from asena", "import asena")):
+            assert "asena.nav" in line, f"{path.name}: {line}"
 
 
 @pytest.mark.parametrize("path", _modules(), ids=lambda p: p.name)
@@ -96,7 +96,7 @@ def test_numpy_is_the_only_third_party_dependency():
     found = set()
     for path in _modules():
         for mod, _ in _imports(path):
-            if mod not in _STDLIB and mod != "capra" and mod not in LAZY_ONLY:
+            if mod not in _STDLIB and mod != "asena" and mod not in LAZY_ONLY:
                 found.add(mod)
     assert found == ALLOWED_THIRD_PARTY, f"third-party deps: {sorted(found)}"
 
@@ -104,12 +104,12 @@ def test_numpy_is_the_only_third_party_dependency():
 def test_the_public_api_actually_imports():
     """A package whose __init__ raises is not extractable whatever its imports
     say."""
-    import capra.nav as nav
+    import asena.nav as nav
     for name in nav.__all__:
         assert hasattr(nav, name), f"__all__ names {name}, which is absent"
 
 
 def test_the_two_entry_points_are_exported():
-    import capra.nav as nav
+    import asena.nav as nav
     assert callable(nav.plan_to_goal)
     assert callable(nav.repair_trajectory)

@@ -23,7 +23,7 @@ The sidecars of the stack and the tools of the operator:
 | `mode_check.py` | Derives the mode (`down`, `platform`, `coding_agent`, `MIXED`) from what runs. `just groot-mode` and the deck's MODE pill read it |
 | `deploy_check.py`, `stamp_sync.py` | The deployment evidence: whether the Thor runs this checkout and whether the processes restarted after the sync (`just groot-drift`) |
 | `drive_ctl.py` | The deck's ARM, START, STOP and HALT buttons, typed from a terminal on the Thor, with the gate token that a person holds |
-| `thor_agent_jail.sh`, `jail/` | The agent jail: the jailed users, the seccomp exec wrapper (`jail/capra_agent_exec.c`), the egress firewall and the shared root `/srv/capra_agent` (sudo, one time). `jail/agent_jail_probe.py` is the hostile probe (`just groot-agent-jail-probe`) |
+| `thor_agent_jail.sh`, `jail/` | The agent jail: the jailed users, the seccomp exec wrapper (`jail/asena_agent_exec.c`), the egress firewall and the shared root `/srv/asena_agent` (sudo, one time). `jail/agent_jail_probe.py` is the hostile probe (`just groot-agent-jail-probe`) |
 | `flight_recorder.py` | The bag recorder behind the deck's REC button |
 | `stt_service.py`, `mic_capture.py` | Speech to text (the `stt` unit) and the microphone capture behind the `listen` tool |
 | `net_status.py`, `wire_check.py`, `camera_check.py`, `map_health.py`, `slam_pose_watch.py`, `slam_reset.py`, `rerun_deck.py` | Diagnostics and tools that the recipes run |

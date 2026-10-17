@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from capra.device import upper_body as ub
+from asena.device import upper_body as ub
 
 REPO = Path(__file__).resolve().parents[2]
 MODEL = REPO / ub.DEFAULT_MODEL

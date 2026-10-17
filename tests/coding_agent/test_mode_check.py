@@ -79,9 +79,9 @@ def test_the_host_defaults_to_the_thor_ip_variable(monkeypatch):
     seen = []
     monkeypatch.setattr(mc, "check", lambda host: seen.append(host) or mc.derive(None, None, None))
     monkeypatch.setattr(sys, "argv", ["mode_check"])
-    monkeypatch.setenv("CAPRA_THOR_IP", "10.0.0.7")
+    monkeypatch.setenv("ASENA_THOR_IP", "10.0.0.7")
     assert mc.main() == 0
-    monkeypatch.delenv("CAPRA_THOR_IP")
+    monkeypatch.delenv("ASENA_THOR_IP")
     assert mc.main() == 0
     assert seen == ["10.0.0.7", "192.168.123.166"]
 

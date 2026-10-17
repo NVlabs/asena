@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from capra.nav.slam_frame import flu_pose, flu_pts
+from asena.nav.slam_frame import flu_pose, flu_pts
 
 _SRC = Path("backends/g1_real/slam/frame_norm.py")
 

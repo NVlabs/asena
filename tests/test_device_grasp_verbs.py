@@ -40,14 +40,14 @@ sys.path.insert(0, str(REPO / "backends/g1_mujoco"))
 sys.path.insert(0, str(REPO / "backends/g1_real/grippers"))
 sys.path.insert(0, str(REPO / "tests/device"))
 
-from capra.device import tools as dt  # noqa: E402
-from capra.device import upper_body as ub  # noqa: E402
-from capra.device.config import DeviceConfig  # noqa: E402
-from capra.device.server import build_toolbox, tool_names  # noqa: E402
-from capra.device.tap import WireTap  # noqa: E402
-from capra.device.tools import GRIP_TOOLS, HEAD_TOOLS, LANE_TOOLS, TWIN_TOOLS, Toolbox  # noqa: E402
+from asena.device import tools as dt  # noqa: E402
+from asena.device import upper_body as ub  # noqa: E402
+from asena.device.config import DeviceConfig  # noqa: E402
+from asena.device.server import build_toolbox, tool_names  # noqa: E402
+from asena.device.tap import WireTap  # noqa: E402
+from asena.device.tools import GRIP_TOOLS, HEAD_TOOLS, LANE_TOOLS, TWIN_TOOLS, Toolbox  # noqa: E402
 
-#: the config's default wires (capra/device/config.py): both sides configured, the right service
+#: the config's default wires (asena/device/config.py): both sides configured, the right service
 #: the one that runs in v1
 RIGHT_WIRE = "tcp://127.0.0.1:5576"
 LEFT_WIRE = "tcp://127.0.0.1:5578"
@@ -73,7 +73,7 @@ def test_gripper_rides_the_rawnav_lane_only_with_a_right_gripper_wire():
     assert len(no_oak) == 12 and GRIP_TOOLS <= no_oak and not no_oak & HEAD_TOOLS
     # no gripper wire at all: no gripper tool, rather than one that could never answer, and no
     # grasp lane; either side's wire serves both
-    from capra.device.tools import GRASP_TOOLS
+    from asena.device.tools import GRASP_TOOLS
 
     for wires in ((("right", ""),), (), {"right": "", "left": ""}):
         served = _served(toolset="raw", gripper_wires=wires)
@@ -127,8 +127,8 @@ def test_the_device_bounds_are_the_facades_and_the_join_is_tighter_than_the_belt
     assert (dt.SIDESTEP_MIN_M, dt.SIDESTEP_MAX_M) == (0.12, 0.30)
     assert dt.STAGE_JOIN_TOL_RAD == 0.02 < ub.START_TOL_RAD == NF.STAGE_JOIN_TOL_RAD == 0.3
     # the carry's reach ahead: the planner's own radius, mirrored
-    # from capra/nav/map/footprint.py the way the facade imports it
-    fp = importlib.import_module("capra.nav.map.footprint")
+    # from asena/nav/map/footprint.py the way the facade imports it
+    fp = importlib.import_module("asena.nav.map.footprint")
     nf = importlib.import_module("nav_facade")
     assert dt.CARRY_FORWARD_MAX_M == nf.AGENT_RADIUS_M == fp.AGENT_RADIUS_M == 0.35
     # a width the device lets through is one the service accepts: its open bounds with the
@@ -443,7 +443,7 @@ STOPPED_AT_REACH = "REACH 1/3 did not finish (stopped); the chain ended; gripper
 def model():
     """mujoco and the Menagerie G1 the YAM model is built from (run with --with mujoco)."""
     pytest.importorskip("mujoco")
-    from capra.device import robot_model
+    from asena.device import robot_model
 
     if not (REPO / robot_model.BASE).exists():
         pytest.skip("Menagerie G1 model not fetched")
@@ -918,8 +918,8 @@ def test_main_starts_the_tap_whenever_the_lane_serves_the_gripper(monkeypatch):
     import logging
     from types import SimpleNamespace
 
-    from capra.device import server as srv
-    from capra.device import tap as tapmod
+    from asena.device import server as srv
+    from asena.device import tap as tapmod
 
     seen: dict = {}
     lanes = {"lanes": frozenset()}
@@ -957,7 +957,7 @@ def test_main_starts_the_tap_whenever_the_lane_serves_the_gripper(monkeypatch):
 
     def run(*argv):
         seen.clear()
-        monkeypatch.setattr(sys, "argv", ["capra.device.server", *argv])
+        monkeypatch.setattr(sys, "argv", ["asena.device.server", *argv])
         srv.main()
         return seen.get("cfg"), seen.get("wires")
 
@@ -983,7 +983,7 @@ async def test_upper_body_stages_puts_the_grasp_line_on_the_reach_stage_only(mod
     card. tests/device/test_grasp_preview.py's harness: the raw arm with the head camera's
     frame and calibration, a person who declines at the first look."""
     gp = importlib.import_module("test_grasp_preview")  # skips without PIL
-    importlib.import_module("capra.sensors.head_oak_calib")._CACHE.clear()
+    importlib.import_module("asena.sensors.head_oak_calib")._CACHE.clear()
     sol = ub.solve_hands({"right": gp.REACH_BODY}, IDLE, model, anchor="grip")
     reach = ub.trajectory_between(IDLE, sol["q"], 3.0, via=sol.get("via"), model_xml=model)
     grip = ub.hand_frames(sol["q"], model, frame="torso")["right"]["grip"]

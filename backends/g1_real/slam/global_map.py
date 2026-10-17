@@ -96,8 +96,8 @@ class GlobalMap:
 
     #: Returns closer than this (horizontally) to the robot's own pose are
     #: the robot: the inverted head Mid-360 sees its shoulders and arms.
-    #: Same number as capra.nav.map.footprint.SELF_RADIUS_M (kept local: this
-    #: module runs in the Thor's ROS venv, which does not import capra); a
+    #: Same number as asena.nav.map.footprint.SELF_RADIUS_M (kept local: this
+    #: module runs in the Thor's ROS venv, which does not import asena); a
     #: test pins them equal. Measured on a standing robot with no
     #: filter: a closed 360° ring of saturated 1.0-1.3 m "structure" 0.14-
     #: 0.64 m from the pose, so its own cell was never free and the frontier

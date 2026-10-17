@@ -13,7 +13,7 @@ import pytest
 pytest.importorskip("mujoco")
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backends/g1_mujoco"))
-from capra.device import upper_body as ub  # noqa: E402
+from asena.device import upper_body as ub  # noqa: E402
 
 MODEL = REPO / ub.DEFAULT_MODEL
 pytestmark = pytest.mark.skipif(not MODEL.exists(), reason="Menagerie G1 model not fetched")

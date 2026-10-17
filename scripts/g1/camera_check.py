@@ -17,10 +17,10 @@ import time
 
 #: the same ssh alias the rest of the tooling uses (just/g1-real.just
 #: groot_host); a bare user@dns fails host-key verification
-HOST = os.environ.get("CAPRA_THOR_HOST", "thor")
-#: the runtime venv's python ON THE THOR (CAPRA_PY, as the recipes read it)
+HOST = os.environ.get("ASENA_THOR_HOST", "thor")
+#: the runtime venv's python ON THE THOR (ASENA_PY, as the recipes read it)
 THOR_PY = os.environ.get(
-    "CAPRA_PY", os.environ.get("CAPRA_HOME", "/home/unitree/capra") + "/.venv/bin/python")
+    "ASENA_PY", os.environ.get("ASENA_HOME", "/home/unitree/asena") + "/.venv/bin/python")
 PROBE = """
 import json, zmq
 c = zmq.Context.instance()

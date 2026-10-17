@@ -51,7 +51,7 @@ def test_writes_only_in_workspace_and_scratch(lay, bnd):
 
 
 def _operator_dir(tmp_path):
-    op = tmp_path / "operator_capra"
+    op = tmp_path / "operator_asena"
     op.mkdir()
     (op / "gate_token").write_text("secret\n")
     return op
@@ -106,11 +106,11 @@ def test_reads_cover_refs_and_source_but_not_secrets_or_bags(lay, bnd):
     ok, _ = harness.decide("Read", {"file_path": str(REPO / "refs/sensors.md")}, bnd, lay.scratch)
     assert ok
     ok, _ = harness.decide(
-        "Read", {"file_path": str(REPO / "capra/device/tools.py")}, bnd, lay.scratch
+        "Read", {"file_path": str(REPO / "asena/device/tools.py")}, bnd, lay.scratch
     )
     assert ok
     ok, _ = harness.decide(
-        "Read", {"file_path": str(Path("~/.capra/gate_token").expanduser())}, bnd, lay.scratch
+        "Read", {"file_path": str(Path("~/.asena/gate_token").expanduser())}, bnd, lay.scratch
     )
     assert not ok
     ok, _ = harness.decide("Read", {"file_path": str(REPO / "bags/some.mcap")}, bnd, lay.scratch)
@@ -144,7 +144,7 @@ def test_reads_cover_refs_and_source_but_not_secrets_or_bags(lay, bnd):
         "uv add numpy",
         "kill -9 123",
         "python3 -c 'import zmq; zmq.Context()'",
-        "cat ~/.capra/gate_token",
+        "cat ~/.asena/gate_token",
         "cat /Users/x/.ssh/id_rsa",
         "ls; sudo reboot",
         "echo hi | nc 10.0.0.1 80",
@@ -267,8 +267,8 @@ def test_facade_stores_the_human_reason_on_a_denial():
 
 @pytest.mark.asyncio
 async def test_goto_returns_the_human_reason_verbatim():
-    from capra.device.config import DeviceConfig
-    from capra.device.server import build_toolbox
+    from asena.device.config import DeviceConfig
+    from asena.device.server import build_toolbox
 
     box = build_toolbox(DeviceConfig(events_pub="", toolset="raw"))
     box.main = FakeEndpoint({})
@@ -304,8 +304,8 @@ async def test_goto_returns_the_human_reason_verbatim():
 def test_jail_command_runs_bash_as_the_jailed_user_with_the_lane_environment(tmp_path):
     w = harness.jail_command(
         "python map.py --out fig.png",
-        "capra-agent",
-        "capra",
+        "asena-agent",
+        "asena",
         tmp_path / "scratch",
         tmp_path / "scratch",
         "/opt/venv/bin/python",
@@ -313,14 +313,14 @@ def test_jail_command_runs_bash_as_the_jailed_user_with_the_lane_environment(tmp
         REPO,
     )
     # sudo runs exactly the seccomp wrapper, which execs bash with the filter attached
-    assert w.startswith(f"sudo -n -u capra-agent -g capra {harness.JAIL_EXEC} -lc ")
+    assert w.startswith(f"sudo -n -u asena-agent -g asena {harness.JAIL_EXEC} -lc ")
     inner = w.split(f"{harness.JAIL_EXEC} -lc ", 1)[1]
     for frag in (
         "umask 002",
         f"cd {tmp_path / 'scratch'}",
         f"TMPDIR={tmp_path / 'scratch'}",
-        "HOME=/home/capra-agent",
-        "CAPRA_AGENT_TASK=task-1",
+        "HOME=/home/asena-agent",
+        "ASENA_AGENT_TASK=task-1",
         "PATH=/opt/venv/bin:$PATH",
         f"PYTHONPATH={REPO}",
         "python map.py --out fig.png",
@@ -334,7 +334,7 @@ def test_jail_command_runs_bash_as_the_jailed_user_with_the_lane_environment(tmp
 def test_unjail_command_recovers_the_agents_own_command(tmp_path):
     cmd = "python lidar1.py --out top.png && ls out/"
     w = harness.jail_command(
-        cmd, "capra-agent", "capra", tmp_path, tmp_path, "/opt/venv/bin/python", "task-1", REPO
+        cmd, "asena-agent", "asena", tmp_path, tmp_path, "/opt/venv/bin/python", "task-1", REPO
     )
     assert harness.unjail_command(w) == cmd
     assert harness.unjail_command("ls -la") == "ls -la"

@@ -105,7 +105,7 @@ def test_the_viewer_forwards_only_probe_actions():
     """Two independent lists on purpose. The facade's is the one that HOLDS,
     because it refuses by name even if this process is bypassed; this one
     exists so a mistake here cannot widen what the deck offers."""
-    from capra.web.g1_real_viewer import _PROBE_ACTIONS
+    from asena.web.g1_real_viewer import _PROBE_ACTIONS
     assert _PROBE_ACTIONS <= PROBE_OK, "the deck offers something the facade refuses"
     # exactly what the agent deck sends: the card poll, its DISMISS, and the
     # read-only pose for the BEV overlay
@@ -113,7 +113,7 @@ def test_the_viewer_forwards_only_probe_actions():
 
 
 def test_the_viewer_cannot_forward_a_drive_action_to_the_probe():
-    from capra.web.g1_real_viewer import _DRIVE_ACTIONS, _NAV_ACTIONS, _PROBE_ACTIONS
+    from asena.web.g1_real_viewer import _DRIVE_ACTIONS, _NAV_ACTIONS, _PROBE_ACTIONS
     moving = {"move_delta", "move_forward", "turn_by", "set_velocity", "follow_path"}
     # the deck moves the robot only through a card's GO: it relays no raw motion verb at all
     assert not (moving & _DRIVE_ACTIONS)
@@ -128,7 +128,7 @@ def test_the_viewer_relays_the_tokenless_release_and_never_the_jaw_motion_verb()
     """The deck's RELEASE R is the drive's tokenless gripper_release. 'gripper' is a jaw MOTION verb (DRIVE_TOKEN_REQUIRED) and the
     deck attaches the browser's gate token to every drive call — listed, any
     page could command the jaws around the card. Neither list may carry it."""
-    from capra.web.g1_real_viewer import _DRIVE_ACTIONS, _PROBE_ACTIONS
+    from asena.web.g1_real_viewer import _DRIVE_ACTIONS, _PROBE_ACTIONS
     assert "gripper_release" in _DRIVE_ACTIONS
     assert "gripper" not in _DRIVE_ACTIONS
     assert "gripper" not in _PROBE_ACTIONS and "gripper_release" not in _PROBE_ACTIONS

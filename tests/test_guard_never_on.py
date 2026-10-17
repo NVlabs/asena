@@ -37,10 +37,10 @@ def test_no_verb_turns_the_guard_on(tmp_path, monkeypatch):
 
 
 def test_a_stale_on_flag_is_retired_at_startup_not_honored(tmp_path):
-    """Pre-076, /tmp/capra_guard_on resurrected the guard across facade
+    """Pre-076, /tmp/asena_guard_on resurrected the guard across facade
     restarts. Now it is observed, logged, removed — and guard_enabled is
     False on every path out."""
-    flag = tmp_path / "capra_guard_on"
+    flag = tmp_path / "asena_guard_on"
     flag.write_text("set_guard on at 0\n")
     NavFacade.guard_enabled = True                 # simulate an out-of-band set
     found = NavFacade._retire_guard_flag(str(flag))

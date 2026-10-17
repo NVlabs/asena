@@ -4,7 +4,7 @@ This file tells you what a skill is and how to write one. A skill is a
 procedure that you do so often that it is worth the effort to compile it.
 It is ordinary Python that drives the robot through the device client.
 
-    from capra.device.client import Robot
+    from asena.device.client import Robot
     r = Robot
     r.call("state")           # any served tool, by name — GET /tools on
                               # the device lists what this platform serves

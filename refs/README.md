@@ -37,7 +37,7 @@ rule is "what does it cost to be wrong one time?"
 | `safety.md` | the physical facts: sensor blind spots, ranging error, the battery floor, e-stop semantics | the agent, every session |
 | `frames.md` | the coordinate contract: which numbers mean what | the agent. The device tools cite it in their refusals |
 | `sensors.md` | lidar and camera placement, blind zones, the panorama paths, the head camera | the agent |
-| `robot.md`, `robot/` | the body model: reach, joints, upper-body tools, grasp and contact procedures, saved motions (`robot/motions/`, replayed by the drive), designed poses | the agent, and the device server (`capra/device/robot_model.py` builds the MuJoCo model with the grippers from `robot/gripper_yam.json`) |
+| `robot.md`, `robot/` | the body model: reach, joints, upper-body tools, grasp and contact procedures, saved motions (`robot/motions/`, replayed by the drive), designed poses | the agent, and the device server (`asena/device/robot_model.py` builds the MuJoCo model with the grippers from `robot/gripper_yam.json`) |
 | `attendant_protocol.md` | the fixed approval rules of the people at the robot | the people at the robot, and the agent |
 | `workspace_template/` | the shape of the agent's workspace at day zero (`notes.md`, `normal.md`, `skills/`, `proposals/`, `scratch/`) | `scripts/coding_agent/preamble.py` reads `notes.md` and `normal.md` from it if the agent has none |
 

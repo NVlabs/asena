@@ -15,13 +15,13 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from capra.nav.map.occupancy import build_occupancy
+from asena.nav.map.occupancy import build_occupancy
 
 pytest.importorskip("PIL")
 
 
 def _render(traj_xy, obstacle_xy, half=3.5):
-    from capra.web.g1_real_viewer import _render_plan
+    from asena.web.g1_real_viewer import _render_plan
 
     g = build_occupancy(np.asarray(obstacle_xy, float).reshape(-1, 2),
                         res=0.05, half=half)
@@ -48,7 +48,7 @@ def _near(img, rgb, tol=60):
 
 def _red_centroid(img):
     """Where the OCCUPIED cells landed, in pixels."""
-    from capra.web.g1_real_viewer import _GRID_COLOR
+    from asena.web.g1_real_viewer import _GRID_COLOR
     m = _near(img, _GRID_COLOR[1])
     assert m.any(), "no obstacle cells rendered at all"
     ii, jj = np.nonzero(m)
@@ -85,7 +85,7 @@ def test_grid_and_trajectory_agree_about_where_forward_is():
     two mappings disagree by a transpose, the path lands 90 deg away instead —
     which is precisely what the panel showed.
     """
-    from capra.web.g1_real_viewer import _TRAJ_COLOR
+    from asena.web.g1_real_viewer import _TRAJ_COLOR
     img = _render([(1.0, 0.6), (2.0, 1.2)], _blob(2.0, 1.2, r=0.3))
     row, col = _red_centroid(img)
     gi, gj = np.nonzero(_near(img, _TRAJ_COLOR["enforced"]))
@@ -106,14 +106,14 @@ def _plan_png(meta, planes):
 
     from PIL import Image
 
-    from capra.web.g1_real_viewer import _render_plan
+    from asena.web.g1_real_viewer import _render_plan
     uri = _render_plan(meta, b"".join(p.tobytes() for p in planes))
     return np.asarray(Image.open(io.BytesIO(
         base64.b64decode(uri.split(",", 1)[1]))).convert("RGB"))
 
 
 def _two_boxes(n=40):
-    from capra.nav.map.occupancy import FREE, OCCUPIED
+    from asena.nav.map.occupancy import FREE, OCCUPIED
     state = np.full((n, n), FREE, np.uint8)
     hcm = np.zeros((n, n), np.uint8)
     for i0, j0 in ((10, 10), (26, 26)):
@@ -183,7 +183,7 @@ def test_every_legend_entry_is_actually_drawn():
 
     from PIL import Image
 
-    from capra.web.g1_real_viewer import _TRAJ_COLOR, _render_plan
+    from asena.web.g1_real_viewer import _TRAJ_COLOR, _render_plan
 
     g = build_occupancy(np.zeros((0, 2)), res=0.05, half=3.5)
     planes = np.ascontiguousarray(g.state).tobytes()
@@ -231,7 +231,7 @@ def test_a_silent_subscriber_rebuilds_itself():
 
     import zmq
 
-    from capra.web.g1_real_viewer import SUB_REBUILD_AFTER_S
+    from asena.web.g1_real_viewer import SUB_REBUILD_AFTER_S
 
     assert 2.0 <= SUB_REBUILD_AFTER_S <= 60.0, "rebuild window is unreasonable"
 
@@ -307,7 +307,7 @@ def test_the_panel_subscribers_use_the_rebuild_guard():
     """
     import inspect
 
-    from capra.web import g1_real_viewer as V
+    from asena.web import g1_real_viewer as V
 
     src = inspect.getsource(V)
     loops = [b for b in src.split("def _sub_loop")[1:]]
@@ -329,7 +329,7 @@ def test_the_panel_reports_whether_smoothing_applied():
     """
     import inspect
 
-    from capra.web import g1_real_viewer as V
+    from asena.web import g1_real_viewer as V
 
     src = inspect.getsource(V.build_app) if hasattr(V, "build_app") \
         else inspect.getsource(V)
@@ -368,7 +368,7 @@ def test_the_panel_zooms_to_the_trajectory_but_keeps_grid_and_lines_aligned():
     lines alone is the transpose bug in a new costume: a path ploughing through
     obstacles under a verdict of CLEAR.
     """
-    from capra.web.g1_real_viewer import _TRAJ_COLOR
+    from asena.web.g1_real_viewer import _TRAJ_COLOR
 
     # An obstacle at 1.2 m with the path aimed straight into it: after zooming,
     # the path tip must still land ON the obstacle.
@@ -386,7 +386,7 @@ def test_the_panel_zooms_to_the_trajectory_but_keeps_grid_and_lines_aligned():
 def test_a_short_chunk_is_drawn_larger_than_a_long_one():
     """The property the zoom exists for: the same shape at half the reach must
     not be half the size on screen."""
-    from capra.web.g1_real_viewer import _TRAJ_COLOR
+    from asena.web.g1_real_viewer import _TRAJ_COLOR
 
     def span(traj):
         img = _render(traj, np.zeros((0, 2)))
@@ -418,7 +418,7 @@ def test_inline_js_parses():
     node = shutil.which("node")
     if not node:
         pytest.skip("node not installed")
-    for page in pathlib.Path("capra/web/static").glob("*.html"):
+    for page in pathlib.Path("asena/web/static").glob("*.html"):
         html = page.read_text()
         for i, js in enumerate(re.findall(r"<script>(.*?)</script>", html, re.S)):
             r = subprocess.run([node, "--check", "-"], input=js,
@@ -435,7 +435,7 @@ def test_facade_bound_calls_are_capped_not_parked():
     Beyond the cap we fail fast with a NAMED reason instead."""
     from pathlib import Path
     src = (Path(__file__).resolve().parents[1]
-           / "capra/web/g1_real_viewer.py").read_text()
+           / "asena/web/g1_real_viewer.py").read_text()
     assert "_FACADE_INFLIGHT = threading.Semaphore(" in src
     i = src.index("def _tl_call(")
     body = src[i:src.index("def _tl_call_locked")]

@@ -8,7 +8,7 @@
 #      assets/robots/g1 — the URDF the head-camera calibration FK reads
 #      (backends/g1_real/head_calib/fk.py);
 #   2. MuJoCo Menagerie's unitree_g1, into assets/menagerie/unitree_g1 — the
-#      model capra/device/robot_model.py (the upper-body validator) and the
+#      model asena/device/robot_model.py (the upper-body validator) and the
 #      physics twin's scene (`just groot-sync-model`) are built on.
 #
 # GR00T and Menagerie are build-time asset SOURCES only: this clones each to a
@@ -17,16 +17,16 @@
 # the Thor, GR00T's .venv_sim for the twin).
 #
 # Usage:   bash scripts/install_g1.sh          (run from repo root)
-# Env:     CAPRA_GROOT_CACHE      where to clone GR00T for fetching (default: ~/.capra/groot/GR00T-WholeBodyControl)
-#          CAPRA_MENAGERIE_CACHE  where to clone Menagerie (default: ~/.capra/menagerie/mujoco_menagerie)
+# Env:     ASENA_GROOT_CACHE      where to clone GR00T for fetching (default: ~/.asena/groot/GR00T-WholeBodyControl)
+#          ASENA_MENAGERIE_CACHE  where to clone Menagerie (default: ~/.asena/menagerie/mujoco_menagerie)
 set -euo pipefail
 
 PIN="0e35637c34cb0296658b744735f63c5fdbd4ca62"
 REPO_URL="https://github.com/NVlabs/GR00T-WholeBodyControl.git"
 SUBSET="decoupled_wbc/sim2mujoco/resources/robots/g1/**"
-DEST="${CAPRA_GROOT_CACHE:-$HOME/.capra/groot/GR00T-WholeBodyControl}"
-CAPRA_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ASSETS_DEST="$CAPRA_ROOT/backends/g1_mujoco/assets/robots/g1"
+DEST="${ASENA_GROOT_CACHE:-$HOME/.asena/groot/GR00T-WholeBodyControl}"
+ASENA_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ASSETS_DEST="$ASENA_ROOT/backends/g1_mujoco/assets/robots/g1"
 
 command -v git-lfs >/dev/null 2>&1 || {
   echo "[ERROR] git-lfs not found. Install it (e.g. conda install -c conda-forge git-lfs) and re-run."; exit 1; }
@@ -62,12 +62,12 @@ head -c 40 "$ASSETS_DEST/policy/GR00T-WholeBodyControl-Walk.onnx" | grep -q "git
 echo "[OK] backend assets at: backends/g1_mujoco/assets/robots/g1"
 
 # ── 5. MuJoCo Menagerie unitree_g1 (sparse checkout; skipped if present) ─────
-MENAGERIE_DEST="$CAPRA_ROOT/backends/g1_mujoco/assets/menagerie/unitree_g1"
+MENAGERIE_DEST="$ASENA_ROOT/backends/g1_mujoco/assets/menagerie/unitree_g1"
 if [ -s "$MENAGERIE_DEST/g1.xml" ]; then
   echo "[OK] Menagerie unitree_g1 already at: backends/g1_mujoco/assets/menagerie/unitree_g1 (skipping)"
 else
   MENAGERIE_URL="https://github.com/google-deepmind/mujoco_menagerie.git"
-  MENAGERIE_CACHE="${CAPRA_MENAGERIE_CACHE:-$HOME/.capra/menagerie/mujoco_menagerie}"
+  MENAGERIE_CACHE="${ASENA_MENAGERIE_CACHE:-$HOME/.asena/menagerie/mujoco_menagerie}"
   echo "[INFO] Menagerie unitree_g1 -> $MENAGERIE_CACHE (sparse checkout)"
   mkdir -p "$MENAGERIE_CACHE"; cd "$MENAGERIE_CACHE"
   [ -d .git ] || { git init -q; git remote add origin "$MENAGERIE_URL"; }
@@ -80,14 +80,14 @@ else
   cp -rL "$MENAGERIE_CACHE/unitree_g1" "$MENAGERIE_DEST"
   echo "[OK] Menagerie model at: backends/g1_mujoco/assets/menagerie/unitree_g1"
 fi
-cd "$CAPRA_ROOT"
+cd "$ASENA_ROOT"
 
 cat <<EOF
 
 [done] G1 models installed (no runtime dependency on either checkout):
   GR00T assets:    backends/g1_mujoco/assets/robots/g1            (gitignored)
   Menagerie model: backends/g1_mujoco/assets/menagerie/unitree_g1 (gitignored)
-  next:  uv run python -m capra.device.robot_model --check   (the validator's model)
+  next:  uv run python -m asena.device.robot_model --check   (the validator's model)
          just groot-sync-model                                (ship it to the Thor)
-  (the caches at $DEST and ${CAPRA_MENAGERIE_CACHE:-$HOME/.capra/menagerie/mujoco_menagerie} can be deleted.)
+  (the caches at $DEST and ${ASENA_MENAGERIE_CACHE:-$HOME/.asena/menagerie/mujoco_menagerie} can be deleted.)
 EOF

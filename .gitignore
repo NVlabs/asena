@@ -20,7 +20,7 @@ uv.lock.bak
 backends/gear_sonic/
 
 # Local config and runtime data (never commit API keys)
-.capra/
+.asena/
 
 # Local dumps
 output

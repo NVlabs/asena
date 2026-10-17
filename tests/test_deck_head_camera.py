@@ -35,7 +35,7 @@ zmq = pytest.importorskip("zmq")
 from PIL import Image  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
-DECK = (REPO / "capra/web/static/g1_agent_deck.html").read_text()
+DECK = (REPO / "asena/web/static/g1_agent_deck.html").read_text()
 
 
 # ---- the viewer: /frame/oak ------------------------------------------------------------------
@@ -54,7 +54,7 @@ class _Tap:
     """The surface build_app reads, with frames and ages the test sets."""
 
     def __init__(self, latest=None, ages=None, rtt_ms=1.0, offset_s=0.0, body_ring=()):
-        from capra.web.g1_real_viewer import DecisionLog
+        from asena.web.g1_real_viewer import DecisionLog
 
         self.decisions = DecisionLog()
         self.latest = dict(latest or {})
@@ -78,7 +78,7 @@ class _Tap:
 def _client(tap):
     from fastapi.testclient import TestClient
 
-    from capra.web.g1_real_viewer import build_app
+    from asena.web.g1_real_viewer import build_app
 
     return TestClient(build_app(tap))
 
@@ -87,8 +87,8 @@ def _image(r):
     return Image.open(io.BytesIO(r.content))
 
 
-from capra.sensors import oak_geometry as og  # noqa: E402
-from capra.sensors.oak import OAK_DIST  # noqa: E402
+from asena.sensors import oak_geometry as og  # noqa: E402
+from asena.sensors.oak import OAK_DIST  # noqa: E402
 
 #: the OAK's native intrinsics, its coefficients padded to depthai's 14, a device (as the unit
 #: publishes them: what head_oak_calib.calib_matches reads)
@@ -124,7 +124,7 @@ def _meta(age_s: float = 0.1, **over) -> dict:
 
 def _install(folder: Path, device: str = DEVICE) -> Path:
     """A calibration file as `just groot-headcalib-install` writes it (the stock slot's pose)."""
-    from capra.sensors import head_oak_calib as hoc
+    from asena.sensors import head_oak_calib as hoc
 
     t_stock = [
         [0.0, -0.738455, 0.674302, 0.057624],
@@ -163,8 +163,8 @@ def _body(t: float, waist=(-0.0136, 0.0262, 0.1345), quat=(1.0, 0.0, 0.0, 0.0)) 
 
 
 def test_frame_oak_is_a_waiting_png_without_a_frame_or_when_stale():
-    from capra.device import head_view
-    from capra.web import g1_real_viewer as v
+    from asena.device import head_view
+    from asena.web import g1_real_viewer as v
 
     assert v.OAK_FRAME_STALE_S == head_view.OAK_STALE_S == 2.0, (
         "the deck and head_look agree on stale"
@@ -199,7 +199,7 @@ def test_frame_oak_is_stale_by_capture_time_and_reports_pose_and_calibration(tmp
     frame says the body's pose at its capture (from the samples around it: none when the body
     moved through it) and the installed calibration's id, only when that calibration was solved
     in this frame's image."""
-    from capra.web import g1_real_viewer as v
+    from asena.web import g1_real_viewer as v
 
     jpeg = _jpeg(1280, 800)
     # delayed publication, and delayed DELIVERY (published at once, queued 9 s): both stale
@@ -252,7 +252,7 @@ def test_frame_oak_is_stale_by_capture_time_and_reports_pose_and_calibration(tmp
     monkeypatch.setattr(v, "HEAD_CALIB_PATH", str(calib))
     tap.body_ring = still
     r = _client(tap).get("/frame/oak")
-    from capra.sensors import head_oak_calib as hoc
+    from asena.sensors import head_oak_calib as hoc
 
     assert r.headers["X-Oak-Calib-Id"] == hoc.load_head_calib(calib)[0].calib_id
     # the same file over another camera's frame, or a scaled one: no id
@@ -274,8 +274,8 @@ def test_the_deck_keeps_time_by_the_oak_units_clock_not_the_stream_servers():
     samples come from their own SUB (_BodyRing), not the merged tap."""
     from fastapi.testclient import TestClient
 
-    from capra.web import g1_real_viewer as v
-    from capra.web.g1_real_viewer import build_app
+    from asena.web import g1_real_viewer as v
+    from asena.web.g1_real_viewer import build_app
 
     jpeg = _jpeg(1280, 800)
     fresh = _meta(0.05)
@@ -332,7 +332,7 @@ def test_the_deck_keeps_time_by_the_oak_units_clock_not_the_stream_servers():
 
 
 def test_frame_oak_serves_a_640x400_jpeg_of_the_newest_oak_rgb():
-    from capra.web import g1_real_viewer as v
+    from asena.web import g1_real_viewer as v
 
     tap = _Tap(
         {"oak_rgb": (_meta(0.2), _jpeg(1280, 800, (200, 30, 30), right=(30, 30, 200)))},
@@ -367,7 +367,7 @@ def _free_port() -> int:
 def test_the_oak_pub_merges_into_the_stream_tap_and_reaches_the_pane():
     """--oak-pub end to end: a real PUB speaking the :5583 wire ([b'oak_rgb', meta, jpeg])
     merged into StreamTap's one SUB, then /frame/oak off that tap."""
-    from capra.web.g1_real_viewer import StreamTap
+    from asena.web.g1_real_viewer import StreamTap
 
     port = _free_port()
     pub = zmq.Context.instance().socket(zmq.PUB)
@@ -427,7 +427,7 @@ def _supervisor():
 
 def _viewer_main_taps(monkeypatch, argv) -> dict:
     """Run the viewer's real main() on argv with every socket stubbed; return StreamTap's kwargs."""
-    from capra.web import g1_real_viewer as v
+    from asena.web import g1_real_viewer as v
 
     seen: dict = {}
 
@@ -460,7 +460,7 @@ def test_deck_argv_and_groot_deck_carry_oak_pub_5583(monkeypatch):
     assert argv[argv.index("--oak-rep") + 1] == "127.0.0.1:5584", "the robot's clock"
     assert sup._units()["deck"]["argv"] is argv
     # the real parser takes the unit's whole argv and the tap gets:5583
-    i = argv.index("capra.web.g1_real_viewer") + 1
+    i = argv.index("asena.web.g1_real_viewer") + 1
     taps = _viewer_main_taps(monkeypatch, argv[i:])
     assert "127.0.0.1:5583" in taps["extra_pubs"]
     # the robot's deck answers on the robot network; the viewer alone binds loopback

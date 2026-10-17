@@ -55,7 +55,7 @@ def main() -> None:
         # THE important number. gr00t's nav_utils hardcodes fx=338.17 at
         # 640x480 -> 86.837 deg HFOV — the NARROW OAK-D figure. This device
         # reports OAK-D-W (wide), so ask the camera for its own calibration
-        # rather than trusting a constant (capra/sensors/oak.py records what it reports).
+        # rather than trusting a constant (asena/sensors/oak.py records what it reports).
         import math
 
         calib = d.readCalibration()

@@ -5,7 +5,7 @@ camera record into the ONE file the robot reads, checks that file with the devic
 loader, and writes it atomically with a history copy; the recipe ships it over ssh stdin, never
 rsync. The good session here is real end to end: synthetic frames under the OAK's 14-coefficient
 lens, solved by solve.build_result, installed by install.py, loaded by
-capra.sensors.head_oak_calib.
+asena.sensors.head_oak_calib.
 """
 
 import copy
@@ -29,7 +29,7 @@ pytest.importorskip("scipy")
 from scipy.spatial.transform import Rotation  # noqa: E402
 from test_head_calib import OAK14, SPEC, K, _synthetic_frames, _truth  # noqa: E402
 
-from capra.sensors.head_oak_calib import load_head_calib  # noqa: E402
+from asena.sensors.head_oak_calib import load_head_calib  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backends/g1_real/head_calib"))
@@ -241,7 +241,7 @@ def test_install_refuses_with_the_failing_gate(case, good, tmp_path, capsys):
     home.mkdir()
     rc, out = _main([s, "--one-arm", "--home", home], capsys)
     assert rc == 1 and "REFUSED, nothing written" in out and words in out
-    assert not (home / ".capra").exists()
+    assert not (home / ".asena").exists()
     ship = tmp_path / "ship.json"
     assert _main([s, "--one-arm", "--out", ship], capsys)[0] == 1 and not ship.exists()
 
@@ -292,15 +292,15 @@ def test_install_is_atomic_with_a_history_copy(good, tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
     target = install.write_home(doc1, home)
-    assert install.write_home(doc2, home) == target == home / ".capra/head_oak_calib.json"
+    assert install.write_home(doc2, home) == target == home / ".asena/head_oak_calib.json"
     assert target.read_bytes() == install.encode(doc2)
-    hist = home / ".capra/head_calib_history"
+    hist = home / ".asena/head_calib_history"
     copies = sorted(hist.iterdir())
     assert sorted(p.read_bytes() for p in copies) == sorted(install.encode(d) for d in (doc1, doc2))
     for p in copies:  # byte-identical, named by stamp and calib_id
         sha = hashlib.sha256(p.read_bytes()).hexdigest()
         assert re.fullmatch(rf"\d{{8}}-\d{{6}}_{sha[:12]}\.json", p.name)
-    assert not list((home / ".capra").rglob("*.tmp"))
+    assert not list((home / ".asena").rglob("*.tmp"))
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
     assert all(stat.S_IMODE(p.stat().st_mode) == 0o600 for p in copies)
     assert stat.S_IMODE(hist.stat().st_mode) == stat.S_IMODE(hist.parent.stat().st_mode) == 0o700
@@ -315,7 +315,7 @@ def test_install_is_atomic_with_a_history_copy(good, tmp_path, monkeypatch):
     with pytest.raises(OSError):
         install.write_home(doc3, home)
     assert target.read_bytes() == install.encode(doc2)
-    assert sorted(hist.iterdir()) == copies and not list((home / ".capra").rglob("*.tmp"))
+    assert sorted(hist.iterdir()) == copies and not list((home / ".asena").rglob("*.tmp"))
 
 
 def test_write_atomic_temporaries_are_unique(tmp_path, monkeypatch):
@@ -406,7 +406,7 @@ def test_a_lens_the_loader_refuses_is_not_installed(good, tmp_path, capsys):
         "the device's loader refuses the file: not calibrated: the lens model cannot be "
         "inverted at 51 pixels" in out
     )
-    assert not (home / ".capra").exists()
+    assert not (home / ".asena").exists()
 
 
 def test_two_arms_install_the_tighter_and_refuse_disagreement(good, tmp_path, capsys):
@@ -530,7 +530,7 @@ def test_two_sessions_must_be_one_per_arm(good, tmp_path, capsys):
         ship = tmp_path / "ship.json"
         assert _main([*argv, "--out", ship], capsys)[0] == 1 and not ship.exists()
     assert "pass --one-arm" in _main([right, "--home", home], capsys)[1]
-    assert not (home / ".capra").exists()
+    assert not (home / ".asena").exists()
 
 
 # ---- the recipes ------------------------------------------------------------------------------
@@ -564,7 +564,7 @@ def _run_remote(script: str, home: Path, data: bytes = b"") -> subprocess.Comple
 def _temps(home: Path) -> list[Path]:
     """Temporary files left beside the installed calibration: the remote script's own
     (mktemp head_oak_calib.json.XXXXXX) or any .tmp."""
-    d = home / ".capra"
+    d = home / ".asena"
     if not d.exists():
         return []
     return [
@@ -604,8 +604,8 @@ def test_install_recipe_ships_by_ssh_stdin_not_rsync(tmp_path):
     # the remote half, run here with HOME in a temp dir: what the Thor does with the bytes
     home = tmp_path / "home"
     home.mkdir()
-    target, hist = home / ".capra/head_oak_calib.json", home / ".capra/head_calib_history"
-    data = b'{"schema": "capra.head_oak_calib/1"}\n'
+    target, hist = home / ".asena/head_oak_calib.json", home / ".asena/head_calib_history"
+    data = b'{"schema": "asena.head_oak_calib/1"}\n'
     upload = _upload
 
     r = _run_remote(_remote(body), home, upload(data))
@@ -623,7 +623,7 @@ def test_install_recipe_ships_by_ssh_stdin_not_rsync(tmp_path):
         assert target.read_bytes() == data and len(list(hist.iterdir())) == 1
         assert not _temps(home)
     # bytes that are not the ones install.py checked (a pipe cut mid-file) install nothing either
-    other = b'{"schema": "capra.head_oak_calib/1", "cut'
+    other = b'{"schema": "asena.head_oak_calib/1", "cut'
     r = _run_remote(_remote(body), home, upload(other, of=other + b'": 1}\n'))
     assert r.returncode != 0 and b"not the file install.py checked" in r.stderr
     assert target.read_bytes() == data and len(list(hist.iterdir())) == 1
@@ -663,8 +663,8 @@ def test_two_uploads_at_once_each_install_their_own_bytes(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
     env = {**os.environ, "HOME": str(home)}
-    a = b'{"schema": "capra.head_oak_calib/1", "who": "A", "pad": "' + b"a" * 4000 + b'"}\n'
-    b = b'{"schema": "capra.head_oak_calib/1", "who": "B"}\n'
+    a = b'{"schema": "asena.head_oak_calib/1", "who": "A", "pad": "' + b"a" * 4000 + b'"}\n'
+    b = b'{"schema": "asena.head_oak_calib/1", "who": "B"}\n'
     up_a = _upload(a)
     cut = len(up_a) - len(a) // 2
     pa = subprocess.Popen(
@@ -708,7 +708,7 @@ def test_a_hang_up_mid_upload_leaves_no_temporary(tmp_path):
     script = _remote(_recipe("groot-headcalib-install"))
     home = tmp_path / "home"
     home.mkdir()
-    data = b'{"schema": "capra.head_oak_calib/1", "pad": "' + b"x" * 2000 + b'"}\n'
+    data = b'{"schema": "asena.head_oak_calib/1", "pad": "' + b"x" * 2000 + b'"}\n'
     up = _upload(data)
     for sig in (signal.SIGHUP, signal.SIGTERM):
         p = subprocess.Popen(
@@ -783,7 +783,7 @@ def test_install_recipe_passes_one_arm_and_refuses_before_ssh(good, tmp_path):
     ):
         r = run(args)
         assert r.returncode != 0 and words in r.stdout + r.stderr, (args, r.stdout, r.stderr)
-        assert not log.exists() and not (home / ".capra").exists(), args
+        assert not log.exists() and not (home / ".asena").exists(), args
     target = home / install.TARGET
     r = run("--one-arm s_right")
     assert r.returncode == 0, r.stdout + r.stderr

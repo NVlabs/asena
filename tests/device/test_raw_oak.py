@@ -32,19 +32,19 @@ import pytest
 sys.path.insert(0, os.path.dirname(__file__))
 from fakes import FakeEndpoint, FakeEvents  # noqa: E402
 
-from capra.device import head_view as hv  # noqa: E402
-from capra.device.client import DeviceError, Robot  # noqa: E402
-from capra.device.config import DeviceConfig  # noqa: E402
-from capra.device.tap import (  # noqa: E402
+from asena.device import head_view as hv  # noqa: E402
+from asena.device.client import DeviceError, Robot  # noqa: E402
+from asena.device.config import DeviceConfig  # noqa: E402
+from asena.device.tap import (  # noqa: E402
     DEPTH_RCVHWM,
     HISTORY,
     OAK_DEPTH_TOPICS,
     OAK_TOPICS,
     WireTap,
 )
-from capra.sensors import head_oak_calib as hoc  # noqa: E402
-from capra.sensors import oak_geometry as og  # noqa: E402
-from capra.sensors.oak import OAK_DIST  # noqa: E402
+from asena.sensors import head_oak_calib as hoc  # noqa: E402
+from asena.sensors import oak_geometry as og  # noqa: E402
+from asena.sensors.oak import OAK_DIST  # noqa: E402
 
 # ---- the tap
 
@@ -262,7 +262,7 @@ def test_depth_sub_sets_rcvhwm_4(monkeypatch):
 def test_tap_wires_default_to_the_head_oak_ports_and_empty_disables_them():
     cfg = DeviceConfig()
     assert (cfg.oak_wire, cfg.oak_depth_wire) == ("tcp://127.0.0.1:5583", "tcp://127.0.0.1:5585")
-    assert cfg.head_calib_path == "~/.capra/head_oak_calib.json"
+    assert cfg.head_calib_path == "~/.asena/head_oak_calib.json"
     # empty means off, as for the other wires; the old three-wire call is unchanged
     assert WireTap(None, None, None, "", "")._specs() == []
     assert [s[0] for s in WireTap(None, "tcp://b", oak_depth_wire="tcp://d")._specs()] == [
@@ -372,13 +372,13 @@ def _oak_depth(seq: int, run: str, t_cap: float, w: int = 1280, h: int = 800, **
 
 
 def _raw_box(tmp_path: Path, tap: WireTap | None, pins: bool = True):
-    from capra.device.server import build_toolbox
+    from asena.device.server import build_toolbox
 
     box = build_toolbox(DeviceConfig(events_pub="", toolset="raw"))
     box.probe, box.main = FakeEndpoint({}), FakeEndpoint({})
     box.events = FakeEvents()
     box.tap = tap
-    # never the real ~/.capra: a calibration is installed per test
+    # never the real ~/.asena: a calibration is installed per test
     box.head_calib_path = str(tmp_path / "head_oak_calib.json")
     if pins:
         box.head_pins = hv.PinStore()
@@ -388,7 +388,7 @@ def _raw_box(tmp_path: Path, tap: WireTap | None, pins: bool = True):
 def _oak_client(box, host: str = "127.0.0.1"):
     from fastapi.testclient import TestClient
 
-    from capra.device.server import build_app
+    from asena.device.server import build_app
 
     return TestClient(build_app(box), client=(host, 4242))
 
@@ -449,7 +449,7 @@ class _Reply:
 
 
 def _robot(client, monkeypatch) -> Robot:
-    """capra.device.client.Robot with urllib routed through the app, as the jailed agent's own
+    """asena.device.client.Robot with urllib routed through the app, as the jailed agent's own
     code calls it on loopback (no token)."""
 
     def urlopen(req, timeout=None):
@@ -558,7 +558,7 @@ def test_raw_oak_is_stale_by_capture_time_even_when_just_received(tmp_path, monk
 
 
 def test_raw_oak_missing_names_the_unit_and_lan_needs_the_token(tmp_path, monkeypatch):
-    from capra.device import server as srv
+    from asena.device import server as srv
 
     client = _oak_client(_raw_box(tmp_path, _oak_tap()))
     r = client.get("/raw/oak")
@@ -581,8 +581,8 @@ def test_raw_oak_missing_names_the_unit_and_lan_needs_the_token(tmp_path, monkey
     for kind in ("oak", "oak_depth", "oak_calib"):
         r = lan.get(f"/raw/{kind}")
         assert r.status_code == 403 and r.json()["error"] == "auth", kind
-        assert lan.get(f"/raw/{kind}", headers={"X-Capra-Token": "wrong"}).status_code == 403
-        assert lan.get(f"/raw/{kind}", headers={"X-Capra-Token": "s3cret"}).status_code == 503
+        assert lan.get(f"/raw/{kind}", headers={"X-Asena-Token": "wrong"}).status_code == 403
+        assert lan.get(f"/raw/{kind}", headers={"X-Asena-Token": "s3cret"}).status_code == 503
     assert lan.get("/raw/oak?seq=1&token=s3cret").status_code == 404
 
 
@@ -819,8 +819,8 @@ def test_raw_oak_calib_503_until_installed_then_serves_it(tmp_path, monkeypatch,
     # an empty path is "not installed", never the default file (installed here, under a
     # stand-in home)
     home = tmp_path / "home"
-    (home / ".capra").mkdir(parents=True)
-    _install(home / ".capra")
+    (home / ".asena").mkdir(parents=True)
+    _install(home / ".asena")
     monkeypatch.setenv("HOME", str(home))
     assert Path(DeviceConfig.head_calib_path).expanduser().exists()
     box.head_calib_path = ""
@@ -834,8 +834,8 @@ def test_main_passes_the_head_camera_flags_to_the_config_and_the_tap(tmp_path, m
     both head-camera wires, also when they are the only wires given."""
     import logging
 
-    from capra.device import server as srv
-    from capra.device import tap as tapmod
+    from asena.device import server as srv
+    from asena.device import tap as tapmod
 
     seen: dict = {}
 
@@ -861,7 +861,7 @@ def test_main_passes_the_head_camera_flags_to_the_config_and_the_tap(tmp_path, m
 
     def run(*argv):
         seen.clear()
-        monkeypatch.setattr(sys, "argv", ["capra.device.server", *argv])
+        monkeypatch.setattr(sys, "argv", ["asena.device.server", *argv])
         srv.main()
         return seen.get("cfg"), seen.get("wires")
 
@@ -874,7 +874,7 @@ def test_main_passes_the_head_camera_flags_to_the_config_and_the_tap(tmp_path, m
         "tcp://127.0.0.1:5583",
         "tcp://127.0.0.1:5585",
     )
-    assert cfg.head_calib_path == "~/.capra/head_oak_calib.json"
+    assert cfg.head_calib_path == "~/.asena/head_oak_calib.json"
     assert seen["kw"] == {"gripper_wires": dict(cfg.gripper_wires)}
     calib = str(tmp_path / "calib.json")
     no_other = ("--lidar-wire", "", "--body-wire", "", "--camera-wire", "")

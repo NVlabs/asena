@@ -79,7 +79,7 @@ def test_session_meta_carries_the_mode_and_the_tag():
 # ---- the deck's human acts are stamped through the device ----------------------
 
 def test_the_decks_human_acts_stamp_through_the_device():
-    v = (REPO / "capra/web/g1_real_viewer.py").read_text()
+    v = (REPO / "asena/web/g1_real_viewer.py").read_text()
     assert "def _device_note(" in v
     for kind in ("task_verdict", "human_note"):
         assert f'_device_note, "{kind}"' in v, kind

@@ -3,18 +3,18 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "capra"
+name = "asena"
 version = "0.1.0"
-description = "A jailed coding agent that operates a Unitree G1 humanoid; a person approves every motion"
+description = "ASENA: a jailed coding agent that operates a Unitree G1 humanoid; a person approves every motion"
 requires-python = ">=3.12"
 dependencies = [
     # the deck's and the device server's request models
     "pydantic>=2.0",
-    # the coding agent's preamble budget (capra.utils.helpers.estimate_message_tokens)
+    # the coding agent's preamble budget (asena.utils.helpers.estimate_message_tokens)
     "tiktoken>=0.6",
     # core
     "numpy>=1.24",
-    # capra.nav planners (global_route, walls) and the twin's camera (capra.twin.camera,
+    # asena.nav planners (global_route, walls) and the twin's camera (asena.twin.camera,
     # module scope)
     "scipy>=1.11",
     # images: the twin's camera, the deck, the device server's camera frames
@@ -42,29 +42,29 @@ dev = [
 ]
 viz = ["rerun-sdk>=0.16", "opencv-python>=4.8"]
 web = ["fastapi>=0.110", "uvicorn[standard]>=0.27", "websockets>=12.0"]
-# coding_agent device layer: the coding agent's MCP surface (capra/device/server.py),
+# coding_agent device layer: the coding agent's MCP surface (asena/device/server.py),
 # reached by scripts/coding_agent/run_agent.py at /mcp. HTTP + PUB work with the
 # web extra alone; /mcp mounts only when this is in.
 # <2 on purpose: mcp 2.x removed mcp.server.fastmcp, which is what
-# capra/device/server.py mounts. Unpinned, the agent's surface
+# asena/device/server.py mounts. Unpinned, the agent's surface
 # silently never mounts.
 mcp = ["mcp>=1.2,<2"]
 # Flight-recorder bags: read the deck's MCAP recordings on a laptop
-# with no ROS (capra/eval/bag, capra/nav/offline/flightbag.py,
+# with no ROS (asena/eval/bag, asena/nav/offline/flightbag.py,
 # scripts/g1/flight_recorder.py). Pure Python container/schema layer; the
 # decoders need numpy only.
 bags = ["mcap>=1.1", "mcap-ros2-support>=0.5"]
 
 [tool.hatch.build.targets.wheel]
-# explicit: only the capra package ships in the wheel (backends/, scripts/, refs/
+# explicit: only the asena package ships in the wheel (backends/, scripts/, refs/
 # are synced to the robot, not installed)
-packages = ["capra"]
+packages = ["asena"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
 # The editable install's .pth can be inert (site.py skips a hidden .pth file),
-# and then `capra` imports only when the interpreter puts CWD on sys.path.
+# and then `asena` imports only when the interpreter puts CWD on sys.path.
 # `python -m pytest` does that; the `pytest` console script does not, so
 # `uv run pytest` fails with ModuleNotFoundError, which reads like a broken
 # test rather than a broken launcher. State the path instead of depending on
@@ -79,4 +79,4 @@ select = ["E", "F", "I", "UP"]
 # E = pycodestyle errors, F = pyflakes, I = isort, UP = pyupgrade
 
 [tool.ruff.lint.isort]
-known-first-party = ["capra"]
+known-first-party = ["asena"]

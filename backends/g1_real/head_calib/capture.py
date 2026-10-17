@@ -110,7 +110,7 @@ class Oak:
         if int(self.version.split(".")[0]) < 3:
             raise RuntimeError(
                 f"depthai {self.version}: this tool needs the v3 API "
-                "(backends/g1_real/venv has 3.x; do not run it from the runtime venv, $CAPRA_PY)"
+                "(backends/g1_real/venv has 3.x; do not run it from the runtime venv, $ASENA_PY)"
             )
         self.geometry = None
         self.dev = cam_a.open_device(dai)

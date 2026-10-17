@@ -24,10 +24,10 @@ on --lidar-pub, the camera (pano) from the stream server on --stream-host and
 Run in a venv with zmq + numpy + Pillow. On the Thor it is the `facade` unit
 (argv in backends/g1_real/stack_supervisor.py), roughly:
     python backends/g1_mujoco/nav_facade.py \
-        --socket ipc:///tmp/capra-g1-nav.sock \
+        --socket ipc:///tmp/asena-g1-nav.sock \
         --drive tcp://127.0.0.1:5562 --lidar-pub 127.0.0.1:5561 \
         --plan-pub 5565 --probe-port 5566 --nav-port 5568 \
-        --auth-token-file ~/.capra/gate_token --ext-deadman-s 5 \
+        --auth-token-file ~/.asena/gate_token --ext-deadman-s 5 \
         --stream-host 127.0.0.1 --stream-port 5571
 """
 
@@ -49,7 +49,7 @@ from pathlib import Path
 import numpy as np
 import zmq
 
-from capra.nav.map.footprint import AGENT_RADIUS_M
+from asena.nav.map.footprint import AGENT_RADIUS_M
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s [g1-nav] %(message)s")
 #: Actions the read-only probe endpoint will serve. Everything else is refused
@@ -98,7 +98,7 @@ NAV_WRITE = frozenset({
 # as the operator's approval of a pending proposal. The rule that fixes it:
 # ESCALATION IS AUTHENTICATED; DE-ESCALATION IS ALWAYS OPEN. Anything that
 # starts motion or removes a brake needs the human-held token
-# (~/.capra/gate_token on the Thor + the deck browser's sessionStorage —
+# (~/.asena/gate_token on the Thor + the deck browser's sessionStorage —
 # nowhere else); every stop/read/brake-arming verb stays open to every
 # caller, forever. Enforced at the socket recv loops in main(), NOT in
 # dispatch() — internal calls (nav_leg -> vln_traj_execute) are unaffected
@@ -586,7 +586,7 @@ def _height_raster(cloud, n: int, half: float, res: float) -> bytes:
     out = np.zeros(n * n, np.uint8)
     if cloud.z is None or len(cloud.xy) == 0:
         return out.tobytes()
-    # Same indexing as capra.nav.map.occupancy._ij: rows = x, cols = y.
+    # Same indexing as asena.nav.map.occupancy._ij: rows = x, cols = y.
     i = np.clip(((cloud.xy[:, 0] + half) / res).astype(np.int32), 0, n - 1)
     j = np.clip(((cloud.xy[:, 1] + half) / res).astype(np.int32), 0, n - 1)
     cm = np.clip(np.rint(cloud.z * 100.0), 1, 255).astype(np.uint8)
@@ -654,7 +654,7 @@ class LidarTap:
         self._crumbs: collections.deque = collections.deque(maxlen=6000)
 
         def _on_slam(meta_b: bytes) -> None:
-            from capra.nav.slam_frame import flu_pose  # noqa: PLC0415
+            from asena.nav.slam_frame import flu_pose  # noqa: PLC0415
             m = json.loads(meta_b)
             pos = m.get("position") or [0.0, 0.0, 0.0]
             fx, fy, _, fyaw = flu_pose(
@@ -870,7 +870,7 @@ class NavFacade:
                  stream_port: int = 0, lidar_pub: str = "",
                  plan_pub_port: int = 0, live_plan_hz: float = 0.0):
         # The guard's ON flag (_GUARD_ON_FLAG) is RETIRED: a leftover
-        # /tmp/capra_guard_on from an older install must not resurrect the
+        # /tmp/asena_guard_on from an older install must not resurrect the
         # guard on a restart. Observed, logged, removed — never honored.
         self._retire_guard_flag(self._GUARD_ON_FLAG)
         #: THE RULE THIS FILE OBEYS: a ZMQ socket belongs to exactly one thread.
@@ -1158,7 +1158,7 @@ class NavFacade:
     #: (the first version persisted OFF, and every deploy restart silently
     #: re-enabled the guard on an operator who had turned it off). /tmp on
     #: purpose: a reboot clears the flag and lands back on the default.
-    _GUARD_ON_FLAG = "/tmp/capra_guard_on"
+    _GUARD_ON_FLAG = "/tmp/asena_guard_on"
 
     #: Stillness gate for PLANNING moments (not for the receding loop, which
     #: replans mid-walk by design). v/yaw thresholds mirror the drive's own
@@ -1332,7 +1332,7 @@ class NavFacade:
         self._wait_still()                 # same smear gate as every proposal
         gp = self.dispatch("nav_plan_goal", {"x": gx, "y": gy, "max_wp": 12})
         res = (gp.get("result") or {}) if gp.get("status") == "ok" else {}
-        from capra.nav.planner.astar import narrate  # noqa: PLC0415
+        from asena.nav.planner.astar import narrate  # noqa: PLC0415
         if res:
             reason = narrate(res.get("status", ""),
                              length_m=float(res.get("length_m") or 0.0),
@@ -1427,7 +1427,7 @@ class NavFacade:
         audited by standing there; UNKNOWN cells are counted for the card, never refused (the
         person looks at the floor beside that foot). `pose` is the body pose to render in,
         read before the lock so no drive RPC waits under it."""
-        from capra.nav.map.occupancy import UNKNOWN  # noqa: PLC0415
+        from asena.nav.map.occupancy import UNKNOWN  # noqa: PLC0415
         if self._tmap is None or self._tmap_lock is None:
             return 0.0, 0, "no terrain map — the sidestep needs the map"
         pose = pose if pose is not None else self._base_xy_yaw()
@@ -2769,7 +2769,7 @@ class NavFacade:
             wx, wy = float(params["x"]), float(params["y"])
         except (KeyError, TypeError, ValueError):
             return {"result": "reselect", "reason": "need numeric map x, y"}
-        from capra.nav.slam_frame import flu_xy  # noqa: PLC0415
+        from asena.nav.slam_frame import flu_xy  # noqa: PLC0415
         awx, awy = wx, wy
         wx, wy = flu_xy(wx, wy)                 # agent/map frame -> FLU
         # THE EFFORT KNOBS: the agent may DECIDE effort — how close counts as
@@ -2821,8 +2821,8 @@ class NavFacade:
         agent_corridor = None
         grid = self._slam_grid() if self._pose_src == "slam" else None
         if agent_pts is not None:
-            from capra.nav.map.walls import SELF_CARVE_M  # noqa: PLC0415
-            from capra.nav.planner.global_route import (  # noqa: PLC0415
+            from asena.nav.map.walls import SELF_CARVE_M  # noqa: PLC0415
+            from asena.nav.planner.global_route import (  # noqa: PLC0415
                 ROBOT_R_M,
                 corridor_clearance,
                 densify_polyline,
@@ -2917,7 +2917,7 @@ class NavFacade:
             agent_corridor = {"waypoints": dense, "clearance_m": clr}
             self._publish_corridor(dense, corridor_m)
         if grid is not None and agent_pts is None:
-            from capra.nav.planner.global_route import plan_route  # noqa: PLC0415
+            from asena.nav.planner.global_route import plan_route  # noqa: PLC0415
             hits, seen, ght, gbase, gres, ghalf = grid
             gr = plan_route(hits, seen, gres, ghalf, (px, -py), (wx, -wy),
                             height_dm=ght, base_dm=gbase,
@@ -3060,7 +3060,7 @@ class NavFacade:
             grid = self._slam_grid()
             if grid is None:
                 return False
-            from capra.nav.map.walls import obstacle  # noqa: PLC0415
+            from asena.nav.map.walls import obstacle  # noqa: PLC0415
             hits, seen, ght, gbase, gres, ghalf = grid
             gi = int((goal_w[0] + ghalf) / gres + 1e-6)          # FLU -> raw: x same
             gj = int((-goal_w[1] + ghalf) / gres + 1e-6)         # y negated
@@ -3173,7 +3173,7 @@ class NavFacade:
                 return {"status": "error",
                         "message": "no campaign proposal awaiting approval"}
             gw = prop.get("goal_world") or [0.0, 0.0]
-            from capra.nav.slam_frame import flu_xy  # noqa: PLC0415
+            from asena.nav.slam_frame import flu_xy  # noqa: PLC0415
             gx, gy = flu_xy(float(gw[0]), float(gw[1]))
             self._pixel_proposal = {**prop, "state": "approved",
                                     # provenance for the bag: 'deck_human',
@@ -3321,7 +3321,7 @@ class NavFacade:
         (same read paths every thread already uses). Ends on: arrival,
         nearby-unstandable goal, no-progress (two ~zero-metre legs — covers
         a disarmed drive too), emergency, abandonment, stop_evt, timeout."""
-        from capra.nav.planner.global_route import plan_route  # noqa: PLC0415
+        from asena.nav.planner.global_route import plan_route  # noqa: PLC0415
         t0 = time.monotonic()
         # where the walk STARTED: "it stalled short of the goal" and "it
         # never moved" are different failures needing different human
@@ -3441,7 +3441,7 @@ class NavFacade:
                                 remaining,
                                 in_wall=bool(gr.get("goal_in_wall")))["reason"])
                 if gr["status"] == "ok":
-                    from capra.nav.planner.global_route import leg_target_clear  # noqa: PLC0415
+                    from asena.nav.planner.global_route import leg_target_clear  # noqa: PLC0415
                     # the leg ends CAMPAIGN_LEG_M_AGENT along the corridor, never inside a
                     # doorway; a narrow passage longer than DOOR_MAX_RUN_M is walked like any
                     # corridor (the agent tucks its own arms for a real doorway)
@@ -3699,7 +3699,7 @@ class NavFacade:
         samples, source = [], None
         last_t = -math.inf
         try:
-            from capra.nav.geometry.floor_alignment import fit_floor_alignment
+            from asena.nav.geometry.floor_alignment import fit_floor_alignment
 
             initial = self._floor_stationary(self.drive.state())
 
@@ -3815,7 +3815,7 @@ class NavFacade:
         """One place the extrinsic is chosen, so check and execute agree."""
         from dataclasses import replace
 
-        from capra.nav.map.lidar_obstacles import (
+        from asena.nav.map.lidar_obstacles import (
             LidarExtrinsic,
             ObstacleParams,
             obstacle_cloud,
@@ -3828,7 +3828,7 @@ class NavFacade:
 
     def _floor_configure_terrain(self, tmap, meta: dict, yaw: float = 0.0) -> None:
         """Called under the map lock, after the cloud revision is checked."""
-        from capra.nav.map.lidar_obstacles import _IMU_PITCH_SIGN, LidarExtrinsic, rot_rpy
+        from asena.nav.map.lidar_obstacles import _IMU_PITCH_SIGN, LidarExtrinsic, rot_rpy
 
         with self._lidar_floor_lock:
             values = self._lidar_floor["values"]
@@ -3876,11 +3876,11 @@ class NavFacade:
         collapsed for a 360 deg sensor an empty obstacle set is indistinguishable
         from a clear lane.
         """
-        from capra.nav.geometry.trajectory import Pose2D
-        from capra.nav.map.lidar_obstacles import ObstacleParams
-        from capra.nav.map.occupancy import build_occupancy
-        from capra.nav.map.occupancy import check_path as grid_check
-        from capra.nav.planner.feasibility import check_trajectory
+        from asena.nav.geometry.trajectory import Pose2D
+        from asena.nav.map.lidar_obstacles import ObstacleParams
+        from asena.nav.map.occupancy import build_occupancy
+        from asena.nav.map.occupancy import check_path as grid_check
+        from asena.nav.planner.feasibility import check_trajectory
 
         wps = params.get("waypoints") or []
         if not wps:
@@ -3937,7 +3937,7 @@ class NavFacade:
                          cur: tuple[float, float, float]):
         """Obstacle points from the CURRENT body frame into the ANCHOR frame.
 
-        Takes and returns a ``capra.nav.geometry.frames.Framed``: the input must be
+        Takes and returns an ``asena.nav.geometry.frames.Framed``: the input must be
         BODY-framed (enforced, not assumed) and the output is re-tagged ANCHOR
         exactly where the arithmetic happens, so the claim sits beside its
         justification.
@@ -3952,7 +3952,7 @@ class NavFacade:
             p_anchor = R(yaw_cur - yaw_anchor) @ p_cur
                        + R(-yaw_anchor) @ (t_cur - t_anchor)
         """
-        from capra.nav.geometry import frames
+        from asena.nav.geometry import frames
 
         xy = pts.require(frames.BODY)      # raises if someone hands us LIDAR
         xa, ya, yawa = float(anchor["x"]), float(anchor["y"]), float(anchor["yaw"])
@@ -3990,9 +3990,9 @@ class NavFacade:
         the model an observation sequence it never produced and compounds across
         chunks — that is exactly what a frame error would drive.
         """
-        from capra.nav.map.occupancy import build_occupancy, check_path
-        from capra.nav.planner.bspline import smooth_path
-        from capra.nav.planner.repair import repair_trajectory
+        from asena.nav.map.occupancy import build_occupancy, check_path
+        from asena.nav.planner.bspline import smooth_path
+        from asena.nav.planner.repair import repair_trajectory
 
         info: dict = {"original": [[round(float(v), 3) for v in w] for w in wps]}
         got = self.lidar.latest() if self.lidar else None
@@ -4014,7 +4014,7 @@ class NavFacade:
         # in the current body frame and the cloud already matches — so the
         # waypoints' frame IS the cloud's frame, and that is the name we check
         # against below rather than a literal.
-        from capra.nav.geometry import frames
+        from asena.nav.geometry import frames
 
         pts_f = cloud.framed()
         wp_frame = frames.BODY
@@ -4296,10 +4296,10 @@ class NavFacade:
             return
         import threading
 
-        from capra.nav.map.lidar_obstacles import ObstacleParams
-        from capra.nav.map.occupancy import build_occupancy
-        from capra.nav.map.terrain_map import LocalTerrainMap
-        from capra.nav.planner import inflight
+        from asena.nav.map.lidar_obstacles import ObstacleParams
+        from asena.nav.map.occupancy import build_occupancy
+        from asena.nav.map.terrain_map import LocalTerrainMap
+        from asena.nav.planner import inflight
 
         period = 1.0 / hz
 
@@ -4601,7 +4601,7 @@ class NavFacade:
         release the guard is OBSERVE-ONLY (guard_enabled): it records and draws,
         and it stops nothing.
 
-        The decision logic lives in capra.nav.planner.inflight, pure and unit-tested;
+        The decision logic lives in asena.nav.planner.inflight, pure and unit-tested;
         this is only the thread, the map render, and the stop call.
 
         `stop` and not `estop`: this is the gentle end of the stop chain, it
@@ -4627,8 +4627,8 @@ class NavFacade:
         if prev is not None:
             prev.set()
 
-        from capra.nav.planner import inflight
-        from capra.nav.planner.inflight import GuardState, guard_step
+        from asena.nav.planner import inflight
+        from asena.nav.planner.inflight import GuardState, guard_step
 
         def loop() -> None:
             # REBIND THE CLOSURE, DO NOT SHADOW IT. The reroute branch below
@@ -4868,8 +4868,8 @@ class NavFacade:
         live: reach 1.0 m with a person standing 1.0 m ahead is the first case,
         every time, and reads as a planner that refuses to go around people.
         """
-        from capra.nav.planner.astar import MAX_WP, STEP_M, plan_to_goal
-        from capra.nav.planner.bspline import smooth_path
+        from asena.nav.planner.astar import MAX_WP, STEP_M, plan_to_goal
+        from asena.nav.planner.bspline import smooth_path
 
         if not wps:
             return None, "no path to reroute"
@@ -5339,7 +5339,7 @@ class NavFacade:
             # `original` is the naive straight line to the goal and `enforced`
             # is the planned route, so the panel's existing two-trajectory
             # overlay shows exactly what the search bought.
-            from capra.nav.planner.astar import plan_to_goal
+            from asena.nav.planner.astar import plan_to_goal
 
             try:
                 gx = float(params.get("x"))
@@ -5447,7 +5447,7 @@ class NavFacade:
             # for it to swerve onto. The 20 Hz guard still watches and can
             # still STOP; it simply has nowhere to re-route to, which is the
             # trade the cap is chosen to make acceptable.
-            from capra.nav.planner.one_shot import LEG_MAX_M, plan_leg
+            from asena.nav.planner.one_shot import LEG_MAX_M, plan_leg
 
             try:
                 gx, gy = float(params["x"]), float(params["y"])
@@ -5777,7 +5777,7 @@ class NavFacade:
             return out
 
         if action in ("nav_set_goal", "nav_state", "nav_abandon", "nav_tick"):
-            from capra.nav.planner.nav_fsm import C_PLAN, C_STOP, NavFSM, Situation
+            from asena.nav.planner.nav_fsm import C_PLAN, C_STOP, NavFSM, Situation
 
             with self._fsm_lock:           # nav_state is served from two threads
                 if self._fsm is None:
@@ -5949,7 +5949,7 @@ class NavFacade:
                 # shorter. The keeper thinks in ODOM (routes must not move
                 # with the robot); the drive wants BODY — convert both ways
                 # against the current pose.
-                from capra.nav.planner.route_keeper import RouteKeeper
+                from asena.nav.planner.route_keeper import RouteKeeper
                 if self._route_keeper is None:
                     self._route_keeper = RouteKeeper()
                 cf, sf = math.cos(yaw), math.sin(yaw)
@@ -6201,7 +6201,7 @@ def _probe_send(sock, identity, delimiter, msg: dict) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--socket", default="ipc:///tmp/capra-g1-nav.sock",
+    ap.add_argument("--socket", default="ipc:///tmp/asena-g1-nav.sock",
                     help="the agent socket (ZMQ REP): the device server's "
                          "facade_main points here")
     ap.add_argument("--socket-tcp", type=int, default=0,
@@ -6244,7 +6244,7 @@ def main() -> None:
                     help="capability token gating the ESCALATION verbs "
                          "(TOKEN_REQUIRED) at every socket boundary. Absent flag or missing "
                          "file = gating disabled (sim/dev). The real stack "
-                         "passes ~/.capra/gate_token.")
+                         "passes ~/.asena/gate_token.")
     ap.add_argument("--ext-deadman-s", type=float, default=0.0,
                     help="halt a running campaign when NO external caller "
                          "(deck/watchdog/device on the main+probe sockets) "

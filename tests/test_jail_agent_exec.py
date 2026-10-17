@@ -18,7 +18,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 JAIL = REPO / "scripts/g1/jail"
-SRC = JAIL / "capra_agent_exec.c"
+SRC = JAIL / "asena_agent_exec.c"
 
 # ---- Linux values the stubs stand in for (include/uapi, asm-generic unistd = aarch64) ------------
 AUDIT_ARCH_AARCH64, AUDIT_ARCH_ARM, AUDIT_ARCH_X86_64 = 0xC00000B7, 0x40000028, 0xC000003E
@@ -69,7 +69,7 @@ DRIVER = "".join(f"#define CLONE_{k} {v:#x}\n" for k, v in CLONE.items()) + f"""
 #define AF_CAN {AF_CAN}
 #define AF_PACKET {AF_PACKET}
 #define main agent_exec_main
-#include "capra_agent_exec.c"
+#include "asena_agent_exec.c"
 #undef main
 int prctl(int option, ...) {{ (void)option; return -1; }}
 int main(void) {{
@@ -239,7 +239,7 @@ def test_the_filter_in_a_linux_arm64_container(tmp_path):
             "--security-opt", "seccomp=unconfined", "-v", f"{JAIL}:/src:ro", "-v", f"{out}:/out",
             IMAGE]
     build = subprocess.run(
-        base + ["sh", "-c", "mkdir /b && cp /src/capra_agent_exec.c /src/Makefile /b/ && "
+        base + ["sh", "-c", "mkdir /b && cp /src/asena_agent_exec.c /src/Makefile /b/ && "
                             "make -s -C /b && cp /b/agent-exec /out/ && "
                             "/out/agent-exec --describe"],
         capture_output=True, text=True, timeout=600)

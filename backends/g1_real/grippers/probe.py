@@ -13,8 +13,8 @@ stops at the first unacknowledged frame (no powered motor on that bus).
 Before the per-side rows it prints the coexistence section: whether another gripper service (yam_gripper_server) is live,
 whether a udev rule other than ours names the dongles, and whether each dongle
 carries its udev name (can_right or can_left). Matching a dongle by its USB serial needs the serials
-(dmcan.gripper_serial: CAPRA_GRIPPER_SERIAL_RIGHT / _LEFT or
-~/.capra/grippers.json); without them the rows use the udev names and the
+(dmcan.gripper_serial: ASENA_GRIPPER_SERIAL_RIGHT / _LEFT or
+~/.asena/grippers.json); without them the rows use the udev names and the
 section says what it could not check. Its `***` lines are warnings, like the
 register warnings on a row: they do not change the exit code.
 
@@ -45,7 +45,7 @@ ACK_WAIT_S = 0.2
 FOREIGN_UNITS = ("yam_gripper_server.service", "yam_gripper_server.timer")
 FOREIGN_NAMES = ("can_gripper_l", "can_gripper_r")
 UDEV_RULES_DIRS = ("/etc/udev/rules.d", "/lib/udev/rules.d")  # what install_grippers.sh scans
-OUR_RULES = "90-capra-grippers.rules"  # what install_grippers.sh writes (its RULES=)
+OUR_RULES = "90-asena-grippers.rules"  # what install_grippers.sh writes (its RULES=)
 SYSTEMCTL_TIMEOUT_S = 5.0
 NOT_RUNNING = ("inactive", "failed")  # any other ActiveState (active, activating, ...) is live
 
@@ -98,7 +98,7 @@ def _probe_side(side: str, names, bus_factory) -> dict:
         time.sleep(ACK_WAIT_S)
         if tx_completed(iface) == before:
             raise Skip(f"{iface}: first read never ACKed — motor unpowered or disconnected "
-                       f"(clear the queued frame: sudo ip link set {iface} down && sudo capra-can-up.sh {iface})")
+                       f"(clear the queued frame: sudo ip link set {iface} down && sudo asena-can-up.sh {iface})")
         values = {"iface": iface}
         for name in names:
             v = None
@@ -233,7 +233,7 @@ def rules_lines() -> list:
                                  f"over the {side} dongle's name; resolve first")
     if unset:
         lines.append(f"*** no dongle serial configured for {', '.join(unset)} "
-                     "(CAPRA_GRIPPER_SERIAL_RIGHT / _LEFT, or ~/.capra/grippers.json): the rules "
+                     "(ASENA_GRIPPER_SERIAL_RIGHT / _LEFT, or ~/.asena/grippers.json): the rules "
                      "are checked by name only, and a dongle under another name is not found")
     if ours is None:
         lines.append(f"udev  {OUR_RULES} not installed: the dongles keep their probe-order names "

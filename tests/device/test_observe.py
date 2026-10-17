@@ -12,9 +12,9 @@ import pytest
 pytest.importorskip("PIL")
 from fakes import FakeEndpoint, FakeEvents  # noqa: E402
 
-from capra.device.config import DeviceConfig  # noqa: E402
-from capra.device.server import build_toolbox, tool_names  # noqa: E402
-from capra.device.tools import Toolbox  # noqa: E402
+from asena.device.config import DeviceConfig  # noqa: E402
+from asena.device.server import build_toolbox, tool_names  # noqa: E402
+from asena.device.tools import Toolbox  # noqa: E402
 
 
 class FakeTap:

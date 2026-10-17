@@ -7,10 +7,10 @@ import asyncio
 
 import pytest
 
-from capra.device import twin as tw
-from capra.device.config import DeviceConfig
-from capra.device.server import build_toolbox, tool_names
-from capra.device.tools import LANE_TOOLS, TWIN_TOOLS
+from asena.device import twin as tw
+from asena.device.config import DeviceConfig
+from asena.device.server import build_toolbox, tool_names
+from asena.device.tools import LANE_TOOLS, TWIN_TOOLS
 
 
 def _cfg(**kw) -> DeviceConfig:
@@ -194,7 +194,7 @@ def test_rehearsal_sends_to_the_twin_drive_and_reads_the_scene_back():
 
 
 def test_twin_tools_refuse_without_a_lane_and_never_name_the_real_drive():
-    from capra.device.tools import Toolbox
+    from asena.device.tools import Toolbox
 
     box = Toolbox.__new__(Toolbox)
     box.twin = None

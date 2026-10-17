@@ -86,7 +86,7 @@ def test_the_grip_point_is_the_solvers():
     assert yg.GRIP_M == pytest.approx(0.175)
     assert yg.STROKE_M == pytest.approx(0.04625)
     if yg.SPEC_PATH.exists():
-        spec = json.loads(yg.SPEC_PATH.read_text())  # what capra.device.upper_body.GRIP_M reads
+        spec = json.loads(yg.SPEC_PATH.read_text())  # what asena.device.upper_body.GRIP_M reads
         assert yg.GRIP_M == spec["grip_m"]
         assert spec["fingers_axis"] == [1.0, 0.0, 0.0] and spec["jaw_axis"] == [0.0, 1.0, 0.0]
 
@@ -631,8 +631,8 @@ def test_ensure_writes_once(tmp_path, capsys):
 
 
 INSTALLED = [
-    Path.home() / ".capra/weights/graspgenx/custom_grippers/x_grippers" / yg.NAME,
-    Path.home() / ".capra/src/GraspGenX/assets/x_grippers" / yg.NAME,
+    Path.home() / ".asena/weights/graspgenx/custom_grippers/x_grippers" / yg.NAME,
+    Path.home() / ".asena/src/GraspGenX/assets/x_grippers" / yg.NAME,
 ]
 
 
@@ -650,11 +650,11 @@ def test_the_installed_description_is_current(d):
 
 
 def test_the_solver_s_hand_frames_are_this_frame():
-    """capra.device.upper_body is what a grasp is handed to. Its wrist pose, taken through
+    """asena.device.upper_body is what a grasp is handed to. Its wrist pose, taken through
     wrist_pose_to_grasp and back through grasp_to_wrist, must give its own grip point, fingers and
     jaw: the same wrist axes and the same GRIP_M on both sides of GraspGenX."""
     pytest.importorskip("mujoco")
-    from capra.device import upper_body as ub
+    from asena.device import upper_body as ub
 
     assert ub.GRIP_M == yg.GRIP_M
     assert tuple(ub.FINGERS_AXIS) == (1.0, 0.0, 0.0) and tuple(ub.JAW_AXIS) == (0.0, 1.0, 0.0)

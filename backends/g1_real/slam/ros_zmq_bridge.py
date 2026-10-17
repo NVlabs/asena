@@ -17,7 +17,7 @@ map and the guard neither know nor care which driver owns the sensor:
 Run on the Thor with ROS2 + the SysNav workspace sourced:
 
     source /opt/ros/jazzy/setup.bash
-    source $SYSNAV_ROOT/install/setup.bash      # default $CAPRA_HOME/SysNav
+    source $SYSNAV_ROOT/install/setup.bash      # default $ASENA_HOME/SysNav
     python3 ros_zmq_bridge.py --pub-port 5561
 """
 
@@ -46,7 +46,7 @@ from sensor_msgs.msg import PointCloud2
 
 class Bridge(Node):
     def __init__(self, pub: zmq.Socket, publish_hz: float, max_pts: int) -> None:
-        super().__init__("capra_slam_bridge")
+        super().__init__("asena_slam_bridge")
         self.pub = pub
         self.period = 1.0 / publish_hz
         self.max_pts = max_pts
@@ -437,7 +437,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument(
         "--slam-log",
-        default="~/.capra/logs/arise_slam.log",
+        default="~/.asena/logs/arise_slam.log",
         help="where the supervised launch's output goes (persistent)",
     )
     a = ap.parse_args(argv)

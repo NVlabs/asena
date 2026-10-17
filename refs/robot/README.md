@@ -17,7 +17,7 @@ use are in `../robot.md`.
   - `backends/g1_mujoco/assets/menagerie/unitree_g1/g1_with_yam.xml`: the
     MuJoCo Menagerie G1, with 29 body DoF and the YAM grippers that you
     carry.
-    `python -m capra.device.robot_model` BUILDS it from the hand-less
+    `python -m asena.device.robot_model` BUILDS it from the hand-less
     `g1.xml` of Menagerie and from `gripper_yam.json`. The platform
     rebuilds it when the spec changes. Each gripper is a rigid body of boxes on
     `<side>_wrist_yaw_link`. The jaws are one box over their whole travel:
@@ -40,7 +40,7 @@ m = mujoco.MjModel.from_xml_path("backends/g1_mujoco/assets/menagerie/unitree_g1
 d.qpos[7:7 + 29] = q_from_body_wire; mujoco.mj_forward(m, d)   # qpos[0:7] is the floating base, then the 29 body hinges
 ```
 Then `d.xpos[body_id]` gives the position of every link. The mesh vertices
-of the geoms give the envelope (`capra.device.upper_body.geom_points`,
+of the geoms give the envelope (`asena.device.upper_body.geom_points`,
 which `scripts/coding_agent/measure_robot.py` uses). The floor is
 `upper_body.model_floor_z(m, d)` at the standing keyframe. This is the
 lowest collision point, on the soles, and the z = 0 of every hand target
@@ -53,7 +53,7 @@ position. SONIC owns the balance and the legs.
 
 You can author upper-body joint trajectories (17 targets over time). The
 platform validates them in this same model before SONIC runs them, and a
-person approves them like any motion. `capra.device.upper_body.solve_hands` turns wrist targets into a
+person approves them like any motion. `asena.device.upper_body.solve_hands` turns wrist targets into a
 validated pose in this model, in milliseconds (`../robot.md`, "Design a
 motion fast"). `hand_positions` is the forward kinematics of the wrists for
 any pose.

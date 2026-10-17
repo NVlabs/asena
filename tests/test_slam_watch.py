@@ -60,7 +60,7 @@ def test_bring_up_verifies_a_slam_pose_not_just_lidar():
 def test_the_deck_shows_how_old_the_slam_pose_is():
     """A silent SLAM reads on the deck as a slam_pose age going amber, then red, while the
     lidar's stays green."""
-    deck = (REPO / "capra/web/static/g1_agent_deck.html").read_text()
+    deck = (REPO / "asena/web/static/g1_agent_deck.html").read_text()
     assert "for (const k of ['lidar', 'slam_pose', 'rgb360', 'slam_map', 'status'])" in deck
     assert "ageCls(ages[k], 1.0, 5.0)" in deck
 

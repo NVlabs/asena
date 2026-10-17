@@ -15,8 +15,8 @@ def _device(monkeypatch):
     from fakes import FakeEndpoint, FakeEvents
     from fastapi.testclient import TestClient
 
-    from capra.device import server as srv
-    from capra.device.config import DeviceConfig
+    from asena.device import server as srv
+    from asena.device.config import DeviceConfig
 
     monkeypatch.setattr(srv, "_phase_token", lambda: "T")
     box = srv.build_toolbox(DeviceConfig(events_pub=""))

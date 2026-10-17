@@ -1,4 +1,4 @@
-"""capra.nav.planner.repair — minimal-deviation trajectory repair.
+"""asena.nav.planner.repair — minimal-deviation trajectory repair.
 
 The tests that matter are the refusals. An optimiser that silently returns a
 still-colliding path is worse than none, because it looks authoritative; so
@@ -11,8 +11,8 @@ import math
 import numpy as np
 import pytest
 
-from capra.nav.map.occupancy import build_occupancy, check_path
-from capra.nav.planner.repair import RepairWeights, integrate_deltas, repair_trajectory
+from asena.nav.map.occupancy import build_occupancy, check_path
+from asena.nav.planner.repair import RepairWeights, integrate_deltas, repair_trajectory
 
 
 def _blob(cx, cy, r=0.35, n=300):

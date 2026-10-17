@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from capra.nav import slam_frame as sf
+from asena.nav import slam_frame as sf
 
 
 def test_points_roundtrip_and_shape():

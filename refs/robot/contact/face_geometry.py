@@ -141,11 +141,11 @@ def point_from_pixel(
 ) -> dict:
     """The map position and height of what you see at pano pixel (u, v) — a lever, a box's edge —
     assuming it lies on the fitted face. Uses the platform's camera model
-    (`capra.twin.camera.CameraModel`: the lens 1.47 m up and 0.06 m ahead, yaw offset 180.4°);
+    (`asena.twin.camera.CameraModel`: the lens 1.47 m up and 0.06 m ahead, yaw offset 180.4°);
     pass the tilt you measured THIS session or the ray is a few degrees off — at 1.5 m that is
     several centimetres. Returns {"xy": [x, y] map, "height_m": above the floor, "range_m": lens
     to target}."""
-    from capra.twin.camera import CameraModel
+    from asena.twin.camera import CameraModel
 
     cam = CameraModel(width=int(pano_size[0]), height=int(pano_size[1]))
     if pitch_deg is not None or roll_deg is not None:
@@ -396,7 +396,7 @@ def _selftest() -> int:
     xyz = np.column_stack([pts, floor_z_down - h])
     plane = fit_face(xyz, floor_z_down, centre, pose[:2])
     assert plane["rms_m"] < 0.02, plane
-    from capra.twin.camera import CameraModel
+    from asena.twin.camera import CameraModel
 
     lever_map = centre - 0.25 * left
     cam = CameraModel().tilted(-7.2, 0.3)

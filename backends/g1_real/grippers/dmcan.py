@@ -6,8 +6,8 @@ USB serial: the udev rule generated here names the dongle with a side's serial
 can_right / can_left (before the rule is installed the kernel calls them
 can4/can5 in probe order), and the bring-up helper checks the serial again
 before it brings a link up. The serials are this robot's, so they are not in
-the code: gripper_serial() reads them from CAPRA_GRIPPER_SERIAL_RIGHT / _LEFT,
-else ~/.capra/grippers.json. Only what matches a dongle by its serial reads
+the code: gripper_serial() reads them from ASENA_GRIPPER_SERIAL_RIGHT / _LEFT,
+else ~/.asena/grippers.json. Only what matches a dongle by its serial reads
 them (the rule and helper generators, the installer, the probe); the gripper
 service and the motion test open the side's udev name.
 
@@ -33,9 +33,9 @@ GRIPPERS = {
     "right": {"iface": "can_right"},
     "left": {"iface": "can_left"},
 }
-#: where a side's dongle serial is configured when CAPRA_GRIPPER_SERIAL_<SIDE> is not set:
+#: where a side's dongle serial is configured when ASENA_GRIPPER_SERIAL_<SIDE> is not set:
 #: {"right": "<USB serial>", "left": "<USB serial>"}
-SERIALS_FILE = Path.home() / ".capra" / "grippers.json"
+SERIALS_FILE = Path.home() / ".asena" / "grippers.json"
 #: a USB serial as the CANable reports it; anything else never reaches a rule or a root script
 SERIAL_RE = re.compile(r"[A-Za-z0-9]{4,64}")
 BITRATE = 1_000_000
@@ -70,7 +70,7 @@ REGISTER_OPCODES = (0x33, 0x55, 0xAA)
 # Created at boot by systemd-tmpfiles (tmpfiles_conf(), installed by install_grippers.sh), 2770
 # root:unitree: the jailed agent user cannot even enter it. Never /run/lock, which anyone
 # can write.
-LOCK_DIR = "/run/capra-grippers"
+LOCK_DIR = "/run/asena-grippers"
 LOCK_GROUP = "unitree"
 # Python does not export SO_TIMESTAMP; 29 is its value in the generic Linux ABI (aarch64, x86-64).
 SO_TIMESTAMP = getattr(socket, "SO_TIMESTAMP", 29)
@@ -381,7 +381,7 @@ class LockDirUnsafe(Busy):
 
 
 def lock_path(side: str) -> str:
-    return os.path.join(LOCK_DIR, f"capra-gripper-{side}.lock")
+    return os.path.join(LOCK_DIR, f"asena-gripper-{side}.lock")
 
 
 def _check_lock_dir() -> None:
@@ -442,13 +442,13 @@ class SerialUnset(LookupError):
 
 
 def gripper_serial(side: str, env=None, path=None) -> str:
-    """This side's CANable USB serial: $CAPRA_GRIPPER_SERIAL_<SIDE>, else the side's entry in
+    """This side's CANable USB serial: $ASENA_GRIPPER_SERIAL_<SIDE>, else the side's entry in
     SERIALS_FILE. Raises SerialUnset, naming both places, when neither has one, and ValueError
     for a value that is not a USB serial."""
     if side not in GRIPPERS:
         raise KeyError(f"unknown gripper side {side!r} (right|left)")
     env = os.environ if env is None else env
-    var = f"CAPRA_GRIPPER_SERIAL_{side.upper()}"
+    var = f"ASENA_GRIPPER_SERIAL_{side.upper()}"
     value = str(env.get(var) or "").strip()
     where = var
     if not value:
@@ -519,32 +519,32 @@ def ready_problems(state: dict) -> list:
 
 
 CAN_UP_HELPER = r"""#!/bin/sh
-# Generated from backends/g1_real/grippers/dmcan.py. Brings ONE Capra
+# Generated from backends/g1_real/grippers/dmcan.py. Brings ONE ASENA
 # gripper interface up: classic CAN, 1 Mbit/s, normal mode, no auto-restart.
 # Accepts only the gripper names below and checks the device behind the name
 # (CAN netdev, CANable 1d50:606f, the pinned serial) before touching it.
 set -eu
 case "${1:-}" in
 @CASES@
-  *) echo "capra-can-up: refusing '${1:-}' (only @NAMES@)" >&2; exit 2 ;;
+  *) echo "asena-can-up: refusing '${1:-}' (only @NAMES@)" >&2; exit 2 ;;
 esac
 iface="$1"
 dev="/sys/class/net/$iface"
-[ "$(cat "$dev/type" 2>/dev/null)" = "280" ] || { echo "capra-can-up: $iface is not a CAN netdev" >&2; exit 3; }
+[ "$(cat "$dev/type" 2>/dev/null)" = "280" ] || { echo "asena-can-up: $iface is not a CAN netdev" >&2; exit 3; }
 usb="$(readlink -f "$dev/device")/.."
 [ "$(cat "$usb/idVendor" 2>/dev/null):$(cat "$usb/idProduct" 2>/dev/null)" = "1d50:606f" ] \
-  || { echo "capra-can-up: $iface is not a CANable" >&2; exit 3; }
+  || { echo "asena-can-up: $iface is not a CANable" >&2; exit 3; }
 [ "$(cat "$usb/serial" 2>/dev/null)" = "$want" ] \
-  || { echo "capra-can-up: $iface is not dongle $want" >&2; exit 3; }
+  || { echo "asena-can-up: $iface is not dongle $want" >&2; exit 3; }
 ip link set "$iface" down 2>/dev/null || true
 ip link set "$iface" type can bitrate 1000000 listen-only off loopback off restart-ms 0
 ip link set "$iface" txqueuelen 100
 ip link set "$iface" up
-mode="$(ip -details link show "$iface")" || { ip link set "$iface" down; echo "capra-can-up: cannot read $iface mode; left down" >&2; exit 4; }
+mode="$(ip -details link show "$iface")" || { ip link set "$iface" down; echo "asena-can-up: cannot read $iface mode; left down" >&2; exit 4; }
 case "$mode" in
   *"can <"*LOOPBACK*|*"can <"*LISTEN-ONLY*|*"can <"*ONE-SHOT*|*"can <"*FD*|*"can <"*PRESUME-ACK*|*"can <"*TRIPLE-SAMPLING*)
     ip link set "$iface" down
-    echo "capra-can-up: $iface came up in an unexpected mode; left down" >&2
+    echo "asena-can-up: $iface came up in an unexpected mode; left down" >&2
     exit 4 ;;
 esac
 """
@@ -564,7 +564,7 @@ def udev_rules() -> str:
         lines.append(
             f'SUBSYSTEM=="net", ACTION=="add", ATTRS{{idVendor}}=="1d50", ATTRS{{idProduct}}=="606f", '
             f'ATTRS{{serial}}=="{gripper_serial(side)}", NAME="{g["iface"]}", '
-            f'RUN+="/usr/local/sbin/capra-can-up.sh {g["iface"]}"')
+            f'RUN+="/usr/local/sbin/asena-can-up.sh {g["iface"]}"')
     # The agent jail blocks CAN sockets, but a world-writable usbfs node is raw USB to
     # the dongle: the first Thor run's self-test found a stray 80-gs_usb.rules giving
     # every 1d50:606f MODE 0666. The service drives SocketCAN through the kernel driver and needs

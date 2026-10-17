@@ -10,14 +10,14 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-os.environ.setdefault("CAPRA_VIEWER_TAPS", "0")
+os.environ.setdefault("ASENA_VIEWER_TAPS", "0")
 
 
 @pytest.fixture
 def viewer(monkeypatch):
-    import capra.web.g1_real_viewer as v
+    import asena.web.g1_real_viewer as v
 
-    monkeypatch.setenv("CAPRA_VIEWER_TAPS", "0")
+    monkeypatch.setenv("ASENA_VIEWER_TAPS", "0")
     monkeypatch.setattr(v, "LIDAR_CAL", dict(v.LIDAR_CAL))
     return v
 

@@ -227,7 +227,7 @@ def main(argv=None) -> int:
         prefix = a.look
         if a.live:
             sys.path.insert(0, str(pt.REPO))
-            from capra.device.client import Robot
+            from asena.device.client import Robot
 
             out = Path(a.out or "grasp_looks")
             prefix = str(out / time.strftime("look_%H%M%S"))

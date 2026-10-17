@@ -31,7 +31,7 @@ def _facade(grid=None, pose=(0.0, 0.0, 0.79, 0.0)):
 
 
 def test_goal_on_a_wall_within_the_ring_is_arrival(monkeypatch):
-    import capra.nav.planner.global_route as g
+    import asena.nav.planner.global_route as g
     monkeypatch.setattr(g, "plan_route", lambda *a, **k:
                         {"status": "goal_blocked"})
     z = np.zeros((4, 4), np.int32)

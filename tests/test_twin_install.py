@@ -33,11 +33,11 @@ def test_worker_installs_inside_the_mirror_at_the_canonical_path():
     # the mirror root defaults to the repo the worker sits in (it is copied into
     # {{groot_root}}/scripts/g1/), so no Thor path is spelled in the script
     here = '$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)'
-    assert f'CAPRA_ROOT="${{CAPRA_ROOT:-{here}}}"' in WORKER
-    assert 'DEST="$CAPRA_ROOT/backends/gear_sonic/GR00T-WholeBodyControl"' in WORKER
+    assert f'ASENA_ROOT="${{ASENA_ROOT:-{here}}}"' in WORKER
+    assert 'DEST="$ASENA_ROOT/backends/gear_sonic/GR00T-WholeBodyControl"' in WORKER
     assert 'groot_twin_root := groot_root + "/backends/gear_sonic/GR00T-WholeBodyControl"' in RECIPE
-    assert 'groot_root := env_var_or_default("CAPRA_ROOT", capra_home + "/Capra")' in RECIPE
-    assert 'capra_home := env_var_or_default("CAPRA_HOME", "/home/unitree/capra")' in RECIPE
+    assert 'groot_root := env_var_or_default("ASENA_ROOT", asena_home + "/asena")' in RECIPE
+    assert 'asena_home := env_var_or_default("ASENA_HOME", "/home/unitree/asena")' in RECIPE
     assert "No --delete by design" in (REPO / "scripts/g1_real_sync.sh").read_text()
 
 
@@ -82,7 +82,7 @@ def test_twin_units_bind_loopback_on_their_own_ports_beside_the_real_drive():
     assert sl["argv"][0].endswith("/.venv_sim/bin/python") and sl["argv"][2].endswith(
         "sonic/sim_loop.py"
     )
-    assert "--robot-scene" in sl["argv"] and sup.TWIN_SCENE.endswith("capra_twin_box.xml")
+    assert "--robot-scene" in sl["argv"] and sup.TWIN_SCENE.endswith("asena_twin_box.xml")
     assert sl["argv"][sl["argv"].index("--twin-sonic-port") + 1] == "5656"
     assert sl["cwd"] == str(sup.GEAR) and "gear_sonic/GR00T-WholeBodyControl" in str(sup.GEAR)
     for flag in ("--profile", "twin", "--iface", "lo", "--allow-motion", "--keep-external-sonic"):

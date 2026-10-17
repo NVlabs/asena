@@ -1,5 +1,5 @@
 """The wire's pose is FLU, the agent's frame is raw SLAM, and
-`capra/nav/slam_frame.py` (raw_xy / flu_xy) is the one boundary between them.
+`asena/nav/slam_frame.py` (raw_xy / flu_xy) is the one boundary between them.
 
 The pin ties the arithmetic on both sides together: what the facade
 publishes as map_pose for a synthetic raw SLAM pose, and the FLU pose the
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from capra.nav.slam_frame import flu_pose, flu_xy, raw_xy, yaw_from_quat
+from asena.nav.slam_frame import flu_pose, flu_xy, raw_xy, yaw_from_quat
 
 REPO = Path(__file__).resolve().parents[1]
 

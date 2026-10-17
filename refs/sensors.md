@@ -126,7 +126,7 @@ says "nominal". You do not have to rediscover any of this. You must not assume b
 - **Your own code** reads the frame untouched through `Robot.raw_oak()`. It
   reads the depth through `Robot.raw_oak_depth()`. The depth pixels are NOT
   the pixels of the colour frame: map them through
-  `capra.sensors.oak_geometry`. It reads the calibration through
+  `asena.sensors.oak_geometry`. It reads the calibration through
   `Robot.raw_oak_calib()`.
 
 ## Your ears: the listening tool
