@@ -9,7 +9,7 @@ exploration works) and free seen floor is cheap.
 
 The corridor is advice, not a command: the facade slices it into local legs
 that each go through the shadow-proposal pipeline (plan -> narrate -> the
-person's GO on the leg card). Pure numpy + heapq; RAW map frame in and out.
+person's GO on the leg card). numpy, heapq and scipy.ndimage; RAW map frame in and out.
 """
 
 from __future__ import annotations

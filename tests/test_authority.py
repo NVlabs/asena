@@ -329,15 +329,12 @@ def test_a_configured_but_missing_token_fails_closed(tmp_path, monkeypatch):
 
 
 def test_the_deadman_is_fed_only_by_mac_side_requests():
-    """Stamping on ANY socket traffic was wrong. The deck viewer
-    AND the device server both run ON THE THOR, so their own poll
-    loops kept the deadman fed for ~40 s after a Mac lid closed and a
-    campaign kept walking — the §8.4 'Thor stops itself in 5 s' promise did
-    not hold in the exact scenario it was written for.
-
-    The three ports run on three threads; the stamp lives in ONE
-    helper (`_mark_link`), conditional on the Mac-side marker, and every
-    serving branch calls it right after binding `params`."""
+    """Only Mac-side requests feed the deadman. The deck viewer and the device
+    server run on the Thor, so their own polls must not keep it fed: when the
+    Mac goes away, the Thor stops the robot within 5 s. The three ports run on
+    three threads; the stamp lives in one helper (`_mark_link`), conditional on
+    the Mac-side marker, and every serving branch calls it right after binding
+    `params`."""
     import inspect
 
     import nav_facade as nf

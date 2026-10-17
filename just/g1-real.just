@@ -384,10 +384,10 @@ groot-sync-model:
 
 # Back up the agent's own work from the Thor (one way) into data/coding_agent/, which git ignores.
 groot-pull-agent:
-    @if ! {{sshq}} {{groot_host}} 'test -d /srv/asena_agent/workspace.git' 2>/dev/null; then echo "[pull] no agent workspace on the Thor (or Thor unreachable) — nothing to pull"; exit 0; fi; \
+    @if ! {{sshq}} {{groot_host}} 'test -d /srv/asena_agent/workspace' 2>/dev/null; then echo "[pull] no agent workspace on the Thor (or Thor unreachable) — nothing to pull"; exit 0; fi; \
     d=data/coding_agent; mkdir -p $d/workspace $d/transcripts $d/scratch; \
-    {{sshq}} {{groot_host}} 'git --git-dir=/srv/asena_agent/workspace.git bundle create /tmp/agent_workspace.bundle --all >/dev/null 2>&1 && echo "[pull] bundled $(git --git-dir=/srv/asena_agent/workspace.git rev-list --all --count) workspace commits"'; \
-    rsync -a -e '{{sshq}}' {{groot_host}}:/tmp/agent_workspace.bundle $d/workspace.bundle; \
+    g=$({{sshq}} {{groot_host}} 'for g in "${ASENA_AGENT_GITDIR:-}" ~/.asena_agent/srv_asena_agent/workspace.git /srv/asena_agent/workspace.git; do [ -n "$g" ] && [ -d "$g" ] && { echo "$g"; break; }; done' 2>/dev/null); \
+    if [ -n "$g" ]; then {{sshq}} {{groot_host}} "git --git-dir=$g bundle create /tmp/agent_workspace.bundle --all >/dev/null 2>&1 && echo \"[pull] bundled \$(git --git-dir=$g rev-list --all --count) workspace commits\"" && rsync -a -e '{{sshq}}' {{groot_host}}:/tmp/agent_workspace.bundle $d/workspace.bundle; else echo "[pull] no workspace history on the Thor yet"; fi; \
     rsync -a --delete -e '{{sshq}}' --exclude .git --exclude refs --exclude __pycache__ {{groot_host}}:/srv/asena_agent/workspace/ $d/workspace/; \
     rsync -a -e '{{sshq}}' {{groot_host}}:/srv/asena_agent/transcripts/ $d/transcripts/; \
     rsync -a -e '{{sshq}}' --max-size=1m --exclude 'claude-*' --exclude __pycache__ --exclude '*.pyc' {{groot_host}}:/srv/asena_agent/scratch/ $d/scratch/; \
@@ -692,7 +692,7 @@ _groot-up-wire-verify:
       uv run python scripts/g1/stack_ctl.py start slamlane; sleep 15; \
       uv run python scripts/g1/wire_check.py --host {{groot_host_ip}} )
 
-# Back to the normal topology: SLAM lane down, stream_server re-claims.
+# Clear the SLAM map: reset its consumers, then restart the SLAM lane
 groot-slam-reset:
     @echo "[slam-reset] clearing consumers (terrain map, trajectory)"
     -ssh {{groot_host}} '{{asena_py}} {{groot_root}}/scripts/g1/slam_reset.py'

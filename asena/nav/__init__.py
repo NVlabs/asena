@@ -1,7 +1,8 @@
-"""`asena.nav` — the G1 local planner. Self-contained, numpy-only.
+"""`asena.nav` — the G1 local planner. Self-contained: numpy, plus scipy in two helpers.
 
 DESIGNED TO BE EXTRACTED. Nothing here imports from outside this package, and
-the only third-party dependency is numpy. Lifting the directory out as a
+its third-party dependencies are numpy and scipy (`ndimage`, imported lazily by
+`planner/global_route.py` and `map/walls.py`). Lifting the directory out as a
 standalone `g1_planner` distribution is a move and a pyproject, not a refactor.
 
 Why that matters: no one has released a dependency-free local planner for the

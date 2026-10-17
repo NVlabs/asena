@@ -23,7 +23,7 @@ same way:
 
 THE NUMBERS A CHAIN CARRIES are fixed, so its poster (grasp_post.py) rebuilds the same stages on
 the live joints: PRE-GRASP 4.0 s + 1.0 s hold through the lift-off pose (the resting arm
-swung 0.25 rad out at the shoulder) and at most one more waypoint; SLIDE IN 2.5 + 1.0; LIFT
+swung 0.25 rad out at the shoulder) and at most one more waypoint; SLIDE IN 2.5 + 2.0; LIFT
 2.5 + 1.0; CARRY 6.5 + 0.5 to the resting pose swung 0.25 rad out. `desired` is where the grip
 point should READ in the torso frame at each stage's end (the torso shift included), `commanded`
 what the arm is asked for (the hand offset taken off): grasp_candidates.apply_corrections.

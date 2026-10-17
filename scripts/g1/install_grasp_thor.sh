@@ -43,6 +43,24 @@ Runs on the Thor as the operator, with no sudo. `just groot-grasp-install` start
   sam3   SAM 3 (text prompts), if its gated checkpoint is present; else how to get it
   ggx    a venv of its own for GraspGenX (.venv_graspgenx) that borrows the runtime venv's torch
   smoke  GraspGenX on the GPU: a synthetic box -> grasps, timed cold and warm
+
+Assumptions (a failure line names the one that broke):
+  A1  The host is the Thor: aarch64, Ubuntu 24.04, user unitree.
+  A2  The runtime venv (ASENA_PY, default $ASENA_HOME/.venv/bin/python) has Python 3.12, a CUDA build of
+      torch, torchvision, ultralytics, OpenCV and numpy. This script never writes into it.
+  A3  The mirror carries backends/g1_real/grasp/ and asena/sensors/.
+  A4  `just groot-grasp-sync` copied ~/.asena/weights/ and ~/.asena/src/GraspGenX.
+  A5  uv is in ~/.local/bin. Without it, python -m venv and pip are used.
+  A6  The wheels of the wheelhouse install here (cp312, manylinux aarch64). PyPI is used only
+      with GRASP_ALLOW_PYPI=1.
+  A7  The base venv provides pillow, pyyaml, tqdm, safetensors, huggingface-hub (>= 0.34),
+      requests, regex, filelock and packaging.
+  A8  GraspGenX runs on this torch and GPU. Stage smoke checks its counts.
+  A9  Nothing here listens on a port. A GraspGenX server needs --port 5791: 5556 is SONIC's.
+
+Environment: ASENA_ROOT, ASENA_WEIGHTS, ASENA_HOME, ASENA_PY, GRASP_GGX_VENV, GRASP_GGX_SRC,
+GRASP_WHEELHOUSE, GRASP_SAM_PY. GRASP_ALLOW_PYPI=1 lets stage ggx use PyPI when there is no
+wheelhouse. GRASP_ALLOW_CPU=1 lets the smoke tests run without CUDA (a rehearsal off the Thor).
 USAGE
 }
 for arg in "$@"; do
@@ -99,6 +117,7 @@ report_failure() {
   say "    $1"
   say "    fallback: $(fallback_line "$STAGE")"
   say "    re-run:   bash $SELF $STAGE     (every step looks before it acts)"
+  case "$1" in *" A"[1-9]*|*"(A"[1-9]*) say "    the assumptions (A1-A9): bash $SELF --help" ;; esac
   note "$(note_key "$STAGE")" "NOT usable" "$STAGE · $STEP: ${1:0:150}"
 }
 die() {

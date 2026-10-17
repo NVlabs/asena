@@ -2036,9 +2036,9 @@ class NavFacade:
     def _keep_gone_text(self, label: str, ended: str, kept_s: float, g: dict) -> str:
         jaw = f"; gripper {self._grip_brief(g)}" if g else ""
         if ended == "expired":
-            return (f"keep window expired ({kept_s:.0f} s) — the arm relaxed to SONIC's idle; "
+            return (f"keep window expired ({kept_s:.0f} s) — the arm goes home slowly; "
                     f"the chain ended at {label}{jaw}")
-        return (f"the arm's keep ended ({ended}) — the arm relaxed to SONIC's idle; "
+        return (f"the arm's keep ended ({ended}) — the arm goes home slowly; "
                 f"the chain ended at {label}{jaw}")
 
     def _watch_waiting(self, t_slot, k1: int, kept_tag, t_keep_until, keep_s: float) -> None:

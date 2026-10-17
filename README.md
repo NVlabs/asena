@@ -127,8 +127,8 @@ carries over between tasks.
 ## Hardware
 
 - A Unitree G1 EDU humanoid with a Jetson AGX Thor (Ubuntu 24.04, JetPack R38)
-- A Livox Mid-360 lidar on the mast
-- An Insta360 X5 (or a Ricoh Theta X) 360 camera on the mast
+- The G1's built-in Livox Mid-360 lidar, inside the head
+- An Insta360 X5 (or a Ricoh Theta X) 360 camera on top of the head
 - An OAK-D-W stereo camera on the head
 - Two YAM linear-rail grippers on CAN, through CANable dongles
 - The Unitree wireless remote
@@ -183,8 +183,9 @@ just groot-sonic-cmd   # prints the SONIC launch line; run it yourself in a term
 1. Wait for SONIC's `Init Done`.
 2. Open the deck at `http://<thor-ip>:8092/` (`just groot-deck-open`). Press **1 · ARM**. Press
    **3 · START** once **2 · LOAD** reads **LOADED ✓**. SONIC balance-stands the robot.
-3. Reset the map with `just groot-slam-reset`, and walk the robot a short distance to refill it.
-   Then press **ALIGN FLOOR** on the deck while the robot stands still on a clear floor.
+3. Reset the map with `just groot-slam-reset`. Then align the floor: press **HALT** (ARM goes off;
+   the robot keeps standing), press **ALIGN FLOOR**, wait for **Floor aligned**, and press **1 · ARM**
+   again.
 4. Type a task and press **START TASK**. The agent reads its references, looks around and proposes
    cards. Hold **GO** on a card to let it run, or **DENY** it with a reason. When the agent declares
    the task done, give the verdict.
@@ -206,35 +207,13 @@ the deck, the Codex runtime, the twin and a fetch task with the grippers.
 | `scripts/` | The installers, the tools on the Thor, the agent harness, the bag tools ([`scripts/README.md`](scripts/README.md)) |
 | `refs/` | What the coding agent reads at the start of every task: the safety facts, the robot, the sensors, the frames, the grasp and contact procedures |
 | `just/`, `justfile` | The recipes. `just --list` shows them all |
-| `docs/` | The documents below |
+| `docs/` | The guides ([`docs/README.md`](docs/README.md)) |
 | `tests/` | The unit suite ([`docs/TESTING.md`](docs/TESTING.md)) |
 
 ## Documentation
 
-| Document | Contents |
-|---|---|
-| [`docs/DEPLOYMENT_G1_THOR.md`](docs/DEPLOYMENT_G1_THOR.md) | The safety model, the one-time setup, the bring-up, the network, the ports, the troubleshooting |
-| [`docs/CODING_AGENT_COOKBOOK.md`](docs/CODING_AGENT_COOKBOOK.md) | How to run a task: the deck, the Codex runtime, the twin, a fetch task |
-| [`docs/CODING_AGENT.md`](docs/CODING_AGENT.md) | The design of the coding agent and its jail |
-| [`docs/WIRE.md`](docs/WIRE.md) | The normative map of the ports and the messages |
-| [`docs/GRASP_PERCEPTION.md`](docs/GRASP_PERCEPTION.md) | The grasp lane (SAM and GraspGenX) |
-| [`docs/G1_PLANNER.md`](docs/G1_PLANNER.md) | The local planner |
-| [`docs/G1_PERCEPTION_RUNBOOK.md`](docs/G1_PERCEPTION_RUNBOOK.md) | The lidar lane and the floor alignment |
-| [`docs/TESTING.md`](docs/TESTING.md) | The test suite |
-| [`backends/g1_real/SONIC_NATIVE.md`](backends/g1_real/SONIC_NATIVE.md) | SONIC, built and run natively on the Thor |
-
-## Known limitations
-
-- The deck releases only the right gripper without a card (RELEASE R). The left one opens without a
-  card only with `just groot-gripper release left`.
-- The gripper services are not part of `just groot-up`. Start them by hand for a grasp session.
-- A person who stands still long enough enters the SLAM map as a wall. `just groot-slam-reset` clears
-  the map.
-- The renders in `refs/robot/poses/` show an earlier pair of hands. The arm poses in them are
-  current.
-- The Thor's runtime venv has no installer. `docs/DEPLOYMENT_G1_THOR.md` §2.2 lists what it needs.
-- Some measured values are provisional: the keep window of a chain, the sidestep bounds, the
-  settle thresholds of the jaws and the grip point.
+The guides are in [`docs/`](docs/README.md): setup and bring-up, running tasks, the design, the
+grasp lane, the planner, the wire protocol, and the known limitations.
 
 ## Citation
 

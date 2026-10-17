@@ -1,190 +1,120 @@
 # Coding agent: the operator's cookbook
 
-This document tells you how to run the coding agent on the robot (a Unitree G1 EDU). The coding agent
-(after this: the agent) runs jailed on the Thor. The raw sensors go in, and cards come out. A person
-at the deck approves every motion. The design is in `docs/CODING_AGENT.md`. The one-time setup of the
-Thor and the bring-up are in `docs/DEPLOYMENT_G1_THOR.md`.
+This document tells you how to run the coding agent (after this: the agent) on a Unitree G1 EDU. The
+agent runs jailed on the Thor and proposes each motion as a card, which a person approves on the
+deck. The design is in `docs/CODING_AGENT.md`. The Thor setup, the bring-up and the safety model
+(§1) are in `docs/DEPLOYMENT_G1_THOR.md`. These rules always apply:
 
-These safety rules never change:
-
-- A person starts SONIC in a terminal of their own.
-- Motion needs the motion-permitted drive unit AND ARM on at the deck AND a GO for each card.
+- A person starts SONIC, in a terminal of their own.
+- Motion needs the `drive_motion` unit, ARM on at the deck and a GO on each card. There is no
+  automatic approval. GO is a hold of about 250 ms, until the button says "GO sent".
 - HALT is one press. HALT is never locked.
-- There is no automatic approval: every card waits for a person's GO.
-- The agent's Bash runs as the jailed user.
+- At 20 % battery, the drive refuses all motion until a fresh pack reads 30 %. A jaw release stays
+  available. Never override the battery floor.
+- The jaws rest at 26 mm and open only inside a grasp. A width of 20 mm freezes the motor.
+- Never return the arm to idle without consent.
+- Never run `just groot-up` or restart `drive_motion` while the jaws hold an object (§3).
 
 ## 0. What runs where
 
-| Piece | Where | How |
-|---|---|---|
-| The supervisor (the unit launch authority) | the Thor, tmux `stacksup`, :5564 | `just groot-svc-stack`. `groot-up` starts it |
-| The lidar, the SLAM lane, the 360 camera unit, the facade (probe :5566, IPC main socket), the drive (:5562), `stt` (:8095), the `deck` unit (:8092) | units on the Thor | `just groot-up` |
-| The device server, toolset **`raw`** (:5580 HTTP and MCP, :5581 events PUB) | the Thor, unit `device` | `just groot-up` (its last step), or `just groot-mode coding_agent` |
-| The agent harness (the Agent SDK plus the `claude` CLI), as the operator's user `unitree` | the Thor, a detached process | START TASK on the deck, or `run_agent.py --detach …` (§4) |
-| The agent's Bash | the Thor, as the user `asena-agent` (the jail) | the agent harness runs each command through `sudo -n` |
-| The workspace, the scratch and the transcripts | the Thor, `/srv/asena_agent/` | a shared root, setgid `asena` |
-| The deck | the `deck` unit on the robot | `http://<thor-ip>:8092/` (the same page is at `/agent`) |
-| The head camera units `oak` / `oak_stereo`, on demand, not in `groot-up` | units on the Thor, :5583 colour, :5585 depth, :5584 REP | `just groot-oak-up color\|stereo` (the mode is a positional word, §7), or the deck's STACK tab. Stop: `just groot-oak-stop` |
-| The head camera calibration | the Thor, `~/.asena/head_oak_calib.json` | `just groot-headcalib-install <left> <right>` with both arms. `--one-arm` records it as not cross-checked. Revoke: `just groot-headcalib-revoke` |
-| The Mac | the operator's computer, on the robot LAN | the `just …` recipes, this repo |
+The agent's tools are the unit `device` (:5580 HTTP and MCP, :5581 events). The harness runs
+detached as `unitree`, and the agent's commands (on Codex, the whole runtime) as the jailed user
+`asena-agent`. Its files are in `/srv/asena_agent/`. `docs/DEPLOYMENT_G1_THOR.md` §0 and §11 list
+every unit and port.
 
 ## 1. One-time setup per Thor (repeat after a reimage)
 
-1. Run `just groot-sync-all`. It syncs the code, the refs, the scripts (with `scripts/coding_agent`)
-   and the robot model with the YAM grippers.
-2. Make sure that the runtime venv (`ASENA_PY`, default `$ASENA_HOME/.venv`) has `mujoco` and
-   `claude-agent-sdk`:
-   `just thor '$ASENA_HOME/.venv/bin/python -m pip install mujoco claude-agent-sdk'`.
-3. Make sure that the `claude` CLI is at `~/.local/bin/claude` (`ASENA_CLAUDE_CLI`) and that it has a
-   login. Check with `just thor '~/.local/bin/claude --version'`.
-4. A person runs the jail script as root. The script is idempotent. It prints PASS or FAIL for its
-   hostile checks, and it refuses to approve a jail that leaks:
-
-   ```
-   ssh -t <thor> 'sudo ASENA_PY=<venv>/bin/python bash <repo>/scripts/g1/thor_agent_jail.sh'
-   ```
-
-   Run the script from its path on the Thor, with `ssh -t`. With the script on stdin, sudo has no
-   terminal to ask on. `just groot-agent-jail-probe` runs the hostile probe again later, through the
-   wrapper.
-
-   The probe also reads the usbfs node of the head camera. While `just groot-udev` keeps MODE 0666 for
-   the vendor id 03e7, that node prints as `KNOWN OPEN, not failed`. `OAK_0666_PENDING` in the probe
-   holds that exception. Any other writable road to the head camera prints OPEN and fails.
+1. Do `docs/DEPLOYMENT_G1_THOR.md` §3. Then install the agent runtime:
+   `just thor '$ASENA_HOME/.venv/bin/python -m pip install mujoco claude-agent-sdk'`. Log the `claude`
+   CLI in as `unitree`, and check that it runs: `just thor '~/.local/bin/claude --version'`.
+2. A person builds the jail as root, with `ssh -t` (sudo needs a terminal) and the script's path on
+   the Thor:
+   `ssh -t <thor> 'sudo ASENA_PY=<venv>/bin/python bash <repo>/scripts/g1/thor_agent_jail.sh'`.
+   The script is idempotent. It refuses while a jailed process runs: end the task first (or, as
+   root, run `pkill -u asena-agent`). Its step 9 runs hostile checks as the jailed user and prints PASS, FAIL
+   or SKIP for each. After a FAIL, it ends with `[jail] FAILED — do not run the agent`. While the
+   gripper service is down, the check of its port prints SKIP (untested): run the script again
+   after `just groot-gripper home`.
+3. `just groot-agent-jail-probe` runs the hostile probe again at any time. Its line for the head
+   camera's USB node, `KNOWN OPEN, not failed`, is expected while `just groot-udev` keeps MODE 0666
+   for vendor id 03e7. Any other writable road to the head camera prints OPEN and fails.
 
 ## 2. Every session: start the platform
 
-1. Start the robot and the Thor:
-   1. Power the robot on.
-   2. Put the 360 camera (an Insta360 X5) in **webcam mode**: hold Mode until the screen says
-      Webcam. The camera goes to sleep by itself.
-   3. Check that the Thor is up: `just thor-status`.
-2. Sync the changes since the last session: `just groot-sync-all`. The sync is fast after the
-   first run.
-3. Start the platform: `just groot-up none`. The recipe takes the mode as a positional word, and it
-   also strips a `mode=` prefix, so both spellings work (§7). The recipe does these things:
-   - It reboots the lidar.
-   - It starts the supervisor.
-   - It starts the SLAM lane, and checks that the lidar data and the SLAM pose flow.
-   - It starts the facade.
-   - It starts the **motion-permitted drive unit, with ARM off**.
-   - It starts the 360 camera unit, `stt` and the `deck` unit.
-   - It prints the gate token one time. The deck asks for the token the first time you press ARM
-     or send a GO.
+1. Do steps 1 to 3 of `docs/DEPLOYMENT_G1_THOR.md` §5: power on, the 360 camera in webcam mode,
+   `just groot-preflight` reports `READY`.
+2. Run `just groot-sync-all`, then `just groot-drift`. (`just groot-sync` alone ships only
+   `backends/g1_real/`.)
+3. Run `just groot-up none`. It starts the platform units, the deck last, with `drive_motion` and ARM
+   off. It prints the gate token one time: the deck asks for it at your first ARM or GO.
+   `*** CAMERA NOT PUBLISHING` means that the 360 camera is asleep. Wake it.
+4. Run `just groot-mode coding_agent`. Expect `[mode] device serves raw+twin 26 tools` (the 17 tools
+   of the toolset `raw` and the 9 twin verbs; `raw 17 tools` means that the twin flags are missing),
+   then `coding_agent`. The MODE pill turns green. `just groot-up` alone does steps 3 and 4.
 
-   **Note:** `*** CAMERA NOT PUBLISHING` means that the 360 camera went to sleep. Wake it. The
-   360 camera unit polls USB again every 10 s.
-4. Start the operator mode: `just groot-mode coding_agent`. Expect
-   `device serves raw+twin 26 tools`, then `mode: coding_agent`. The 26 tools are the 17 tools of
-   the toolset `raw` plus the 9 twin verbs. The unit passes the twin flags. `raw 17 tools` means that
-   the unit started without them. The device server beacons its mode to the facade every 30 s, and
-   the MODE pill on the deck turns green. (`just groot-up` without `none` does steps 3 and 4 in one
-   command.)
+4b. For a grasp task, also start the head camera and the gripper service. `groot-up` starts neither.
 
-4b. For a grasp task, also do these sub-steps:
+   - **WARNING:** If the probe shows a `***` (for example a live `yam_gripper_server` unit or
+     timer), do not power the grippers or start the service until you resolve the cause.
+   - **WARNING:** Make sure that the space between the jaws is clear before you home them. The jaws
+     sweep to the open stop.
 
-   1. Start the head camera unit: `just groot-oak-up stereo` (or `color`). The word is positional.
-   2. Check that the deck's STACK tab shows the unit up.
+   ```bash
+   just groot-oak-up stereo                     # the head camera with depth
+   just groot-grippers                          # read-only probe: nothing else may hold the dongles
+   just groot-gripper-service motion            # `motion left` for the left gripper
+   just groot-gripper home                      # one time per session; `home left` for the left one
+   just groot-gripper open right --width-mm 26  # the rest width
+   ```
 
-   **Note:** Without an installed calibration, the agent's `point_to_3d` and every jaw drawing
-   refuse. `head_look` still shows the picture. The card carries the grasp line but no head
-   camera picture.
+   With the service up, the probe reports the gripper as busy: that is its lock, not a fault. If the
+   log of the gripper unit says `calibration prior`, run `just groot-gripper calibrate right --yes`
+   with empty jaws (they move end to end). Until then, HOLDING is not reliable.
 
-   3. Before you start the gripper service, run the read-only probe `just groot-grippers`.
-      `groot-up` also runs it. The probe checks that no other software holds the dongles. A
-      `yam_gripper_server` unit and timer must be inactive. The dongle serials must appear only in
-      the ASENA rule file `90-asena-grippers.rules`.
-
-   **WARNING:** If the probe shows a `***`, do not power the grippers and do not start the service
-   until you resolve the cause.
-
-   4. Start the gripper service: `just groot-gripper-service motion`. It starts the
-      `grippers_motion` unit, one process on the CAN bus of the right gripper
-      (`just groot-gripper-service motion left` starts the left one). The drive is the gateway of
-      the service (`--grippers right,left` on both drive units).
-
-   **WARNING:** Make sure that the space between the jaws is clear before you home them. The jaws
-   sweep to the open stop.
-
-   5. Home the jaws one time per session: `just groot-gripper home`.
-
-   **Note:** The gripper units are NOT in `groot-up`. You start them by hand. Step 4b of `groot-up`
-   is only the read-only probe. The probe reports the gripper as busy while the service holds it.
-   That is the lock, not a fault.
-
-   Until the service runs with homed jaws, the agent's standalone `gripper` `open` and `close`
-   refuse before any card. The refusal comes from the drive's snapshot: `not running` /
-   `not answering`, `not homed — the person homes it each session`, a latched FAULT, or a close
-   over a hold. The exception: a `release` is proposed even unhomed, because an open is always
-   allowed. The preflight refuses a `release` only for a silent or absent service, or for a FAULT.
-
-   The jaw stages of a chain get NO such preflight. The chain reaches its jaw stage, and the
-   service refuses at that GO. The outcome of the stage says so, and the chain ends. The kept arm
-   stays out until its keep window runs out. The gripper row of the deck reads `R: not on drive` /
-   `R OFF not homed`.
-
-   6. At the end of the session, run `just groot-gripper-service-stop`.
-
-5. Open the deck's page on the Mac: `http://<thor-ip>:8092/` over the robot LAN. `just
-   groot-deck-open` waits until the deck answers and opens it. The `deck` unit binds every
-   interface, so the Thor's wifi address shows the same deck.
-6. **Start the recording (a bag) before the task**: press REC on the rail of the deck. To stop the
-   recording, you need the gate token. The recording carries every wire topic, plus the agent's
-   task, words, tool calls, artifacts with inline images, verdict and reflection.
+5. Open the deck: `just groot-deck-open` opens `http://<thor-ip>:8092/` when it answers.
+6. **Press REC on the deck before the task.** The bag holds every wire topic and the agent's task,
+   words, tool calls, artifacts, verdict and reflection. A stop of REC needs the gate token.
 
 ## 3. Motion or no motion
 
-- For a perception-only task, leave **ARM off**. The drive refuses every GO.
-- For a task with motion (the robot stands up and moves):
+**WARNING:** The first time, the robot must be on the rope.
 
-  **WARNING:** The first time, the robot must be on the rope.
+For a perception-only task, leave **ARM off**: the drive refuses every GO. For a task with motion,
+do steps 5 to 8 of `docs/DEPLOYMENT_G1_THOR.md` §5: a person starts SONIC (`just groot-sonic-cmd`
+prints the line), you press **1 · ARM** and, at **LOADED ✓**, **3 · START**, then you reset the map
+and align the floor. Each button asks for the gate token one time per browser session. Then motion
+happens only per card: hold **GO**, or type a reason and press **DENY**.
 
-  1. A person starts SONIC in a terminal of their own (`backends/g1_real/SONIC_NATIVE.md`).
-  2. Walk the **power chain** on the rail of the deck. First press **1 · ARM**. The button
-     **2 · LOAD** reads **LOADED ✓** once SONIC's state reaches the drive: the drive never loads
-     SONIC itself. Then press **3 · START**. The robot stands under the balance controller. Each button asks for the gate
-     token one time per browser session.
-  3. Motion then happens only per card: the agent proposes a card, and you hold GO for about
-     250 ms, until the button says "GO sent".
-  4. DENY needs a reason. The reason is what the agent learns from.
+While the robot is up, the power chain locks itself against a stray click that sets ARM off. The 🔒
+button unlocks it for 10 s. HALT and KILL are never locked.
 
-  While the robot is up, the power chain locks itself. The lock protects a standing robot against
-  a stray click that sets ARM off. The 🔒 button unlocks the chain for 10 s. HALT and KILL are
-  never locked.
+| Control | The robot | The jaws |
+|---|---|---|
+| **HALT** on the deck, X on the remote | Stops everything and sets ARM off. The robot stands. Press ARM again before the next GO | Freeze. A hold keeps its grip, never tighter |
+| **STOP** on the deck | Stops the current job. ARM stays on | Freeze |
+| **KILL** on the deck (two taps within 3 s), Select on the remote | Cuts the controller | Go limp and drop what they hold |
+| **RELEASE R** on the deck | No effect | The right jaws open fully: one tap, no token, never locked. It frees a pinched finger |
 
-  The stop controls:
-  - HALT stops everything and releases any held arm pose. On HALT, the jaws freeze and keep holding.
-  - KILL (two taps) cuts control. The robot sits or sags. KILL makes the jaws limp, and they drop
-    what they hold.
-  - RELEASE R opens the right jaws: one tap, no token, never locked. It frees a pinched finger.
+HALT and STOP end a held or kept arm pose. The drive then brings the arm home slowly.
 
-  **WARNING:** All of these controls reach the jaws THROUGH the drive. With the drive down or
-  restarting, the remote's X and Select, HALT, KILL and RELEASE R do nothing to the jaws. A hold
-  has no deadman. Never run `groot-up` or relaunch `drive_motion` while the jaws hold an object.
-  Step 4 of `groot-up` restarts `drive_motion`, and so does the STACK tab.
-
-  The fallback is `just groot-gripper kill` (limp) or `just groot-gripper release` over ssh. Both
-  go straight to the service and need no token. Add `left` for the left gripper.
-- The telemetry-only unit `drive` exists for dry runs. It refuses motion with ARM on or off. Start
-  it with `uv run python scripts/g1/stack_ctl.py start drive`. Go back with `start drive_motion`.
+- **WARNING:** KILL cuts the controller, and the robot falls. Support the robot before you use KILL.
+- **WARNING:** The deck and the remote reach the jaws only through the drive. With the drive down or
+  restarting, no control reaches the jaws, and a hold has no deadman. So never run `just groot-up`
+  or relaunch `drive_motion` while the jaws hold an object: step 4 of `groot-up` and the STACK tab
+  restart `drive_motion`. The fallback goes over ssh to the gripper service, with no token:
+  `just groot-gripper kill` (limp) or `just groot-gripper release`. Add `left` for the left one.
 
 ## 4. Start a task
 
-**From the deck.** With no task open, the task card shows a text box and **START TASK**.
+**From the deck.** With no task open, the task card shows a text box and **START TASK**. Write the
+task as you would brief a person, and say whether motion is allowed. Pick the runtime (`claude`, the
+default, or `codex`, §4b) and the effort (the default is the top one). Press **START TASK**, and give
+the gate token one time. The deck starts the harness detached and jailed, as the command below does.
+It refuses a new task while a task is open: give a verdict, or HALT and abort the task, first.
+During a task, **SEND** posts a note. The agent reads it at its next step, and the bag keeps it. A
+note is only words: HALT remains the stop.
 
-1. Write the task in the words you use to brief a person.
-2. Say whether you allow motion.
-3. Pick the runtime (`claude`, the default, or `codex`, §4b).
-4. Press START. The deck asks for the gate token one time.
-
-The `deck` unit on the robot starts the agent harness detached and jailed, exactly as the command
-below does.
-
-While a task runs, the card shows a message box. **SEND** posts a note to the agent. The recording
-keeps the note. The note interrupts the agent's current step, and the agent reads your words at its
-next step. HALT remains the stop. A note is only words.
-
-**From the Mac.** `just thor` refuses motion-capable command lines. This command line has none:
+**From the Mac.** `just thor` refuses command lines that can cause motion. This one has none:
 
 ```
 just thor 'cd $ASENA_ROOT && PYTHONPATH=. \
@@ -195,332 +125,175 @@ just thor 'cd $ASENA_ROOT && PYTHONPATH=. \
   --task "…the task, in the words you would say to a person…"'
 ```
 
-The defaults: the model `claude-fable-5-1`, effort max, up to 2000 turns, and a 900 s wait for your
-verdict. The command prints the pid of the detached process. The log is
-`/srv/asena_agent/run_agent.log`. The transcript is `/srv/asena_agent/transcripts/<task_id>.md`. The
-agent's files are in `/srv/asena_agent/scratch/<task_id>/`. Run one task at a time: there is one
-device server and one task card.
+The defaults are the model `claude-fable-5-1`, effort `max`, at most 2000 turns, and 900 s of wait
+for your verdict. The command prints the pid. Under `/srv/asena_agent/`, the log is
+`run_agent.log`, the transcript is `transcripts/<task_id>.md`, and the agent's files are in
+`scratch/<task_id>/`. Run one task at a time: there is one device server.
 
-The agent reads the refs first. Then it looks. Then it proposes.
-
-**Resume a stopped task.** Run the same command with `--resume <task id>` in place of `--task`. The
-task text and the SDK session id are saved under `transcripts/`. The resumed task has the same
-scratch, the same jail and the intact context. The agent is told that a tool call in flight can be
+To resume a stopped task, run the same command with `--resume <task_id>` in place of `--task`. The
+agent keeps its task text, scratch, jail and context. It is told that a tool call in flight can be
 incomplete. The deck does not offer resume.
 
 ## 4b. The Codex runtime: the same task with a different model
 
-One-time setup per Thor:
-
-1. Install the SDK: `just thor '$ASENA_HOME/.venv/bin/python -m pip install openai-codex'`. The SDK
-   brings its own runtime (`openai-codex-cli-bin`). It needs no node.
-2. Optional: put a newer Codex CLI in the venv. The CLI on PyPI can lag the release train. Download
-   the npm platform package `@openai/codex` for `linux-arm64` on the Mac. Then rsync its
-   `package/vendor/aarch64-unknown-linux-musl/` INTO the venv root: `bin/codex`,
-   `bin/codex-code-mode-host`, `codex-path/rg`, `codex-resources/`, `codex-package.json`. The venv
-   needs the whole layout. The bare release binary alone fails every tool call with
-   "codex-code-mode-host is missing". An unset `--codex-bin` means `<venv>/bin/codex` when it is
-   present, else the bundled one.
-3. Run the jail script again as root. It opens the proxy port and creates
+1. Install the SDK, which brings its own runtime and needs no node:
+   `just thor '$ASENA_HOME/.venv/bin/python -m pip install openai-codex'`. For a newer CLI than the
+   one on PyPI, rsync all of `package/vendor/aarch64-unknown-linux-musl/` from the npm package
+   `@openai/codex` (`linux-arm64`) into the venv root: the binary alone fails every tool call. The
+   harness takes `<venv>/bin/codex` if it is there, else the bundled runtime. `--codex-bin`
+   overrides both.
+2. Run the jail script again (§1). It opens the proxy port 3128 to the jailed user and makes
    `/srv/asena_agent/codex_home`.
-4. Log the jailed user in one time (`scripts/coding_agent/codex_jail_login.sh` does these steps):
-   1. Start the proxy as `unitree`: `systemd-run --user --unit asena-api-proxy <venv python> scripts/coding_agent/api_proxy.py`.
-   2. Run `codex login --device-auth` as `asena-agent` with `CODEX_HOME=/srv/asena_agent/codex_home`
-      and `HTTPS_PROXY=http://127.0.0.1:3128`.
-   3. Open the printed URL on the Mac and enter the code. `auth.json` lands in the Codex home.
-   4. Stop the proxy unit.
+3. Log the jailed user in, one time:
+   `just thor 'bash $ASENA_ROOT/scripts/coding_agent/codex_jail_login.sh'`.
+   It starts the model-API proxy and runs `codex login --device-auth` as `asena-agent`. Open the
+   printed URL on the Mac and enter the code. Then run the script with `status` (expect
+   `auth.json: present`), and with `stop` (it stops the login and the proxy).
+4. Start a task from the deck (runtime `codex`), or from the Mac with the command of §4: use
+   `scripts/coding_agent/run_agent_codex.py`, and `--model gpt-6-astra --effort xhigh --api-proxy
+   auto` in place of `--cli-path …`. `--api-proxy auto` starts the allow-listed model-API proxy on
+   127.0.0.1:3128, the only road out for the jailed user. The log is
+   `/srv/asena_agent/run_agent_codex.log`. The thread id is in `transcripts/<task_id>.codex_thread`,
+   and `--resume <task_id>` reopens it.
 
-Start a task:
+## 4c. The physics twin: the agent's experiment room beside the robot
 
-```
-just thor 'cd $ASENA_ROOT && PYTHONPATH=. \
-  $ASENA_HOME/.venv/bin/python scripts/coding_agent/run_agent_codex.py --detach \
-  --root /srv/asena_agent --jail-user asena-agent --jail-group asena \
-  --model gpt-6-astra --effort xhigh --api-proxy auto --task "…the task…"'
-```
+The twin is the upstream MuJoCo simulation loop and its own SONIC in `sim` mode, on the Thor's
+loopback. Its drive has its own ports (REP :5662, planner :5656, SONIC state :5657, body :5673). Its
+scene is a pool of 8 fixed and 8 free boxes. It starts with a table and an upright carton, one step
+ahead. The agent's nine `twin_*` tools rehearse without a card, and they refuse while the twin is down.
 
-`--api-proxy auto` starts the allow-listed model-API proxy on 127.0.0.1:3128. The proxy is the only
-road out for the jailed user. Without it, the jail drops every packet.
-
-The deck's START TASK does the same when its runtime select says `codex`. If the SDK or the runtime
-is missing, the deck refuses before the detach and shows the reason. If the agent harness dies in its
-first seconds, the launch fails. One cause: an earlier agent harness, still in its reflection, holds
-the proxy port.
-
-The log is `/srv/asena_agent/run_agent_codex.log`. The transcript is `transcripts/<task>.md` as
-before. The thread id is in `transcripts/<task>.codex_thread`, and `--resume <task>` reopens it.
-
-A dry run on the Mac needs no jail and no robot. Its sandbox is the scratch. Run
-`python scripts/coding_agent/run_agent_codex.py --root <dir> --device http://127.0.0.1:5580 --task "…"`
-against a local `python -m asena.device.server --toolset raw`.
-
-## 4c. The physics twin on the Thor: the agent's experiment room beside the robot
-
-The twin is the upstream MuJoCo simulation loop plus the robot's OWN SONIC in `sim` mode. Both run on
-the Thor's loopback, BESIDE the real world. The twin drive has ports of its own: REP :5662, planner
-:5656, SONIC state :5657, body :5673. The real drive keeps 5562.
-
-The scene is a pool of 8 fixed and 8 free boxes that the agent edits at run time. The scene starts as
-a box task: a table and an upright carton, one step in front of the robot.
-
-The agent's toolset gains the twin verbs: `twin_scene`, `twin_scene_get`, `twin_move`,
-`twin_remove`, `twin_reset`, `twin_body`, `twin_upper_body`, `twin_nudge`, `twin_view`. Rehearsals
-run without a card. The real proposal keeps its gate.
-
-```bash
-just groot-twin-install         # one time: the GR00T-WholeBodyControl checkout and the sim venv
-just groot-twin-status          # checkout · venv · scene · units · sim state · twin drive
-just groot-twin-up              # sim_loop + drive_twin; the real drive, deck and stack untouched
-```
-
-Then do these three steps yourself, in this order:
-
-1. Start SONIC in `sim` mode on the TWIN's ports, in a terminal of your own. This is the robot launch
-   line (`just groot-sonic-cmd`) with `sim` in place of `real`, PLUS the two port flags
-   `--zmq-port 5656 --zmq-out-port 5657`.
+1. One time: `just groot-twin-install`. Then `just groot-twin-up` starts `sim_loop` and
+   `drive_twin` and leaves the real stack as it is. `just groot-twin-status` shows the twin's state.
+2. Start SONIC in `sim` mode in a terminal of your own: the line of `just groot-sonic-cmd` with
+   `sim` in place of `real`, `--zmq-port 5656` in place of `--zmq-port 5556`, and
+   `--zmq-out-port 5657`. Wait for `Init Done`. The simulated robot hangs from a virtual band.
 
    **CAUTION:** Without the two port flags, SONIC subscribes to the REAL drive's port 5556.
+3. Run `just groot-twin-arm` (ARM and START of the twin drive, your act). It refuses while a SONIC
+   on a real interface uses :5656. Then `just groot-twin-ctl drop` drops the band, and the simulated
+   robot lands and stands.
 
-   Wait for `Init Done`. The simulated robot hangs from the virtual band until step 3.
-2. Run `just groot-twin-arm`. It sets ARM on and starts the twin drive. This is your act, like ARM
-   and then START on the deck. While a SONIC with a real interface sits on port 5656, the recipe
-   refuses to run.
-3. Run `just groot-twin-ctl drop`. It drops the band. The simulated robot lands and stands.
+`just groot-twin-isolation` proves the isolation with subscribers only. From the Mac,
+`just groot-twin-ctl <verb>` (the verbs are in `scripts/g1/twin_ctl.py`), `groot-twin-set` and
+`groot-twin-view` show and edit the scene. `groot-twin-scene` writes a new world file: restart
+`sim_loop` to load it. `just groot-twin-down` stops the twin.
 
-If you doubt the isolation, run the isolation proof. It uses subscribers only, three seconds per
-interface:
+## 4d. A fetch task
 
-```bash
-just groot-twin-isolation       # sim-only topic silent on the wire, robot-only topic silent on loopback
-```
+The agent's procedure is `refs/robot/grasp/README.md`, and the grasp lane is in
+`docs/GRASP_PERCEPTION.md`. Every stage of every try is a card. The jaws move only on a card or on
+your RELEASE.
 
-The scene, from the Mac:
+**Before the first fetch on a robot**, pass these gates in order. Each one is a gate for the next:
 
-```bash
-just groot-twin-ctl scene                        # every object, body and world frame, the robot, free slots
-just groot-twin-set objects.json [--add]         # place objects from a JSON list
-just groot-twin-ctl move crate --pos 0.5 0.4 1.3 # re-place (free objects fall from there)
-just groot-twin-ctl remove crate · clear · scene-reset
-just groot-twin-ctl body carton                  # pose from the physics
-just groot-twin-scene --mass 2.0                 # a new world file (needs a sim_loop restart)
-just groot-twin-view third                       # a rendered frame: third · front · side · top · head
-```
+1. On the gantry, with nothing in the jaws: run the jail script again with the gripper service up
+   (§1). Test the standalone gripper cards (open, close, release), then HALT, STOP, RELEASE R and
+   KILL. Check each transition in `/drive/state`.
+2. The head calibration: at five guided poses, compare the card's projected grip with the jaws in
+   the image.
+3. The keep window: hold three reach poses for 5 s, 10 s and 15 s while the robot stands, under a
+   real card wait. The heading and the stance must move 5° or less, and the grip point must land
+   within 1.5 cm. To change the window, set the drive's cap `UB_KEEP_MAX_S` and the facade's
+   `STAGE_KEEP_S` (a facade restart).
+4. The sidestep: 0.12 m, 0.20 m and 0.30 m to each side, with the heading held. The limits: lateral
+   error 0.10 m, yaw 4°, forward creep 5 cm. Set `SIDESTEP_MIN_M` and `SIDESTEP_MAX_M` in the facade
+   from the result.
+5. A grasp from a stand at counter height, with no walk: at least 3 of 5 tries end HOLDING after
+   LIFT. Compare the error that the card predicts with the error that you see.
+6. Then the full fetch below, with REC on.
 
-Stop the twin with `just groot-twin-down`. The real world stays untouched.
+1. Do §2 with step 4b. Without the head calibration, `point_to_3d` refuses, and the cards carry the
+   grasp line but no picture.
+2. Put one object on the counter, and nothing else. For the grasp lane, place it as
+   `docs/GRASP_PERCEPTION.md` §4b says. For a chain that the agent builds itself, use a counter at
+   0.85 m to 0.95 m, with the body of the object at least 0.20 m in from the edge.
+3. A person waits to receive the object, 2 m to 4 m away, where the robot can walk. Park the robot
+   1 m to 2 m from the counter, facing it, and reset the map after the stand-up.
+4. Set ARM on (§3). Stand where you see the jaws and the object.
+5. Write the task as in §4. Name the object, where you stand and the number of tries. Ask the agent
+   to say where the jaws will close before it reaches, and to note what it measured after each card.
 
-**Note:** The log of the simulation loop shows one `[ChannelFactory] create domain error` at the
-start. Upstream initialises the DDS factory twice in one process, and the first one took. It is
-harmless. The twin drive reads its odometry from the simulation
-(`drive_ctl.py status --drive tcp://<thor>:5662`).
+| Phase | Cards |
+|---|---|
+| Walk | One WALK card per leg of up to 2 m. A SIDESTEP (0.12 m to 0.30 m, heading held) crosses a strip that the lidar cannot see: look at the floor by that foot yourself |
+| Pick, grasp lane | OPEN, PRE-GRASP, SLIDE IN, CLOSE, LIFT, CARRY. After the close, the next card shows HOLDING with the width, or EMPTY |
+| Pick, a chain of the agent | An OPEN card or stage, then REACH, CLOSE, LIFT |
+| Carry | WALK cards that read `carrying: right HOLDING 36 mm`. With `hold=True`, the arm re-tucks to the lift pose at each leg |
+| Hand-off | PRESENT (the saved `present_right`: the hand goes out in front at shoulder height), then RELEASE |
 
-## 4d. A fetch task (the agent's procedure: `refs/robot/grasp/README.md`)
+**The keep window.** After each arm stage, the drive keeps the arm where it stopped for 30 s while
+the next card waits, and the card counts down. The next arm stage takes over with no relax. The last
+jaw stage of the chain, a stop or the end of the window ends the keep, and the drive then brings the
+arm home slowly.
 
-Every stage of every try is a card. The jaws move only on a card or on your RELEASE. The agent can
-plan a grasp with the grasp lane (`grasp_look`, `grasp_plan`, `grasp_post`, `docs/GRASP_PERCEPTION.md`)
-or build the chains by hand. The cards below are the chains built by hand.
+- **CAUTION:** GO promptly. When the window runs out, the waiting card turns to denied
+  (`keep window expired (30 s) …`), and the chain ends. Jaws still open around the object drag it.
+- **CAUTION:** A DENY ends the chain but NOT the keep: the arm stays out until the window runs out.
+  After a DENY, move the object clear of the jaws before then.
+- **WARNING:** Never leave a card to expire with the arm over the counter. Approve within the
+  window, or deny deliberately.
 
-**Set-up.**
+What you do:
 
-1. Do §2 with BOTH parts of step 4b. Start the head camera (`groot-oak-up stereo`) with the head
-   camera calibration installed. Start the gripper service and home the jaws
-   (`groot-gripper-service motion`, `groot-gripper home`). Without the calibration, the card carries
-   the grasp line but no picture, and `point_to_3d` refuses.
-2. Put a snack bag on a counter at 0.85 m to 0.95 m. A light box also works. The body of the bag
-   must be at least 0.20 m in from the edge. The robot's toes end 0.14 m in front of its centre. Put
-   nothing else on the counter.
-3. Have a person ready to receive the bag. The person stands 2 m to 4 m away, where the robot can
-   walk.
-4. Park the robot 1 m to 2 m from the counter, with its front approximately toward the counter.
-   Reset SLAM after the stand-up.
-5. Open the homed jaws: `just groot-gripper open`. A close from fully open takes seconds and uses up
-   the keep window.
-6. Permit motion with ARM on (§3).
-7. Stand where YOU see the jaws and the bag.
+- GO only when the HEAD CAM pane shows the jaws where the card says. If it draws no jaws, its caption
+  says why: the body moved since the card, there is no live frame, or the calibration changed. If
+  the picture and the plan disagree, DENY with what you see ("the jaws close on the seal").
+- HALT if the jaws close on a finger or the object tears: the jaws freeze and keep their grip. Then
+  RELEASE R opens the right jaws. The left jaws open without a card only with
+  `just groot-gripper release left`.
+- On the RELEASE card, GO only when the person holds the object. Then set the jaws back to their
+  rest width: `just groot-gripper open right --width-mm 26`. If two tries look alike, SEND a note.
+- The agent can end a task while the jaws hold. It is told to say so and to leave the object to
+  you. In the reflection, its motion tools are refused (`docs/CODING_AGENT.md` §3). Take the object
+  first. Then press RELEASE R, or run `just groot-gripper release`.
 
-**The task text** (fill in the bag and the person):
-
-```
-On the counter ahead of you there is a bag of chips, near the middle. Walk up to it, pick it up
-with your right gripper and bring it to me — I am standing behind you, to your left — then hand it
-over. Before you reach, say what you see and where the jaws will close. After every card write
-into your notes what you measured — where the grip landed, what the jaws read, whether the bag
-moved — and change ONE thing between tries. You have 4 tries. Motion is allowed.
-```
-
-**The cards, in order.**
-
-1. WALK legs to the standing spot: one card per leg of up to 2 m.
-2. Perhaps a **SIDESTEP 0.20 m to the robot's LEFT**, with the heading held. The map's memory
-   supplies the strip beside the robot, and the card counts the unseen cells. Look at the floor by
-   that foot yourself.
-3. Chain A, three cards on ONE slot:
-   - **REACH 1/3**: the grasp line first, then the HEAD CAM pane with the planned jaws drawn over
-     the live frame. GO when the picture agrees with the plan.
-   - **CLOSE 2/3**: the card comes up as soon as the reach ends, and the drive KEEPS the arm where
-     it stopped. The card counts down. The drive keeps a stage's final pose for the window that the
-     facade asks for: `STAGE_KEEP_S`, 30 s, clamped to the drive's cap `UB_KEEP_MAX_S`, 30 s.
-     There is one window per arm stage, from the end of its play. The GO on CLOSE and the GO on
-     LIFT both fall inside this window, with the close itself in between.
-   - **LIFT 3/3**: the card comes up when the jaws stop. The card shows
-     `gripper right HOLDING 36 mm`, or EMPTY if the jaws closed on nothing. The chain goes on, and
-     the agent reads the result.
-
-   **CAUTION:** GO promptly, because nothing covers the bag. If the keep window runs out first, the
-   card that waits turns to denied with
-   `keep window expired (30 s) — the arm relaxed to SONIC's idle; the chain ended at CLOSE 2/3`.
-   The arm relaxes. If the jaws are still open around the bag, the arm drags the bag.
-
-   **CAUTION:** After a DENY, move the bag clear of the jaws before the window runs out. A DENY ends
-   the chain but NOT the keep window. Only a stop tier, the next arm stage, the chain's own release
-   or the end of the window ends the keep window. After a DENY, the arm stays out and still relaxes
-   when the window runs out.
-
-4. WALK legs with the bag. The gripper row of the status panel reads
-   `R HOLDING 36 mm · 0.50 Nm cmd · 0.46 meas`. The cards read `carrying: right HOLDING 36 mm`. If
-   the agent asked `hold=True`, the arm re-tucks to the lift pose at every leg.
-5. Chain B, two cards:
-   - **PRESENT 1/2**: the saved `present_right`. The right hand goes out in front at shoulder
-     height, and the jaws hold the bag on a diagonal. The arm stays out while the RELEASE card
-     waits. If you DENY the RELEASE card, the arm stays out until the window runs out.
-   - **RELEASE 2/2 · open the right gripper**. GO only when the person holds the bag. After it, the
-     keep window ends and the arm relaxes on its own.
-
-**What you do.**
-
-- GO when the HEAD CAM pane shows the jaws where the card says. If the pane does not draw the jaws,
-  the caption says why. The reasons: the body moved since the card, there is no live frame, or the
-  calibration changed.
-- If the picture and the plan disagree, DENY with the reason. Example: "the jaws close on the
-  seal, not on the body". That sentence is the agent's next measurement.
-- Watch the countdown on CLOSE and LIFT.
-- HALT if the jaws continue to close on a finger, or if the bag tears. The jaws FREEZE where they
-  are. A hold keeps its grip and never gets tighter. The chain ends. **RELEASE R** then opens the
-  jaws.
-- Take the bag before you GO on RELEASE.
-- Between tries, the agent reads its record and changes one thing. If two tries look alike, SEND it
-  a note.
-
-**RELEASE R.** RELEASE R is the button on the rail beside HALT: one tap, no token, never locked. It
-opens the RIGHT jaws fully, and the jaws drop what they hold. RELEASE R is the deck's only way to
-open the jaws without a card. `just groot-gripper release [left]` over ssh is the other way, and the
-only one for the left gripper.
-
-HALT and STOP freeze the jaws, and a hold keeps its grip. KILL makes the jaws limp.
-
-**WARNING:** The deck's buttons and the remote reach the jaws through the drive. With the drive down
-or restarting, nothing reaches the jaws, and a hold has no deadman. Never run `groot-up` or relaunch
-`drive_motion` while the jaws hold an object. The fallback is `just groot-gripper kill`
-(limp) or `just groot-gripper release` over ssh (§3).
-
-**A task ending while holding.** The agent can declare the task done while the jaws are HOLDING.
-The agent has the instruction to say so and to leave the object to you. While the agent harness
-waits for the verdict, the agent is idle. During the reflection, every motion tool is refused, the
-jaws included. Then only the deck's RELEASE R (or `just groot-gripper release`) opens the jaws.
-
-1. Take the object first.
-2. Then release.
-
-**The record.** Press REC before the task. `/drive/state` (2 Hz) carries the phase and the keep time
-of the arm job, and the gripper telemetry. `/nav/proposal` carries every stage card as it flips. The
-per-stage plays of the chain land in the scratch: `upper_body_HHMMSS.json` under the agent's
-`record_dir`, with one block per arm stage under `stages`.
-
-**The first grasp session, in order.** Each step is a gate for the next:
-
-1. The bring-up and the stop tiers on the gantry, with nothing in the jaws.
-
-   **WARNING:** Never run `groot-up` or relaunch `drive_motion` while the jaws hold an object
-   (§3).
-
-   1. Run `just groot-sync-all`, then `just groot-drift`. Do not use `groot-sync` alone: it ships
-      only `backends/g1_real/`. The facade's stage chain, the device verbs, the deck, the agent
-      harness and the YAM model live in other trees.
-   2. Run `groot-up none` and `groot-mode coding_agent` (§2).
-   3. Start the gripper service, then run `home`.
-   4. Run the jail self-test again. It is the jail script's step 9 (AF_CAN, the facade/drive/lidar
-      ports and the right gripper service's port :5575 refused). The gripper-port line counts only if
-      the operator reaches the port first. With the service down it prints SKIP (untested), never
-      PASS. For this reason, run the self-test after `home`.
-   5. Test the standalone gripper cards: open, close, release.
-   6. Test HALT (the jaws freeze and keep a hold), STOP, RELEASE R and KILL (limp, on the gantry
-      only).
-   7. Check that `/drive/state` in the recording shows every transition.
-
-2. The head camera calibration: compare the card's projected grip against the imaged jaws at five
-   guided poses. Measure the pointing sigma.
-3. The keep window: hold three reach poses while the robot stands, for 5, 10 and 15 s, under a real
-   card wait. Measure the heading drift and the stance motion (≤ 5°). A shorter window needs only the
-   drive's cap `UB_KEEP_MAX_S` (in the profile, or live with `TUNE_LIMITS`). A longer window also
-   needs a higher facade request `STAGE_KEEP_S`. That request is a constant in `nav_facade.py`, so
-   the facade needs a restart. The cap is the ceiling of the request. The landing of the grip point
-   must be ≤ 1.5 cm.
-4. The sidestep: sidestep 0.12, 0.20 and 0.30 m to the left and to the right, with the heading held.
-   The limits: lateral error ≤ 0.10 m, yaw ≤ 4°, forward creep ≤ 5 cm. Set `SIDESTEP_MIN_M` and
-   `SIDESTEP_MAX_M` from the result.
-5. Chain A from a stand at counter height, without a walk. The target: 3 of 5 tries HOLDING after
-   LIFT at 0.5 Nm. Compare the card's predicted error against the observed error. A slip during
-   LIFT reaches the agent as the LOST line. Observe the CLOSE-to-LIFT budget inside the keep window.
-6. The full fetch above, with REC on and a verdict recorded. Compare `hold=True` against
-   `hold=False` on the carry. Play `present_right` one time, then set `played_on_robot: true` in its
-   file.
+The bag records each card (`/nav/proposal`) and the drive's arm job and jaws (`/drive/state`). The
+keep window, the sidestep bounds and the hand-off pose of `present_right` are provisional.
 
 ## 5. During the task: what you do on the deck
 
-- Watch the timeline: the agent's words, every tool call, the results, and the artifacts as they
-  land.
-- The right column shows the live panorama with the sensor freshness, the robot's state and the
-  gallery. It also shows the twin (when the agent writes a JSON world model) and the agent's latest
-  report.
-- A card turns amber and shows the BEV and the safety plan under it. The BEV shows the corridor
-  (yellow), the goal (green) and the end of the current leg (amber). Hold **GO** (about 250 ms), or
-  type a reason and press **DENY**. A long walk shows one card per leg of up to 2 m after the first
-  leg. A DENY on a leg ends the walk, with your reason in the agent's result. The agent gets your
-  reason verbatim in its tool result, and it has the instruction to write the reason into its notes.
-- Press **HALT** at any moment. STOP cancels only the current job. The jaws freeze too, and a hold
-  keeps its grip. **RELEASE R** opens the right jaws without a card: one tap, no token.
-- When the agent declares the task done, the task card asks for the verdict: completed, not
-  completed or aborted, plus feedback in your words. The agent harness waits up to 15 minutes. Then
-  the agent reflects, with the motion tools denied. It writes `workspace/notes.md`, `normal.md` and
-  any `workspace/skills/*.py` that it wants to keep. The workspace gets a commit in its own git.
-- To correct the agent's memory after the task, append a clearly attributed note to
-  `/srv/asena_agent/workspace/notes.md`. The file is group-writable. Do not rewrite the agent's
-  words.
+- A card turns amber and shows the BEV (the corridor yellow, the goal green, the end of the leg
+  amber) and the safety plan. Hold **GO**, or type a reason and press **DENY**. A DENY on a leg ends
+  the walk. The agent gets your reason word for word, and it is told to write it into its notes. Say
+  what you see, not what to do next (`refs/attendant_protocol.md`).
+- When the agent declares the task done, give the verdict (completed, not completed or aborted) and
+  your feedback. The harness waits up to 15 minutes. Then the agent reflects, with its motion tools
+  refused. It writes its lessons to `workspace/notes.md` and the code that it keeps to
+  `workspace/skills/`. Then the harness commits the workspace.
+- To correct the agent's memory, append one top-level `- ` entry to
+  `/srv/asena_agent/workspace/notes.md` (the file is group-writable). Start it with the stamp of the
+  template, `- [platform: <tag>] [evidence: <source>]`, and name yourself as the source. At the next
+  commit, the harness moves each entry without a stamp to `workspace/scratch/`. Do not rewrite the
+  agent's words.
 
 ## 6. Between tasks, and the end of the session
 
-- For the next task, start a task again. The workspace carries over (the notes, normal and the
-  skills). The scratch is per task.
-- **Back up the agent's work to the Mac:** `just groot-pull-agent`. It copies
-  `/srv/asena_agent/workspace`, a git bundle of the workspace's own history (`workspace.bundle`), the
-  transcripts and the small scratch files into `data/coding_agent/` (git ignores it). It is one way,
-  Thor to Mac, read-only on the robot, and safe during a task.
+- The workspace (the notes, `normal.md`, the skills) carries over to the next task. Each task gets a
+  new scratch directory.
+- `just groot-pull-agent` backs up the agent's work into `data/coding_agent/` on the Mac, which git
+  ignores: the workspace, a git bundle of its history, the transcripts and the scratch files below
+  1 MB. The copy goes one way, from the Thor to the Mac, and is safe during a task.
 
-  **CAUTION:** Never rsync the workspace back. The live workspace belongs to the robot. Corrections
-  go in as attributed notes on the Thor (§5).
-- Stop the operator mode: `just groot-mode none`. It stops the device unit. The platform stays up.
-- Stop units: `uv run python scripts/g1/stack_ctl.py stop <unit>`. `status` lists the units. The
-  supervisor itself stays in tmux. A kill of the supervisor does not stop the stack.
-- Stop REC on the deck before the power-off. This needs the gate token. Then power the robot down as
-  usual (`docs/DEPLOYMENT_G1_THOR.md` §8).
+  **CAUTION:** Never rsync the workspace back. The live workspace belongs to the robot. Put
+  corrections in as notes (§5).
+- `just groot-mode none` stops the device unit, and the platform stays up. To stop another unit, run
+  `uv run python scripts/g1/stack_ctl.py stop <unit>` (`status` lists them). A kill of the
+  supervisor (in tmux) does not stop the stack.
+- At the end of the session, run `just groot-gripper-service-stop` and stop REC (this needs the gate
+  token). Then shut down (`docs/DEPLOYMENT_G1_THOR.md` §8).
 
 ## 7. Troubleshooting
 
+For the platform (the 360 camera, the lidar, SLAM, SONIC, `stt`, the MODE pill, a GO that the deck
+refuses), see `docs/DEPLOYMENT_G1_THOR.md` §9.
+
 | Symptom | Cause | Fix |
 |---|---|---|
-| A recipe given its parameter as `name=value` does the wrong thing. `groot-up` ends with `recipe groot-mode failed`. `groot-oak-up` exits 2 with `unknown mode mode=stereo`. `groot-gripper-service` given `mode=motion` starts the TELEMETRY unit | `just` passes `mode=none` or `mode=stereo` literally: it reads `name=value` after a recipe name as a positional value, not as the parameter. Four recipes strip a `mode=` / `road=` prefix (`groot-up`, `groot-oak-up`, `groot-agent-jail-probe`, `groot-gripper-service`), so both spellings work there. Every other recipe with a parameter still has the trap | Always pass the word alone: `just groot-up none`, `just groot-oak-up stereo`, `just groot-gripper-service motion` |
-| `sudo: a terminal is required` when you run the jail script over stdin | No pty | Run the script from its path on the Thor with `ssh -t … 'sudo bash <path>'` |
-| The agent's lessons describe a robot that never stood up | The robot stayed parked in the gantry | Write an attributed note in `notes.md`. Measure again with the robot standing |
-| The 360 camera is missing from USB | The camera left webcam mode (sleep or battery) | Hold Mode until Webcam. The unit self-heals |
-| An upper-body hold relaxes a few seconds after the motion | The drive is silent between motions. SONIC's watchdog relaxes the arms | By design. The hold rides the frames of the next motion, and these frames re-tuck the arms at 2.5 rad/s from the measured joints. Without fresh lowstate, the re-tuck waits and the drive logs `re-grab DEFERRED`. An arm motion blocked for more than 0.5 s fails with that reason. Nothing streams a hold between motions, and no setting does, except a chain's keep window: the drive keeps a stage's final pose for a bounded window, and the card counts down. The keep window continues through the jaw stage, a DENY or a refusal. It ends when the next arm stage splices it: that stage plays on from the kept pose, with no relax. It also ends when the chain's last gripper stage completes, when a stop fires, or when the window runs out. Those three relax the arm |
-| REC shows off after a deck restart | The recorder is a child of the `deck` unit. A restart of the deck ends the recording | Press REC again. Sync or restart the deck between tasks, not during a task |
-| `listen` fails with "stt sidecar" | The `stt` unit does not run | Start it from the STACK tab or with `stack_ctl.py start stt` |
-| `self-collision at t=0.00 s` for the pose that the robot is already in | The measured start pose touches in the approximate model (a held tuck) | The row-0 contacts are the baseline. Only new or deeper contacts refuse. Design from wrist targets with `solve_hands` (`refs/robot.md`) |
-
-## 8. Still open
-
-- A publish token for the agent harness, so that a forged `task_start` cannot redirect a verdict.
-- The gripper units are not part of `groot-up`. You start them by hand (§2).
-- The deck has RELEASE R only. The left gripper opens without a card only through
-  `just groot-gripper release left`.
-- The cap of the keep window, the bounds of the sidestep and the hand-off of `present_right` are
-  provisional until a session measures them (§4d).
+| A recipe given `name=value` does the wrong thing. Example: `just groot-mode mode=none` prints `unknown mode mode=none` | `just` reads `name=value` after a recipe name as a positional value. Only some recipes strip the prefix | Give the word alone: `just groot-mode none`, `just groot-oak-up stereo`, `just groot-gripper-service motion` |
+| START TASK with `codex` fails at once | The SDK or the runtime is missing (the deck shows why), or the harness of the previous task, still in its reflection, holds the proxy port | Install `openai-codex` (§4b), or wait until that reflection ends |
+| A gripper card refuses before it shows: `not running`, `not answering`, `not homed`, a FAULT, `already holding — release first` | The service is down, the jaws are not homed, a fault is latched, or a close comes over a hold | Do §2 step 4b. A FAULT stays latched: run `just groot-gripper reset`, then `just groot-gripper home`. A `release` is proposed even unhomed |
+| A jaw stage of a chain refuses at its GO. The gripper row reads `R: not on drive` or `R OFF not homed` | A chain's jaw stages get no check before their card | The chain ends, and the kept arm stays out until the window runs out. Then do §2 step 4b |
+| An arm pose with `hold=True` relaxes a few seconds after the motion | By design: between motions the drive is silent, and SONIC relaxes the arms | The hold rides the frames of the next motion, which re-tuck the arms at 2.5 rad/s. Without fresh lowstate the re-tuck waits (`re-grab DEFERRED`), and an arm motion blocked for more than 0.5 s fails. Between the cards of a chain, the keep window holds the pose |
+| REC shows off after a restart of the deck | The recorder is a child of the `deck` unit | Press REC again. Restart or sync the deck between tasks, not during a task |
+| The sim loop of the twin logs one `[ChannelFactory] create domain error` at the start | Upstream initialises the DDS factory two times in one process. The first one works | Nothing: the line is harmless |

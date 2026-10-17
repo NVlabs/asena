@@ -18,6 +18,7 @@ for — the authority story does not depend on this process being honest.
 from __future__ import annotations
 
 import argparse
+import hmac
 import inspect
 import logging
 import math
@@ -43,6 +44,12 @@ from asena.device.tools import (
 from asena.device.wire import Endpoint
 
 log = logging.getLogger("asena.device")
+
+
+def _token_ok(given, want: str) -> bool:
+    """The gate token, compared in constant time."""
+    return hmac.compare_digest(str(given).encode(), str(want).encode())
+
 
 
 def build_toolbox(cfg: DeviceConfig) -> Toolbox:
@@ -531,7 +538,7 @@ def build_app(box: Toolbox):
         if host not in ("127.0.0.1", "::1", "localhost"):
             want = _phase_token()
             got = request.headers.get("x-asena-token") or request.query_params.get("token") or ""
-            if want and got.strip() != want:
+            if want and not _token_ok(got.strip(), want):
                 return JSONResponse(
                     {
                         "status": "error",
@@ -641,7 +648,7 @@ def build_app(box: Toolbox):
         p = dict(c.params or {})
         given = str(p.pop("token", ""))
         kind = str(p.pop("kind", "note"))
-        if want and given != want:
+        if want and not _token_ok(given, want):
             harness_ok = kind in HARNESS_KINDS and not _off_robot(request)
             if not harness_ok:
                 return JSONResponse({"status": "error", "error": "auth"}, status_code=403)
@@ -662,7 +669,7 @@ def build_app(box: Toolbox):
         facade uses — readable by the operator, unreadable by the jailed agent.
         """
         want = _phase_token()
-        if want and str((c.params or {}).get("token", "")) != want:
+        if want and not _token_ok((c.params or {}).get("token", ""), want):
             return JSONResponse(
                 {
                     "status": "error",

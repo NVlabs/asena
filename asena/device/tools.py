@@ -3199,10 +3199,11 @@ class Toolbox:
         waypoints: 2 to 12 [x, y] points in the map frame (the frame state(), goto and observe's
         points.npz speak: x forward at boot, y to the RIGHT), 0.3 to 6 m apart, 12 m in all; the
         first within 1.5 m of where you stand, the last is the goal. The platform densifies the
-        line, checks every 0.6 m of it against the lidar map — a point closer than the robot's
-        radius (0.35 m) to a known obstacle REFUSES the proposal and names your segment — cuts it
-        into legs of up to 2 m, and walks each leg through the same local planner and safety
-        checks as goto. Every leg after the first is its own card, and the person sees your line
+        line and checks it twice: against the stored map (a point closer than the robot's radius,
+        0.35 m, to a known obstacle adds a WARNING that names your segment) and against the LIVE
+        lidar for the first metres (a blocked line REFUSES the proposal). It cuts the line into
+        legs of up to 2 m and walks each leg through the same local planner and safety checks as
+        goto. Every leg after the first is its own card, and the person sees your line
         drawn on the card's preview before pressing GO. Use walk when you can see the path and the
         map planner cannot know it — the side of a partition you want, a person to approach from
         the front, glass the lidar does not return; use goto when any route to the point will do.

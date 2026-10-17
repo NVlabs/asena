@@ -15,7 +15,7 @@ refusal (--stale-body-ok) is named here before anything else, and a plan that do
 its look was paired (one made by an older planner) is not posted: plan again.
 
     grasp_post.py <plan.json> chain --base http://192.168.123.166:5580 [--dry]
-        five cards: PRE-GRASP, SLIDE IN, close (the plan's expected width), LIFT, CARRY
+        six cards: open, PRE-GRASP, SLIDE IN, close (the plan's expected width), LIFT, CARRY
     grasp_post.py <plan.json> reach --base ... [--dry]
         one card: out to the commanded pre-grasp, hold 2 s, back the same way (no grasp): the
         test of where the hand really lands, before the first chain of a session. (3 s out; where

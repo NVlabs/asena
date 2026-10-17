@@ -1,499 +1,179 @@
-# The G1 local planner: a planner on the built-in lidar of the robot
+# The G1 local planner
 
-This document describes the design of the local planner that the facade runs (`asena/nav`). The
-robot is a Unitree G1 EDU. The lidar is its built-in Livox Mid-360. The planner makes local plans
-only, within 10 m. Its map is robot-centric. The SLAM lane gives the pose. The goals come from the
-caller: the coding agent's `goto` and `walk`, or a person.
-
----
+`asena/nav` is the local planner of the G1. The facade (`backends/g1_mujoco/nav_facade.py`) runs it
+in-process on the Thor, on a terrain map from the built-in Livox Mid-360 lidar and the SLAM pose.
+The lidar procedures are in `docs/G1_PERCEPTION_RUNBOOK.md`.
 
 ## 1. What this is
 
-This is one planner with two entry points:
+This is one planner with two entry points. Both return cumulative body-frame `(x, y)` waypoints
+(+x forward, +y left). Both use the same map, the same collision test (`check_path`) and the same
+fail-safe rule: **if no candidate survives the check, nothing moves.**
 
 ```python
-plan_to_goal(grid, goal_xy)            # a goal         → waypoints
-repair_trajectory(poses, grid)         # a proposed path → a safe path
+plan_to_goal(grid, goal_xy)            # a goal          -> waypoints
+repair_trajectory(poses, grid)         # a proposed path -> a safe path
 ```
 
-Both return body-frame cumulative `(x, y)` waypoints. So each result goes into `follow_path` and
-the existing check, truncate and gate ladder without changes. Both use the same map, the same
-collision test, the same fallback and the same failure semantics.
+`goto(x, y)` and `walk(waypoints)` propose a `nav_campaign` card. After GO, the facade cuts the route
+(from `planner/global_route.py` on the SLAM map for `goto`, the agent's line for `walk`) into legs of
+at most 2 m (`CAMPAIGN_LEG_M_AGENT`). Each leg after the first is its own card. For each leg, `NavFSM`
+holds the goal and `plan_to_goal` plans a chunk. The chunk ladder (§5) checks each chunk before the
+drive's `follow_path` walks it.
 
-## 2. Why not adopt an existing one
+## 2. Relation to other planners
 
-| | CMU ADE (what SysNav runs) | SCAN-Planner | this |
-|---|---|---|---|
-| lineage | DARPA SubT, about 10 years of field use | EGO-Planner / ROG-Map (aerial) | none |
-| candidates | precomputed motion-primitive library | gradient-optimised B-spline | A* over the terrain map, plus a gradient repair |
-| collision | cell-to-path correspondence table, *lookup* | ESDF-free gradient pushes | a distance field (EDT), *lookup* |
-| motion model | differential drive | quadrotor / quadruped | **omnidirectional + decoupled yaw** |
-| reference-path input | none | none | **yes** (`repair_trajectory`) |
-| runtime | ROS 2 + NUC + base station | ROS 2 | in-process numpy |
+CMU's autonomy stack (vendored by SysNav) and SCAN-Planner run as ROS 2 graphs and take no proposed
+path. This planner runs in-process on numpy and repairs proposed paths. It takes CMU's fail-safe rule
+and SCAN-Planner's ground-robot parts (§6d). It leaves the dynamics to SONIC, so it has no
+trajectory optimiser.
 
-SysNav's base autonomy is CMU's stack, vendored without changes. SysNav's own contribution is the
-semantic layer above it. So "use SysNav's planner" and "use CMU ADE" are the same choice.
+## 3. The map
 
-From CMU's stack, the planner takes the fail-safe rule: if no candidate survives the check, nothing
-moves. From SCAN-Planner, it takes the ground-robot machinery (§6d). It does not take
-SCAN-Planner's optimiser, because that optimiser solves a dynamics problem that SONIC already owns.
-At 0.35 m/s over a 10 m horizon, there is no trajectory-smoothness problem left to solve.
+`LocalTerrainMap` (`map/terrain_map.py`) is a rolling 2.5D grid around the robot. Its cells are
+anchored to the world in a ring buffer: motion re-indexes the grid and does not copy it.
 
-Neither stack provides two things. These two things are the reason to build and not to port:
+- **Blocked:** the height above the ground is more than the step height, the underside is below
+  `max_obstacle_m`, and at least `min_hits` returns are high. The map never thresholds raw z.
+- **Free:** a cell with returns but no block, a cell that the sensor saw empty, or a cell that the
+  robot stood on. A block overrides all three.
+- **Memory:** a blocked cell decays only if the sensor can observe it now (in range, not shadowed in
+  a 720-bin polar sweep, inside the vertical cone) and no return confirms it for `decay_after_s`.
+- **Pose:** the SLAM pose (`/laser_odometry`) while it is at most 1.0 s old, else the drive odometry.
+- **Clear:** a change of the pose source and `reset_map` clear the map. A new floor calibration
+  clears it beyond 1.5 m of the robot.
 
-1. **Omnidirectional motion with decoupled yaw.** SONIC takes `(vx, vy, vyaw)` independently. A
-   path can strafe around an obstacle and keep the camera on the target at the same time. A
-   differential-drive library cannot express this.
-2. **A reference-path entry point.** Neither stack accepts a proposed path and makes it safe.
+The facade feeds a floor-referenced cloud of the obstacle band only, so the ground is at z = 0:
 
-## 3. The map is the hard part
+| parameter (facade) | value |
+|---|---|
+| resolution, half extent, sensor range | 0.05 m, 3.5 m, 3.5 m (140 × 140 cells) |
+| obstacle band above the floor | 0.30 m (+0.04 m per metre of range) to 1.70 m |
+| step height, `min_hits`, decay (`MEM_DECAY_S`) | 0.06 m, 1, 0.8 s |
+| sensor height, vertical cone | 1.2412 m, −52.4° to +12.9°. After ALIGN FLOOR: the fitted height, and the native −52° to +7° less 1° per edge, rotated per bearing |
 
-`LocalTerrainMap` is a robot-centric 2.5D grid that moves with the robot. It covers about 10 m at
-0.1 m. It is ring-buffered, so motion re-indexes the grid and does not reallocate it.
-
-Each cell holds a ground-z estimate, a max-z, a hit count and a last-seen tick.
-
-- **Traversability** compares `max_z − ground_z` with a step threshold. It does not use the raw
-  z. The height above the sensor cannot separate a sub-metre obstacle from a floor: a raw-z
-  threshold counts ground returns in a corridor as obstacles. Only the height above the local
-  ground can separate them.
-- **Occlusion memory**: the map keeps the cells outside the current FOV. The map clears the cells
-  inside the FOV that stay unconfirmed for N ticks. This one rule gives both the dynamic-obstacle
-  handling and the fail-open fix.
-
-### Why memory is mandatory on this robot
-
-Measured with the robot near-standing, feet loaded, over 60 sweeps: the lidar sits **inverted** on
-its mount, dome down, with the sensor +z toward the floor and 6.4° off vertical.
-
-| quantity | rope-supported | **standing (SONIC, feet loaded)** |
-|---|---|---|
-| up vector (sensor frame) | `[+0.063 −0.091 −0.994]` | `[−0.126 −0.065 −0.990]` |
-| body-frame elevation (p1/p99) | −52.3° / +8.3° | **−52.4° / +12.9°** |
-| floor height below sensor | 1.258 m | **1.2412 m** |
-| floor normal vs IMU up | 0.22° | **0.48°** |
-| accel σ | 0.018 | 0.122 (active balance) |
-
-The decomposition of the standing measurement against `lowstate.imu_state.rpy` (body roll +2.23°,
-pitch −0.93°) separates the stance from the mount:
-
-| | roll | pitch |
-|---|---|---|
-| sensor vs gravity | +3.74° | −7.26° |
-| body vs gravity | +2.23° | −0.93° |
-| **mount vs body** | **+1.51°** | **−6.33°** |
-
-The **−6.33° pitch is the mount constant**. The lidar sits nose-down on the head by about 6°. This
-shifts the whole coverage cone. A sensor-vs-gravity fit alone cannot recover this constant. The
-subtraction of the body attitude makes the number pose-independent. Without this subtraction, the
-stance of the day becomes part of the constant.
-
-Two independent sensors, the accelerometer and the point cloud, agree on the vertical to 0.22°.
-This agreement makes the rest of this section trustworthy.
-
-So the blind spot is **overhead**, not underfoot. The lidar sees only +8° above the horizontal. An
-obstacle at a height `Δh` above the sensor is invisible inside a range of `Δh/tan 8° ≈ 7·Δh`. A
-shelf edge 0.5 m above the lidar disappears within 3.6 m. It stays invisible for the whole approach.
-
-The robot is 1.3 m tall. So this blind zone is exactly at the height of the torso and the head.
-This is the collision surface that matters most. So the planner cannot see the objects that are
-most likely to hit the upper body of the robot. **Occlusion memory is the only thing that can see
-them.** It is not an optional feature.
-
-*Corollary: the extrinsic is not a constant.* The lidar sits on the head. So its height and tilt
-change with the posture and the gait phase. A fixed transform is wrong as soon as the robot walks.
-Level each sweep with the gravity vector of the IMU instead. The IMU runs at 200 Hz, and the
-measurement above checked it to 0.22°.
-
-*Sign convention.* An accelerometer at rest measures the **specific force**, not gravity. The mean
-reading points along **+up**. A negated reading flips the frame. The flipped frame reads as "mounted
-upright", inverts the FOV, turns the floor into a ceiling, and lets a wall pass as the ground. The
-floor fit (`asena/nav/geometry/floor_alignment.py`) derives gravity first and checks the
-horizontality, so this error cannot recur.
-
-### Why the pose quality is critical
-
-The memory is only as good as the pose that you fuse with it. SONIC's odometry integrates the leg
-kinematics and the foot contacts, and it drifts. Every second of retained map multiplies this drift
-into a smeared obstacle field. So the map consumes **LOAM odometry** (`arise_slam_mid360`), not leg
-odometry. This is the only component that the planner adopts from SysNav's stack, and it is the
-reason that the SLAM lane uses ROS 2.
-
-*Corollary: a robot that hangs on a rope has no foot load.* So its leg odometry is wrong in a way
-that is not visible on the screen. Develop against a robot that walks, or against LOAM.
+**The memory is mandatory.** The lidar sits inverted on the head, dome down. Its cone reaches at most
++12.9° above the horizontal and −52.4° below it. So an obstacle Δh above the sensor is out of view
+nearer than Δh / tan 12.9° ≈ 4.4·Δh at best, and an obstacle 0.30 m tall is out of view within about
+0.72 m. During the approach, only the memory holds such an obstacle.
 
 ## 4. Split by layer
 
-The SLAM lane is ROS. It runs `livox_ros_driver2` and `arise_slam_mid360` on the Thor's native
-ROS 2 Jazzy, behind the ROS-to-ZMQ bridge of `backends/g1_real/slam/` (the `slamlane` unit).
-Everything from the terrain map up is pure numpy inside `asena/nav`: the map, the footprint, A* +
-repair, the B-spline and the in-flight check. This code runs in-process in the facade
-(`backends/g1_mujoco/nav_facade.py`, the `facade` unit). Its unit tests run on the Mac without ROS.
-
-Two hard constraints follow from this split:
-
-- **DDS separation.** ROS Jazzy includes its own `libddsc.so.0`, and this library beats RPATH. So
-  the ROS nodes source `/opt/ros/jazzy`, and SONIC and the drive never do.
-  `stack_supervisor.dds_env()` strips it at the point of use. See
-  `backends/g1_real/SONIC_NATIVE.md`, "THE ONE GOTCHA".
-- **One lidar owner.** The lidar unicasts to a single `host:port`. The `slamlane` and `lidar` units
-  exclude each other in the supervisor. `slam_lane.sh` refuses to start while another process holds
-  the port. See `docs/G1_PERCEPTION_RUNBOOK.md`.
-
-Measured for `LocalTerrainMap.update` on a 100×100 grid at 0.1 m with real 8.6k-point sweeps:
-median 2.4 ms, p95 2.6 ms, max 6.5 ms. This is 42× headroom against the 100 ms budget at 10 Hz. So
-there is no C++.
+The SLAM lane (`livox_ros_driver2`, `arise_slam_mid360` and the bridge in `backends/g1_real/slam/`)
+runs on the native ROS 2 Jazzy of the Thor, as the `slamlane` unit. Everything from the terrain map
+up is numpy in `asena/nav`, in-process in the `facade` unit. It needs no C++ (§6a), and its tests run
+without ROS. Two rules follow (`docs/G1_PERCEPTION_RUNBOOK.md` §0). First, one unit owns the lidar.
+Second, only the ROS nodes source `/opt/ros/jazzy`. Its `libddsc.so.0` wins over RPATH, so SONIC and
+the drive never source it, and `stack_supervisor.dds_env()` strips the ROS library path for them.
 
 ## 5. Contract
 
-```python
-@dataclass(frozen=True)
-class PlanResult:
-    waypoints: list[tuple[float, float]]   # cumulative body-frame metres
-    goal_yaw: float | None                 # terminal only
-    status: str    # planned | clamped | snapped | blocked | goal_unreachable
-    length_m: float
-    min_clearance_m: float
-    n_candidates: int
-```
+`plan_to_goal` returns a frozen `PlanResult` (`planner/astar.py`): `waypoints`, `status`, `length_m`,
+`min_clearance_m`, `nodes_expanded`, `goal_xy` (after the clamp), `goal_yaw` (the heading into the
+last waypoint), `smoothed`, `repair`, `truncated` (cut at the horizon) and `full_length_m` (uncut).
+`ok` is true if `status` is `planned`, `clamped` or `snapped`. The other states are `blocked`,
+`start_blocked` and `goal_unreachable` (§6c).
 
-Pinned semantics:
+The planner **plans only**: it makes no drive calls. Before `follow_path`, the facade runs the
+**chunk ladder** (`_plan_chunk`) on each chunk, and sends at most 16 waypoints and 6 m:
 
-1. If the goal is beyond the horizon, the planner **clamps** it to the boundary along its bearing.
-   The caller re-plans at the next tick. The receding-horizon loop belongs to the caller.
-2. If the goal is inside an obstacle, the planner **snaps** it to the nearest free cell within
-   about 0.5 m. If there is no free cell in that range, the status is `goal_unreachable`.
-3. UNKNOWN cells are traversable at a high cost. They are never free and never blocked.
-4. The planner **plans only**. It makes no drive calls. The caller still runs `check_path`, and
-   the operator's approval gate still applies.
+1. Render the grid from the map (0.05 m, half 3.5 m), or from the current sweep if the map is more
+   than 1.0 s old (`MAP_MAX_AGE_S`).
+2. If `check_path` passes, send the chunk. Near the robot, the check asks only for the clearance that
+   the robot has now, and ramps to the full radius within 1 m (`CLEARANCE_RAMP`).
+3. Else, if the frame of the chunk is registered, send a repair that passes the check. Send its
+   smoothed form if that form passes too.
+4. Else send the clear prefix. An empty prefix is `blocked`: nothing moves.
 
-## 6. The parts, measured
+## 6. The parts
 
-### 6a. Rates, and why 50 Hz is wrong
+### 6a. Rates
 
-SONIC runs its gait at 50 Hz. So a perception loop at the same rate looks natural. It is not. A
-test of it produced a map that was almost empty.
-
-**Measured, same scene, robot at a standstill:**
-
-| sensor rate | obstacles in the map | cloud age |
+| item | value | constant |
 |---|---|---|
-| 10 Hz | mean **470** (413-565) | 24 ms mean, 101 max |
-| 50 Hz | mean **46**, min **0** | 10 ms mean, 20 max |
+| lidar frames on `:5561` | 10 Hz batches | `--publish-hz` (bridge), `--lidar-hz` (`lidar` unit) |
+| SLAM pose | 10 Hz | `/laser_odometry` |
+| map update and live plan frame | 10 Hz, paced by a deadline | `LIVE_PLAN_HZ` |
+| in-flight guard; campaign tick | 20 Hz; 0.3 s | `GUARD_HZ`; `_campaign_loop` |
+| cloud for a check: max age, min returns | 0.5 s, 1000 | `CLOUD_MAX_AGE_S`, `MIN_RAW_RETURNS` |
+| guard trip; STOP, not REPLAN, if the block is nearer than | 2 ticks; 0.8 s at 0.35 m/s | `TRIP_TICKS`; `EMERGENCY_TIME_S` |
+| guard STOP when blind | 5 ticks | `BLIND_TICKS` |
+| map update cost (100 × 100 grid, 8.6k points) | about 2.4 ms median, 6.5 ms max | `LocalTerrainMap.update` |
+| guard tick cost on the Thor | about 0.3 ms on a cached grid, 20 ms after a new sweep | `to_occupancy` cache |
 
-The lidar emits points continuously, about 96k valid points per second. The batch rate of this
-stack is 10 Hz. A 50 Hz batch rate delivers the identical throughput in sweeps of one fifth the
-size: 1976 points per sweep instead of 9700. The measured rate is 97.6k pts/s in both cases. The
-transit loses no information. `build_occupancy` loses it.
-
-**The mechanism.** A polar shadow map with 720 bearing bins carves the free space. A cell nearer
-than the first return on its bearing is FREE. With 9700 points, most bins hold a return. With 1976
-points, they do not. An empty bin has the horizon `inf`. So the map declares every cell on that
-bearing FREE, and the terrain map then clears the remembered obstacles as *contradicted*. Sparser
-sweeps do not only add less. They erase.
-
-This is a safety regression that looks like a latency improvement. It is invisible unless you count
-the obstacles. The panel still draws, the loop still runs, and the numbers on the screen still move.
-
-**The required rates, until the free-space carve has a fix:**
-
-* **Sensor 10 Hz, loop 10 Hz.** The loop pace must come from a deadline, not from
-  `sleep(period)`. See "Loop timing" below.
-* A higher sensor rate ALONE is otherwise the good trade: fresher data at no compute cost. Revisit
-  it when the free-space carve requires a minimum bin population, or accumulates bins across
-  sweeps, before it declares a cell free.
-
-#### The persistent map
-
-The planner adopts SCAN-Planner's architecture, not its numbers. `LocalTerrainMap` caches a
-rendered grid per `(pose, half, res)` and clears it on `update()`. So a view stays valid exactly as
-long as the sweep that it came from. `OccupancyGrid.dist` is lazy, so the callers share the
-distance field too.
-
-Measured on the Thor, for one guard tick:
-
-| | cost |
-|---|---|
-| new sweep (cold) | **20.49 ms** |
-| same sweep (warm) | **0.27 ms** |
-
-0.27 ms is `check_path` alone. The guard tick is a lookup, not a rebuild. So `GUARD_HZ` is 20, to
-match SCAN-Planner. Against a 10 Hz sensor, every other tick is free. So 20 Hz costs 208 ms of CPU
-per second. An uncached 20 Hz costs 410 ms.
-
-A guard that runs faster than the sensor is useful, although the MAP cannot be fresher. The other
-input of the guard is the progress along the chunk. This progress changes continuously while the
-robot walks. So the guard notices sooner that the robot has advanced into a blockage that the map
-already knew. In this release the in-flight guard only observes: it records and draws its verdicts,
-and it stops nothing (`refs/safety.md`).
-
-#### The timer rates of SCAN-Planner
-
-These values come from the source of `wuyi2121/SCAN-Planner`:
-
-| timer | period | rate |
-|---|---|---|
-| `exec_timer_` -> `execFSMCallback` | 0.01 s | **100 Hz** |
-| `safety_timer_` -> `checkCollisionCallback` | 0.05 s | **20 Hz** |
-| `fsm/emergency_time_` | none | **1.0 s** |
-
-**SCAN-Planner does not run the map fast. It runs the CHEAP things fast.** The state machine ticks
-at 100 Hz because it is pure state logic. The collision check is SCAN-Planner's equivalent of the
-in-flight guard of this planner. It runs at 20 Hz and is a sequence of LOOKUPS. It samples the
-trajectory at 0.01 s intervals and queries an occupancy grid that the mapping thread maintains
-separately.
-
-**The rate is not what differs. The work per tick is.** A guard that rebuilds the occupancy and its
-EDT in every tick costs about 76 ms. A request for 50 Hz then gives 13.2 Hz. So the way to a faster
-guard is not a faster sensor and not Cython. It is to keep the occupancy and its distance field ON
-the terrain map, with one update per sensor frame. Then a guard tick is near the 0.3 ms that
-`check_path` measures, and 20 Hz to 50 Hz is free.
-
-SCAN-Planner's `emergency_time_` is 1.0 s. This planner's value is 0.8 s, on purpose. A Go2 moves
-much faster than the 0.35 m/s of this robot, so the same window gives the Go2 more metres. Revisit
-this value when the speed profile rises.
-
-`TRIP_TICKS` is a COUNT. So the reaction time of the guard swings with the tick rate, and the swing
-depends on whether there is anything to react to. A stable 10 Hz is worth more than a nominal 50 Hz
-that collapses exactly when it does its job.
-
-**Loop timing.** `time.sleep(period)` at the top of a loop makes the period `period + work`.
-Measured: 72 ms of work gave 5.8 Hz, and 16 ms gave 8.7 Hz. Both are exactly `100 + work`. A
-deadline-based loop gives 10.1 Hz (p95 101.9 ms). This matters for safety, not for throughput: with
-`sleep(period)`, `TRIP_TICKS = 2` meant 344 ms, not 200 ms.
+Keep the lidar batch at 10 Hz. `build_occupancy` reads a bearing bin (of 720) with no return as free
+out to the window edge. So smaller batches (a higher rate) turn unseen cells into free cells.
 
 ### 6b. Radii
 
-`AGENT_RADIUS_M = 0.35` and `SELF_RADIUS_M = 0.50` live in `asena/nav/map/footprint.py`, the one
-place for both. Keep every radius there: a number that appears in several files gets revisited in
-some of them only.
+| constant (`map/footprint.py`, the one place for every radius) | value | job |
+|---|---|---|
+| `AGENT_RADIUS_M` | 0.35 m | inflation: every obstacle is at least this far from the path. The URDF half-width with the shell is about 0.21 m. A 0.76 m to 0.81 m doorway leaves 3 cm to 5 cm per side |
+| `SELF_RADIUS_M` | 0.50 m | self filter: nearer returns are the robot's own body |
 
-From the URDF (59 links, FK on the Thor): the shoulders are at ±0.147 m at the origins. The true
-half-width with the shell is about 0.21 m. The legs are at 0.169 m in the standing pose, and at
-0.294 m at full stride. Doorway budget: the robot needs 0.70 m against a doorway width of 0.76 m to
-0.81 m. This leaves 3 cm to 5 cm on each side, about one grid cell at 0.05 m.
+**WARNING:** Do not raise `SELF_RADIUS_M` to 0.70 m. The URDF puts the body within 0.40 m of the
+sensor axis, and within 0.53 m with the arms straight out. Returns at 0.60 m to 0.65 m are a stand,
+a rope or a person. A 0.70 m filter deletes real obstacles. This is fail-dangerous.
 
-**WARNING:** Do not raise `SELF_RADIUS_M` to 0.70. It stays at 0.50.
+The annulus from 0.35 m to 0.50 m is blind in the current sweep, and the memory covers it. An object
+that appears in it without an approach stays invisible. `AGENT_RADIUS_M >= SELF_RADIUS_M` would need
+about 1.0 m of clearance, and no doorway would pass.
 
-Near-field returns at 0.60 m to 0.65 m look like the arms. They are not. The URDF puts the body at
-0.40 m nominal, and at 0.53 m only with the arms straight out. The drive pins the upper body while
-the robot walks, which prevents that pose. So those returns are the test stand, a support rope or a
-person nearby. A radius of 0.70 m deletes genuine obstacles out to 0.70 m. This is fail-dangerous.
+### 6c. A* + repair
 
-The annulus from 0.35 m to 0.50 m is blind *in-sweep*. The memory of the terrain map covers it. The
-alternative, `agent ≥ self`, demands about 1.0 m of clearance, and then no doorway passes. Residual
-risk: an object that appears inside the annulus without an approach is invisible until it leaves the
-annulus.
+- **A\*** (`planner/astar.py`) is 8-connected. A cell is traversable if the disk fits (not OCCUPIED,
+  `dist >= AGENT_RADIUS_M`). The step cost rises inside `COMFORT_M = 0.25` m beyond the radius and
+  triples on UNKNOWN cells (`UNKNOWN_COST`). For A*, UNKNOWN is never free and never blocked. A search
+  takes about 0.4 ms to 2.4 ms on a cluttered 140 × 140 grid. A* escapes a U-shaped obstacle that
+  traps a primitive library, which picks the 2.5 m end point nearest the goal (`tests/test_astar.py`).
+- **Goal:** a goal beyond the grid is **clamped** to `half − 2·res` along its bearing. A goal where
+  the disk does not fit **snaps** to the nearest cell within 0.5 m where it fits, else the status is
+  `goal_unreachable`. `start_blocked` means that the search cannot leave the robot's cell.
+- **Receding horizon:** the loop belongs to the caller. `NavFSM` (`planner/nav_fsm.py`) holds the
+  goal and re-plans at each chunk end. It arrives within 0.25 m. It abandons the goal after 5 failed
+  plans or 3 chunks with less than 0.08 m of progress. After an emergency stop, it needs a new goal.
+- **Output:** A*, a line-of-sight shortcut over the exact cells of each chord, and a resample to
+  waypoints at most `STEP_M = 0.25` m apart, by default at most `MAX_WP = 8` (`HORIZON_M = 2.0` m).
+  The last segment can be shorter, so the robot arrives at the goal. A longer route is cut, not
+  compressed (`truncated`). Every chunk producer uses this spacing. An A* path is clear by
+  construction, so it needs no repair.
+- **Repair** (`planner/repair.py`): a CHOMP-style descent on the distance field (40 iterations,
+  `d_safe` 0.55 m, at most 0.35 m of shift). It moves positions only and treats UNKNOWN as blocked.
+  If its result fails `check_path`, the caller truncates.
+- **Smoother** (`planner/bspline.py`): a clamped uniform cubic B-spline that keeps both end points.
+  It cuts inside corners, toward the obstacle. So `smooth_path` returns the input if the clearance
+  drops below the radius, or if the end point moves more than 0.10 m.
+- **`_reroute`** (A*, then the smoother) must end within 0.25 m of the end of the approved chunk and
+  stray at most 1.0 m from it. The guard is observe-only (§7), so `_reroute` only feeds the deck.
+- **Yaw:** `goal_yaw` is the heading into the last waypoint. `follow_path` faces the travel
+  direction and enforces only the terminal yaw.
 
-### 6c. A* + repair, and why not a primitive library
+### 6d. What the planner takes from SCAN-Planner
 
-#### Why not a primitive library
-
-A CMU-style motion primitive library has about 256 arcs generated offline. A bitmask
-correspondence table rejects the collisions, and the planner selects the best survivor. The
-library has a constant runtime and no solver, and it fails safe. This planner does not use one, for
-two reasons:
-
-**The optimiser half already exists.** `repair_trajectory` is a CHOMP-style gradient refinement of
-a path against a distance field. This IS the core idea of EGO-Planner and SCAN-Planner. For a path
-that something else proposes, the repair does the rest. Primitives add machinery to a pipeline that
-is complete.
-
-**Primitives are GREEDY for a goal search, and worse than A\*.** A primitive reaches 2.5 m. So a
-plan to a goal picks the endpoint with the best alignment to the goal. Put a U-shaped obstacle
-between the robot and the goal. The obstacle blocks every primitive that reduces the goal distance.
-The primitives that help go backwards first. So the robot walks into the mouth of the U and stops.
-A\* searches the whole 10 m map and goes around.
-
-CMU does NOT use the library for the goal search. CMU pairs it with `route_planner` (a visibility
-graph) and `far_planner` above it. The library is reactive avoidance UNDERNEATH a route planner.
-The bottom half without the top half combines the disadvantages of both. The benefits of
-primitives are a constant runtime and kinodynamic feasibility by construction. These benefits are
-worth little here: SONIC owns the dynamics, and the robot walks at 0.35 m/s.
-
-#### The design
-
-Both entry points share a map and a checker, but NOT a back half:
-
-    repair_trajectory:  a proposed path -----------------> repair -> smooth -> waypoints
-    plan_to_goal:       goal -> A* -> shortcut -> resample -----------> waypoints
-    _reroute (guard):   goal -> A* -> shortcut -> resample -> smooth -> waypoints
-
-**`plan_to_goal` has no repair hop.** Across five scenes (gap, slalom, U-trap, clutter, open), a
-repair hop after A\* did not apply one time:
-
-    slalom, U-trap   ok=False  "repaired into unknown space"
-    clutter          ok=False  "still blocked after descent"
-    gap, open        skipped, fewer than 3 waypoints
-
-A\* and `repair_trajectory` disagree about UNKNOWN, and for this use the disagreement has no
-resolution. A\* must treat UNKNOWN as traversable at a cost, or the search fails before the robot
-leaves its own footprint. The repair treats UNKNOWN as blocked. This is correct for its own job:
-the rescue of a proposed path that already collides. In a map that is only partly explored, most
-generated paths cross unknown space. So the repair rejects them all.
-
-This loses nothing. The A\* path is collision-free by construction. It prefers clearance through
-the comfort term: the measured clearance is 0.70 m through clutter, where a shortest-path A\* gives
-0.35 m. The shortcut already removes the staircase that a repair hop smooths.
-
-**A\*** runs over the occupancy of the terrain map. It is 8-connected and EDT-weighted, so it
-prefers clearance and does not follow the walls closely. A cell is traversable if the disk of the
-robot fits: `dist >= AGENT_RADIUS_M`.
-
-**UNKNOWN is traversable at a high cost, never blocked.** `check_path` treats UNKNOWN as blocked.
-This is right for the check of a proposed path, and fatal for the generation of one.
-
-**Shortcut** by line of sight before the resample step. A\* on a grid produces staircase paths. A
-repair of those paths asks a smoother to undo discretisation artefacts, not to avoid obstacles.
-
-**Latency.** A pure-Python A\* on a 200×200 grid (40k cells) can take 50 ms to 200 ms, against the
-4 ms that the terrain map costs. If it is slow, search on a coarser grid (0.2 m: 2500 cells) and
-repair at the full resolution.
-
-#### The output contract: 8 waypoints, at most 0.25 m apart
-
-`plan_to_goal` emits **8 cumulative body-frame waypoints, at most 0.25 m apart**. The constants
-are `STEP_M`, `MAX_WP` and `HORIZON_M = 2.0` in `asena/nav/planner/astar.py`. The whole stack below
-the planner counts in waypoints of this size:
-
-* `travelled_fraction` and the splice threshold both count in waypoints. A count means a different
-  thing if a waypoint can be 3 m or 0.2 m.
-* The in-flight guard re-checks the **remaining** waypoints. It has a far coarser handle on a path
-  of three long segments than on a path of eight short segments.
-* The progress tracking of the drive, and every panel that reads it, count in waypoints too.
-
-So every producer emits this spacing, and **no consumer downstream can tell which producer made a
-chunk.**
-
-Two details change the behaviour:
-
-* **The arclength starts at the robot, not at the centre of its cell.** The two differ by up to
-  half a cell diagonal (3.5 cm at res 0.05), and the whole error lands in hop one.
-* **The final segment can be shorter than the quantum.** A planner that quantises the final segment
-  away stops the robot up to 24 cm short of every goal. The bound is a maximum, not a grid.
-
-Beyond `HORIZON_M`, the planner **cuts** the path. It does not compress it. A subsample to fit
-restores the coarse spacing that this contract exists to remove. A cut plan comes back with
-`truncated` set, and `full_length_m` carries the real distance. So a 2 m chunk toward a 4.3 m goal
-never reads as an arrival. The FSM holds the goal and re-plans (`nav_fsm.py`).
-
-**The one exception is `_reroute`.** Its contract is to end where the approved chunk was going. A
-chunk can exceed 2 m, so `_reroute` sizes its own horizon to that endpoint. The spacing does not
-change: a detour is denser than the standard chunk, never coarser. The approved chunk bounds the
-open-loop commitment, not the horizon.
-
-#### The B-spline smoother, and why the planner checks its output
-
-A searched path has hard corners. Measured on a real detour around a person:
-
-    turn angles   0.5  0.1  0.1  0.0  52.9  30.5  0.2  0.0  46.6  45.3   (deg)
-    max 52.9, four of ten past 30
-
-The robot takes a corner like this in three steps: it stops, it yaws, and it starts again. So the
-detour and the repaired path both get a clamped uniform cubic B-spline. This is SCAN-Planner's last
-stage, `UniformBspline` / `evaluateDeBoorT`, and it exists there for the same reason (§6d).
-Measured effect: 79° -> 46° on a detour, and 13° -> 8° on a repair, in about 1 ms.
-
-**A B-spline lies INSIDE its corners.** This is exactly the direction that moves a path toward the
-object that the corner avoids. The same measured detour had a minimum clearance of 0.350 m against
-an agent radius of 0.350 m: no margin at all. So the smoother can silently turn a collision-free
-path into one that collides. This happens exactly in the tight spots, where the corner was sharp
-*because* the gap was narrow. Measured: a person 0.2 m off-centre gives a curve that cuts to
-0.335 m, under the radius.
-
-So `smooth_path` re-checks the clearance and RETURNS THE ORIGINAL if the clearance falls under the
-radius. Three more rules follow:
-
-* **Clamped knots**, so that the curve interpolates its first and last control points. The
-  contract of `_reroute` is to end where the chunk was going. An unclamped spline falls short, and
-  the check rejects it every time.
-* **The bounds apply AFTER the smoother.** The endpoint bound and the deviation bound keep a detour
-  inside the approval of the operator. So the check must run on the path that the function returns.
-  A smoother that runs after the check can move the curve outside a bound that already passed.
-* **The cap comes from the length of the curve, not from the input count.** A cap at the input
-  count truncates, and the truncation drops the LAST point, the endpoint. Then the check refuses
-  the curve, and the smoother never applies to a path that fills its horizon.
-
-The criterion is "the robot still fits", not "the clearance never drops". The second criterion
-refuses almost everything. A searched route through a gap sits AT the radius by construction. The
-comfort term of A\* is a preference, not a guarantee. The margin exists for the planner to use. A
-collision is never acceptable.
-
-The repaired path also re-runs `check_path` after the smoother, because the robot FOLLOWS this
-path. `check_path` treats UNKNOWN as blocked, and `clearance` does not. Example: a person 0.3 m
-off-centre made the smoother move the path into unknown space, and the planner kept the unsmoothed
-repair.
-
-#### Yaw policies
-
-The yaw policies define how the robot FOLLOWS the waypoints, not how the planner chooses them:
-`along` (face the travel direction), `hold` (strafe), and `face` (hold a bearing). `face` matters
-when the robot sidesteps an obstacle and must keep the object of the task in view.
-
-### 6d. What the planner takes from SCAN-Planner, and what it does not
-
-SCAN-Planner targets quadrupeds: `go2_gait_publisher`, `go2_description`, `go2_kinematic_sim`. But
-**its machinery comes from an aerial planner.** Evidence, all from its own tree:
-
-| | |
-|---|---|
-| `dyn_a_star.cpp` | fully 3D: `Vector3i index`, `dz`, sqrt(3) diagonals, and it interpolates z along the search segments. A quadruped cannot use that axis. |
-| `odom_visualization/meshes/` | still contains `hummingbird.mesh`, a quadrotor model |
-| `UniformBspline`, `evaluateDeBoorT(t)` | EGO-Planner's time-parameterised spline core |
-| FSM state names | EGO-Planner's, verbatim |
-
-So the useful split is **inherited-from-flight** versus **written-for-the-ground**. This split maps
-cleanly onto what to adopt:
-
-| adopt: their ground-robot work | decline: the aerial core |
-|---|---|
-| replan-before-stop, and the `emergency_time_` urgency rule | 3-D A* (this planner is 2-D) |
-| the replan FSM and goal persistence | B-spline trajectories as the plan itself |
-| `WAIT_TARGET` after an emergency stop | ROG-Map |
-| a check of only the first 2/3 of the trajectory | their controller (SONIC owns locomotion) |
-| `adjustGlobalTargetIfOccupied` (this planner's `_snap`) | C++ (measured, no benefit at these rates) |
-
-**On iteration.** This planner is not iteration-free: `repair_trajectory` is a CHOMP-style gradient
-descent with 40 iterations. The distinction is where the iteration is useful:
-
-- SEARCH if you author the path. A* computes the optimum on the discretisation directly, with no
-  convergence test.
-- OPTIMISE if you inherit a path whose shape must stay, such as a path that something else
-  proposed.
-
-EGO-Planner always inherits, and it must satisfy the thrust and acceleration limits that a
-quadrotor has. SONIC owns the dynamics of this robot.
+SCAN-Planner is a quadruped planner on the machinery of the aerial EGO-Planner. This planner takes
+its replan before stop with the emergency-time rule (0.8 s here, 1.0 s there), its replan FSM with
+goal persistence and `WAIT_TARGET`, its goal snap (`adjustGlobalTargetIfOccupied`, here `_snap`), and
+its `UniformBspline` smoother, here with a clearance check. It leaves 3-D A*, B-spline trajectories as
+the plan, ROG-Map, the controller and C++.
 
 ### 6e. Extraction: `asena/nav` as a standalone planner
 
-The package is self-contained: **it has no imports outside `asena.nav`, and numpy is its only
-third-party dependency**. To lift the directory out as a `g1_planner` distribution is a move and a
-pyproject, not a refactor.
+A move and a pyproject can lift `asena/nav` out as a `g1_planner` distribution. The public API is in
+`asena/nav/__init__.py`. Keep these rules. No test enforces them:
 
-One careless import can end this property, and the failure is silent: the code still works here,
-but it is no longer liftable. Keep these rules:
+- Import nothing from outside `asena.nav`.
+- Keep the third-party set to `{numpy}`. A new dependency is a decision, not a side effect.
+  `plan_route` and `corridor_clearance` (`planner/global_route.py`) and `carve` (`map/walls.py`)
+  break this rule: they import `scipy.ndimage` lazily.
+- Import optional readers lazily, as `offline/flightbag.py` imports `mcap` (the `bags` extra).
 
-- No foreign imports, and no `from asena.<anything-but-nav>`.
-- The mcap import is lazy, so that an extracted package installs without the dependencies of the
-  bag reader.
-- The third-party set is exactly `{numpy}`. Growth of the set is a decision, not a side effect.
+## 7. Limitations
 
-The public API is in `asena/nav/__init__.py`. The two entry points are
-`plan_to_goal(grid, (x, y))` and `repair_trajectory(poses, grid)`. Both return body-frame
-cumulative waypoints.
-
-Every comparable planner needs a ROS graph. SysNav vendors CMU's stack and wants a NUC plus a base
-station. SCAN-Planner is a colcon workspace. This planner runs from `(N,3) points plus an SE(2)
-pose`.
-
-## 7. Open questions
-
-- The return range indoors: median 2.19 m, p95 10.70 m, max 51.2 m. So a 10 m horizon captures
-  about 95 % of the returns. Today there are two grids: 10 m @ 0.1 m for the terrain map, and
-  3.5 m @ 0.05 m for the final footprint check. One grid for both is not measured yet.
-- Return density: 52 % of the beams come back empty indoors. So budget about 96k valid pts/s, not
-  the 200k that the spec sheet implies.
-- The step-over height of the robot. The assumed value is a conservative 0.05 m until a measurement
-  exists.
-- The lidar mount height comes from the floor fit (1.24 m standing), not from a tape. The ground
-  segmentation uses this height as its reference.
+- The in-flight guard is observe-only: it records and draws its verdicts and stops nothing
+  (`refs/safety.md`). Nothing automatic stops the robot for an obstacle that enters a walking chunk.
+- The map holds only what the sensor saw, out to 3.5 m. The blind zone (§3) and the annulus (§6b)
+  hide objects that the robot did not see on its approach.
+- The chunk check treats UNKNOWN as blocked, so the robot walks only the known part of a chunk.
+- No lidar publisher sets `rpy` in the frame metadata. So `lidar_to_body` applies the mount rotation
+  and the height, and does not level each sweep with the body attitude.
+- The step height (0.06 m) is an assumption, not a measurement.
