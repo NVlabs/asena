@@ -1,19 +1,9 @@
 #!/usr/bin/env bash
-# coding-agent Codex runtime: log the JAILED user in, once per Thor. Runs ON the Thor as
-# unitree, no root: the model-API proxy as a transient user unit, then `codex login --device-auth`
-# as asena-agent THROUGH it (the jail's only road out). Prints the URL and the code to enter on
-# your own machine; the tokens land in the jailed user's CODEX_HOME/auth.json — never the operator's.
-#
-#   bash scripts/coding_agent/codex_jail_login.sh          # start the login (or show the pending code)
-#   bash scripts/coding_agent/codex_jail_login.sh status   # logged in? units?
-#   bash scripts/coding_agent/codex_jail_login.sh stop     # stop the proxy + login units when done
 set -u
-# the runtime venv (ASENA_PY, default $ASENA_HOME/.venv) and the repo this script sits in
 PY=${ASENA_PY:-${ASENA_HOME:-$HOME/asena}/.venv/bin/python}
 REPO=${ASENA_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
 JAIL_USER=${ASENA_JAIL_USER:-asena-agent}
 JAIL_GROUP=${ASENA_JAIL_GROUP:-asena}
-# the only program sudo runs as the jailed user: seccomp filter, then bash
 JAIL_EXEC=${ASENA_JAIL_EXEC:-/usr/local/libexec/asena/agent-exec}
 ROOT=${ASENA_AGENT_ROOT:-/srv/asena_agent}
 CODEX_HOME_JAIL=$ROOT/codex_home
@@ -21,9 +11,6 @@ LOG=$HOME/codex_login.log
 PROXY=http://127.0.0.1:3128
 cmd=${1:-start}
 
-# the runtime the harness itself would pick: <venv>/bin/codex (an operator-installed newer
-# release) else the one bundled with the SDK — both inside the venv the jailed user may traverse;
-# a ~/.local symlink is behind a 0700 directory it may not
 BIN=$(cd "$REPO" && "$PY" -c 'import sys; sys.path.insert(0, "scripts/coding_agent"); import run_agent_codex as r; print(r.resolve_codex_bin("") or "")' 2>/dev/null || true)
 [ -n "$BIN" ] || { echo "no codex runtime: pip install openai-codex into $PY's venv" >&2; exit 2; }
 echo "codex runtime: $BIN ($("$BIN" --version 2>/dev/null | head -1))"
@@ -67,8 +54,6 @@ if systemctl --user is-active --quiet asena-codex-login; then
 fi
 systemctl --user reset-failed asena-codex-login 2>/dev/null
 : > "$LOG"; chmod 644 "$LOG"
-# ONE string, built here: no shell in between to lose an expansion (a binary path that expands
-# on the wrong machine execs the system `login` instead of codex)
 inner="export HOME=/home/$JAIL_USER CODEX_HOME=$CODEX_HOME_JAIL HTTPS_PROXY=$PROXY HTTP_PROXY=$PROXY NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost; cd $ROOT; exec $BIN login --device-auth"
 systemd-run --user --unit asena-codex-login --quiet \
   -p StandardOutput=file:$LOG -p StandardError=file:$LOG \

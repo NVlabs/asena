@@ -17,8 +17,8 @@ import glob
 import os
 
 LOOPBACK = ("lo", "lo0", "127.0.0.1")
-MARK = "deploy_onnx_ref"  # upstream's deploy binary name (any path)
-DEFAULT_ZMQ_PORT = 5556  # the binary's default when --zmq-port is absent
+MARK = "deploy_onnx_ref"
+DEFAULT_ZMQ_PORT = 5556
 
 
 def sonic_processes(proc_glob: str = "/proc/[0-9]*/cmdline") -> list[dict]:

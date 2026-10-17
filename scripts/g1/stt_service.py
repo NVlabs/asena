@@ -80,9 +80,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         n = int(self.headers.get("Content-Length", 0))
         pcm = self.rfile.read(n) if n else b""
-        # An empty/short body is a caller bug, not a model failure — say so
-        # rather than letting the ASR hallucinate words out of silence.
-        if len(pcm) < SAMPLE_RATE // 4 * 2:      # < 0.25 s
+        if len(pcm) < SAMPLE_RATE // 4 * 2:
             self._json(400, {"error": "need >=0.25 s of 16 kHz s16le PCM"})
             return
         try:
@@ -92,7 +90,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001
             self._json(500, {"error": f"{type(e).__name__}: {e}"})
 
-    def log_message(self, *_args) -> None:  # keep the console for real events
+    def log_message(self, *_args) -> None:
         return
 
 

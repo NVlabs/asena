@@ -28,23 +28,18 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 GRASP_DIR = REPO / "backends/g1_real/grasp"
-#: the corrections files of record, one per hand (the planner picks the one whose "side" matches)
 CORRECTIONS = (
     GRASP_DIR / "grasp_corrections_right.json",
     GRASP_DIR / "grasp_corrections_left.json",
 )
-#: the stance a grasp succeeded from on the robot: the object straight in front of the grasping
-#: shoulder (torso y about ∓0.10) and about this far ahead of the torso origin
 SHOULDER_Y = {"right": -0.10, "left": 0.10}
 REACH_X = 0.47
 SIDES = ("right", "left", "auto")
 MODES = ("chain", "reach")
 LOOK_TIMEOUT_S = 60.0
 PLAN_TIMEOUT_S = 420.0
-#: the planner's lines worth the agent's context (its stdout is long)
 LINE_KEYS = ("[2/7", "[3/7", "[5/7", "#1 ", "note:", "NO CHAIN", "REFUSED", "[7/7", "the LEFT")
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
-#: the standing check (knees bent < 0.35 rad, the waist pitched a little forward)
 STANDING_KNEE_RAD = 0.35
 
 
@@ -286,7 +281,7 @@ def post_params(
         raise LaneError("mode must be chain or reach")
     if str(GRASP_DIR) not in sys.path:
         sys.path.insert(0, str(GRASP_DIR))
-    import grasp_post as gpost  # noqa: PLC0415 — the poster lives beside the planner
+    import grasp_post as gpost  # noqa: PLC0415
 
     from asena.device import upper_body as ub
 

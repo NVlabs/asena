@@ -31,8 +31,8 @@ def run(path: str, extractors: list[Extractor]) -> dict:
         for e in by_topic.get(topic, ()):
             try:
                 e.on(topic, t, msg)
-            except Exception:  # noqa: BLE001 — one extractor's bug is not
-                pass           # another's blackout; finish() reports partials
+            except Exception:  # noqa: BLE001
+                pass
     out: dict = {"metrics": {}, "incidents": []}
     for e in extractors:
         try:

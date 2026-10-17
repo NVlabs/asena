@@ -35,8 +35,6 @@ import numpy as np
 
 from asena.device import robot_model
 
-#: SONIC upper_body_position order (backends/g1_real/sonic/drive_server.py UPPER_BODY_POSE), mapped
-#: onto the MuJoCo Menagerie joint names
 UPPER_BODY_JOINTS: tuple[str, ...] = (
     "waist_yaw_joint",
     "waist_roll_joint",
@@ -56,7 +54,6 @@ UPPER_BODY_JOINTS: tuple[str, ...] = (
     "left_wrist_yaw_joint",
     "right_wrist_yaw_joint",
 )
-#: SONIC's own default arms-down pose in that order (nav_eval's UPPER_BODY_DEFAULT)
 NEUTRAL: tuple[float, ...] = (
     0.0,
     0.0,
@@ -78,80 +75,57 @@ NEUTRAL: tuple[float, ...] = (
 )
 
 MAX_DURATION_S = 8.0
-#: SONIC's own resting arm pose (SONIC order), MEASURED: the median of 30k still-standing lowstate
-#: samples recorded on the robot (per-joint std <= 0.05 rad except the right wrist roll 0.11).
-#: Shoulders vertical and rolled out 0.27,
-#: yawed inward 0.55, elbows 1.04–1.06, wrists turned; the hands hang 6–9 cm AHEAD of the hip
-#: centres, 19 cm out.
-#: For design, tests and renders only — the tool starts from the live measured joints.
 SONIC_IDLE: tuple[float, ...] = (
     -0.018,
     0.026,
-    0.135,  # waist yaw, roll, pitch
+    0.135,
     -0.026,
-    0.004,  # shoulder pitch L, R
+    0.004,
     0.272,
-    -0.26,  # shoulder roll L, R
+    -0.26,
     -0.554,
-    0.539,  # shoulder yaw L, R
+    0.539,
     1.04,
-    1.063,  # elbow L, R
+    1.063,
     -0.112,
-    -0.336,  # wrist roll L, R
+    -0.336,
     -0.141,
-    0.313,  # wrist pitch L, R
+    0.313,
     0.088,
-    -0.131,  # wrist yaw L, R
+    -0.131,
 )
-#: a body pair already touching in the model at row 0 (the measured pose) may not sink deeper
-#: than this along the trajectory
 COLLISION_SLACK_M = 0.005
-#: sliding onto a neighbour of a link the body already rests against is tolerated no deeper than
-#: this (plus the slack), whatever the depth at the start pose
 NEIGHBOUR_CAP_M = 0.02
 MAX_ROWS = 64
 SAMPLE_HZ = 20.0
 MAX_VEL_RAD_S = 2.5
-MAX_VEL_JUMP_RAD_S = 1.5  # speed change allowed at a row, first and last rows included
-MAX_WAIST_LEAN_RAD = 0.35  # roll and pitch
+MAX_VEL_JUMP_RAD_S = 1.5
+MAX_WAIST_LEAN_RAD = 0.35
 LIMIT_MARGIN_RAD = 0.03
-START_TOL_RAD = 0.3  # row 0 vs the currently commanded pose
+START_TOL_RAD = 0.3
 
-#: the robot carries a YAM gripper on each wrist: collisions are checked WITH them. The model is
-#: built from Menagerie's hand-less g1.xml and
-#: refs/robot/gripper_yam.json by asena/device/robot_model.py — the same 29 body joints, the same
-#: keyframe, the same wrists — and rebuilt whenever that spec changes.
 DEFAULT_MODEL = robot_model.MODEL
 
-#: gripper ORIENTATION, axes in the wrist_yaw_link frame: "fingers" runs from the
-#: wrist toward the finger ends (+x); "jaw" is the axis the jaws close along (+y). The jaw is an
-#: AXIS, not a direction: the gripper looks the same turned half a turn about its fingers, so
-#: [0, 0, 1] and [0, 0, -1] ask for the same thing.
 _GRIPPER = robot_model.load_spec()
-#: the spec this process runs on: the model file must have been built from exactly this one
 _SPEC_HASH = robot_model.spec_hash(_GRIPPER)
 FINGERS_AXIS: tuple[float, float, float] = tuple(_GRIPPER["fingers_axis"])
 JAW_AXIS: tuple[float, float, float] = tuple(_GRIPPER["jaw_axis"])
 ORIENT_KEYS: tuple[str, ...] = ("fingers", "jaw")
 UNSIGNED_AXES: tuple[str, ...] = ("jaw",)
-#: points on the gripper along `fingers` from the wrist: GRIP between the jaws, where a held object
-#: sits (a prior from the spec, not a measured value), TIP the finger ends
 GRIP_M = float(_GRIPPER["grip_m"])
 TIP_M = float(_GRIPPER["tip_m"])
 ANCHORS: dict[str, float] = {"wrist": 0.0, "grip": GRIP_M, "tip": TIP_M}
-#: words that fit a hand, not the YAM gripper, answered with the gripper's own
 RETIRED_WORDS: dict[str, str] = {
     "palm": "the YAM gripper has no palm: orient with 'fingers' "
     "(wrist toward the finger ends) and 'jaw' (the axis the jaws close along)",
     "fingertip": "the YAM gripper has no fingertips: anchor 'grip' "
     "puts the point between the jaws on the target, 'tip' the finger ends",
 }
-TOL_DEG = 15.0  # default orientation tolerance per asked axis
-W_ROT_M = 0.10  # in the solver a unit of axis error weighs like 10 cm of position error
-#: SCENE objects: boxes in the levelled body frame the motion must clear, or may touch
+TOL_DEG = 15.0
+W_ROT_M = 0.10
 SCENE_MAX_OBJECTS = 16
-SCENE_TOL_M = 0.005  # a scene penetration this deep still passes (the model is approximate)
-SCENE_MARGIN_M = 0.05  # approaches closer than this are reported as the nearest distance
+SCENE_TOL_M = 0.005
+SCENE_MARGIN_M = 0.05
 SCENE_MAX_SIZE_M = 4.0
 SCENE_MIN_SIZE_M = 0.005
 
@@ -233,9 +207,9 @@ def _contacts(model, data) -> dict[tuple[int, int], float]:
             continue
         b1, b2 = int(model.geom_bodyid[con.geom1]), int(model.geom_bodyid[con.geom2])
         if b1 == 0 or b2 == 0:
-            continue  # the world = the scene objects: _scene_contacts reports those
+            continue
         if b1 == b2 or model.body_parentid[b1] == b2 or model.body_parentid[b2] == b1:
-            continue  # a joint's own neighbours touch by construction
+            continue
         key = (min(b1, b2), max(b1, b2))
         out[key] = max(out.get(key, 0.0), float(-con.dist))
     return out
@@ -302,8 +276,6 @@ def validate(
                 f"at the current pose {[round(float(v), 3) for v in q_now]}"
             )
     ts, Qs = resample(t, Q)
-    # speed on each segment, and the speed CHANGE at each row (rest before the first, rest after
-    # the last) — exact from the rows, independent of any sampling grid
     seg_v = np.diff(Q, axis=0) / np.diff(t)[:, None]
     vmax = float(np.abs(seg_v).max()) if seg_v.size else 0.0
     if vmax > MAX_VEL_RAD_S:
@@ -322,26 +294,22 @@ def validate(
             f"at t={t[i]:.2f} s (cap {MAX_VEL_JUMP_RAD_S} rad/s per row, the first "
             f"and last rows included — start and end at rest, or ramp)"
         )
-    # lean
     lean = np.abs(Qs[:, 1:3]).max()
     if lean > MAX_WAIST_LEAN_RAD:
         raise TrajectoryError(
             f"waist leans {math.degrees(lean):.0f}°; the cap is "
             f"{math.degrees(MAX_WAIST_LEAN_RAD):.0f}° (roll and pitch)"
         )
-    # limits + self-collision in the model
     try:
         import mujoco
-    except ImportError as exc:  # pragma: no cover — the Thor installs mujoco for this lane
+    except ImportError as exc:  # pragma: no cover
         raise TrajectoryError(
             "the platform cannot check this motion: mujoco is not installed"
         ) from exc
     xml = _model_path(model_xml, "check this motion")
-    # compiled once per process (a cold compile costs 277 ms); with a scene, once per
-    # distinct scene (MjSpec, ~40 ms)
     mc = scene_model(xml, scene) if scene else _load(xml)
     model = mc["m"]
-    data = mujoco.MjData(model)  # private: validate runs in a worker thread beside the solver
+    data = mujoco.MjData(model)
     scene_geoms = mc.get("scene") or {}
     nearest: dict[str, dict] = {}
     limits = _joint_limits(model)
@@ -359,16 +327,11 @@ def validate(
     def _pose(row) -> None:
         mujoco.mj_resetData(model, data)
         if model.nkey:
-            data.qpos[:] = model.key_qpos[0]  # the standing keyframe: legs as they are on the robot
+            data.qpos[:] = model.key_qpos[0]
         for a, v in zip(qadr, row):
             data.qpos[a] = float(v)
         mujoco.mj_forward(model, data)
 
-    # The tolerated contacts are the MEASURED pose's own (q_now): what the approximate model
-    # already shows touching where the arms are is the robot's real idle, not a design error (see
-    # _tolerated). Not row 0's: START_TOL_RAD lets row 0 sit 0.3 rad from the measurement — far
-    # enough to put a wrist 67 mm inside the hip and have that read as "the robot's own idle"
-    # (measured in MuJoCo). Without a measurement row 0 is all there is.
     if q_now is not None:
         _pose(np.asarray(q_now, dtype=float))
         baseline = _contacts(model, data)
@@ -459,7 +422,6 @@ def scene_text(report: list[dict]) -> str:
     return "; ".join(parts)
 
 
-#: the body wire's 29 joints are the MuJoCo model's joints minus the floating base, in model order
 BODY_JOINTS_29: tuple[str, ...] = (
     "left_hip_pitch_joint",
     "left_hip_roll_joint",
@@ -551,25 +513,10 @@ def as_rows(t: np.ndarray, Q: np.ndarray) -> list[list[float]]:
     return [[round(float(tt), 3)] + [round(float(v), 4) for v in row] for tt, row in zip(t, Q)]
 
 
-# ---------------------------------------------------------------------------------------------
-# Fast design: hand targets -> a validated pose, and a trajectory between poses.
-# The agent says WHERE the hands should be; the geometry is solved here in milliseconds instead of
-# a joint-space grid search (which can run for 20 minutes). Everything is checked by
-# the same validate() that gates a proposal, so what this returns is what the drive will accept.
-# ---------------------------------------------------------------------------------------------
-
 HAND_BODIES = {"left": "left_wrist_yaw_link", "right": "right_wrist_yaw_link"}
 WAIST_JOINTS = ("waist_yaw_joint", "waist_roll_joint", "waist_pitch_joint")
-#: the frames hand geometry is asked and reported in. "body" is the levelled body frame
-#: the arms are designed in: x forward, y left, z up from the floor under the standing keyframe
-#: (straight legs, the pelvis level) — it carries the keyframe's stance and the waist the robot
-#: holds. "torso" is torso_link: origin at the waist roll/pitch centre (0.836 m above the soles at
-#: waist 0 in the model), x forward, y left, z up of the chest. Both arms hang off it and the
-#: head-camera calibration reports in it, so a point fixed to it depends on the 7 arm
-#: joints alone — no floor, no stance, no waist. It turns with the waist: 7.9° at SONIC_IDLE.
 FRAMES: tuple[str, ...] = ("body", "torso")
 TORSO_BODY = "torso_link"
-#: the floor must be touched by a foot: a body whose name holds one of these
 FOOT_WORDS = ("ankle", "foot")
 _MODEL_CACHE: dict = {}
 
@@ -582,7 +529,7 @@ def geom_points(m, d, g) -> np.ndarray:
     import mujoco
 
     G = mujoco.mjtGeom
-    t = G(int(m.geom_type[g]))  # a numpy int is never `in` a tuple of these enums
+    t = G(int(m.geom_type[g]))
     R = d.geom_xmat[g].reshape(3, 3)
     p = d.geom_xpos[g]
     s = m.geom_size[g]
@@ -608,7 +555,7 @@ def geom_points(m, d, g) -> np.ndarray:
             return np.vstack([c + r * E for c in ends])
         pts = []
         for n in E:
-            u = n - float(n @ a) * a  # the rim reaches furthest along n's part across the axis
+            u = n - float(n @ a) * a
             k = float(np.linalg.norm(u))
             pts += [c + (r * u / k if k > 1e-12 else 0.0) for c in ends]
         return np.array(pts)
@@ -700,12 +647,6 @@ def _load(model_xml):
     return _MODEL_CACHE[stamp]
 
 
-# ---------------------------------------------------------------------------------------------
-# Scene objects: the agent's boxes — a door panel, a jamb, a lever — added to the robot
-# model's world through MjSpec, so validate() and solve_hands() check the motion against what the
-# agent says is there, not only against the robot itself. The frame is the hand-target frame.
-# ---------------------------------------------------------------------------------------------
-
 _SCENE_CACHE: dict = {}
 _SCENE_CACHE_MAX = 8
 
@@ -779,8 +720,8 @@ def add_scene_geoms(spec, scene, z0: float, collide: bool = True) -> list[dict]:
         g.rgba[:] = [0.95, 0.65, 0.25, 0.7] if ob["touch"] else [0.55, 0.75, 0.95, 0.45]
         if collide:
             g.contype = g.conaffinity = 1
-            g.margin = SCENE_MARGIN_M  # contacts appear this far out, so the nearest approach...
-            g.gap = SCENE_MARGIN_M  # ...is reported without a force ever being computed
+            g.margin = SCENE_MARGIN_M
+            g.gap = SCENE_MARGIN_M
         else:
             g.contype = g.conaffinity = 0
     return objs
@@ -794,7 +735,7 @@ def scene_model(model_xml: str | Path, scene) -> dict:
 
     objs = check_scene(scene)
     base = _load(model_xml)
-    key = (base["stamp"], json.dumps(objs, sort_keys=True))  # a rebuilt robot misses the cache
+    key = (base["stamp"], json.dumps(objs, sort_keys=True))
     if key in _SCENE_CACHE:
         return _SCENE_CACHE[key]
     spec = mujoco.MjSpec.from_file(base["path"])
@@ -884,7 +825,6 @@ def _set_upper(mc, q17) -> None:
     mujoco.mj_forward(m, d)
 
 
-#: hand result keys -> the YAM gripper's keys that answer them
 _RENAMED_KEYS: dict[str, str] = {
     "left_fingers": "left_grip",
     "right_fingers": "right_grip",
@@ -1091,12 +1031,6 @@ def _orient_targets(orient, sides, frame: str = "body") -> dict[str, dict[str, n
     return out
 
 
-#: solve_hands' defaults per anchor. A wrist target is arm design: a 2.5 cm tolerance
-#: and a pull toward q_now that keeps the arm near where it was. A grip or tip target is a grasp,
-#: and the pull toward q_now fights the target: at pull_back 0.02 the example reach (the right grip
-#: to body (0.40, -0.20, 0.95) from SONIC_IDLE) cannot get under 1.4 cm, and at the wrist defaults
-#: it stops 22.8 mm off; with 5 mm and no pull it lands 4.1 mm off. An explicit tol_m / pull_back
-#: wins. (The principled fix — pulling back only in the Jacobian's null space — is not built.)
 SOLVE_TOL_M: dict[str, float] = {"wrist": 0.025, "grip": 0.005, "tip": 0.005}
 SOLVE_PULL_BACK: dict[str, float] = {"wrist": 0.02, "grip": 0.0, "tip": 0.0}
 
@@ -1182,7 +1116,6 @@ def solve_hands(
     _set_upper(mc, q_ref)
     ori = _orient_targets(orient, sides, frame)
     if frame == "torso":
-        # the torso pose at q_now; the waist is locked there, so it holds through the solve
         tp, tR = _express(mc, "torso")
         tgt = {s: tp + tR @ np.asarray(targets[s], dtype=float).reshape(3) for s in sides}
         ori = {s: {k: tR @ a for k, a in ax.items()} for s, ax in ori.items()}
@@ -1199,9 +1132,6 @@ def solve_hands(
     hi = np.array([m.jnt_range[j][1] if m.jnt_limited[j] else math.pi for j in mc["jids"]])
     lo, hi = lo + LIMIT_MARGIN_RAD, hi - LIMIT_MARGIN_RAD
     if frame == "torso":
-        # the torso-frame target was converted at q_now's waist; every joint is clipped into
-        # [limit + margin] below, so a waist starting outside that band would be moved, and the
-        # torso with it (and validate() refuses any motion that starts there anyway)
         for n in WAIST_JOINTS:
             k = UPPER_BODY_JOINTS.index(n)
             if not lo[k] <= q_ref[k] <= hi[k]:
@@ -1214,17 +1144,12 @@ def solve_hands(
     if lock_waist:
         for n in WAIST_JOINTS:
             free[UPPER_BODY_JOINTS.index(n)] = False
-    # a hand target only moves its own arm (and the waist when free)
     own = {
         s: np.array([(s in n) or (n in WAIST_JOINTS and not lock_waist) for n in UPPER_BODY_JOINTS])
         for s in sides
     }
-    before = _contacts(m, d)  # at q_ref (_set_upper above)
+    before = _contacts(m, d)
     path = [q.copy()]
-    # every joint is clipped into its limits less the margin; a torso-frame solve refused above
-    # any waist outside that band, so there the clip leaves the locked waist exactly at q_now
-    # (a locked joint kept outside the band would break trajectory_between and validate
-    # downstream)
     if lift_off_rad > 0:
         for side in sides:
             k = UPPER_BODY_JOINTS.index(f"{side}_shoulder_roll_joint")
@@ -1244,7 +1169,7 @@ def solve_hands(
         rows, J = [], []
         for s in sides:
             R = d.xmat[bids[s]].reshape(3, 3)
-            point = d.xpos[bids[s]] + R @ tip_local  # the wrist, the grip point or the tips
+            point = d.xpos[bids[s]] + R @ tip_local
             e = tgt[s] - point
             err[s] = float(np.linalg.norm(e))
             mujoco.mj_jac(m, d, jacp, jacr, point, bids[s])
@@ -1252,19 +1177,17 @@ def solve_hands(
             rows.append(e)
             J.append(jacp[:, mc["dadr"]] * mask)
             if s in ori:
-                # an axis of the hand toward a direction: d(a)/dt = w x a = -[a]x w, so the
-                # task rows are -[a]x J_rot, weighted so a unit of axis error counts W_ROT_M
                 for k, a_des in ori[s].items():
                     a_cur = R @ local[s][k]
                     if k in UNSIGNED_AXES and float(a_cur @ a_des) < 0:
-                        a_des = -a_des  # an axis: steer to whichever end is nearer
+                        a_des = -a_des
                     cosang = float(np.clip(a_cur @ a_des, -1.0, 1.0))
                     ang[(s, k)] = math.degrees(math.acos(cosang))
                     rows.append(W_ROT_M * (a_des - a_cur))
                     J.append(W_ROT_M * (-_skew(a_cur) @ jacr[:, mc["dadr"]]) * mask)
         within = max(err.values()) < tol_m and (not ang or max(ang.values()) < tol_deg)
         if within and (not ang or max(ang.values()) < 0.5 * tol_deg):
-            break  # (acceptance below is tol_deg; iterating on buys the margin when it exists)
+            break
         E, Jm = np.concatenate(rows), np.vstack(J)
         dq = Jm.T @ np.linalg.solve(Jm @ Jm.T + damping * np.eye(Jm.shape[0]), E)
         dq -= pull_back * (q - q_ref) * free
@@ -1273,11 +1196,8 @@ def solve_hands(
         blocked = _new_contacts(m, d, before)
         if blocked:
             if within:
-                # the pose we HAVE is acceptable; the extra orientation margin is not worth a
-                # contact — keep q (never blocked) and stop
                 blocked = {}
                 break
-            # back off: shrink the step; if even a tiny step touches, lift the hands a little
             step_cap *= 0.5
             if step_cap < 0.01:
                 break
@@ -1288,7 +1208,7 @@ def solve_hands(
     _set_upper(mc, q)
     worst = max(err.values())
     hands = hand_positions(q, model_xml, frame)
-    at = "" if frame == "body" else f" ({frame} frame)"  # the refusals report in `frame` too
+    at = "" if frame == "body" else f" ({frame} frame)"
     if blocked:
         pair = next(iter(blocked))
         n1 = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, pair[0])
@@ -1320,9 +1240,6 @@ def solve_hands(
             f"its target; reached fingers {fr['fingers']}, jaw {fr['jaw']}{at}. Ask for one axis, "
             "loosen tol_deg, or move the target nearer the shoulder line"
         )
-    # two via poses along the collision-free iterate path, at a third and two thirds of the
-    # joint-space distance: a straight joint-space line from q_now can drag a hanging wrist
-    # through the hip; the solver's own path did not
     dist = np.cumsum([0.0] + [float(np.abs(b - a).max()) for a, b in zip(path[:-1], path[1:])])
     via = [[round(float(v), 4) for v in lift]] if lift_off_rad > 0 else []
     if dist[-1] > 0:
@@ -1380,7 +1297,7 @@ def trajectory_between(
     the pose you want and check the landing. `hold_s` keeps the pose; `back`
     returns to q_now over `duration_s` again. Limits are respected after scaling; the result is NOT
     validated here."""
-    import mujoco  # noqa: F401  (model load below)
+    import mujoco  # noqa: F401
 
     mc = _scratch(_load(model_xml))
     m = mc["m"]
@@ -1426,7 +1343,6 @@ def trajectory_between(
         t.append(round(t[-1] + float(hold_s), 3))
         qs.append(qs[-1])
     if back:
-        # home the same way: through the vias in reverse, so the wrists take the cleared path
         t_leg, q_leg = leg(approach[-1], vias[::-1] + [q0], t[-1], duration_s)
         t += t_leg
         qs += q_leg
@@ -1435,18 +1351,8 @@ def trajectory_between(
     return {"t": t, "q": [[round(float(v), 4) for v in row] for row in qs]}
 
 
-# ---------------------------------------------------------------------------------------------
-# Motion library: a motion that was validated and played once is a FILE with a name;
-# a repeat is "re-anchor to the live joints, re-validate, propose" — no design loop, no render.
-# Shipped motions live in refs/robot/motions/, the agent's own in <workspace>/motions/.
-# ---------------------------------------------------------------------------------------------
-
 MOTION_DIRS_DEFAULT: tuple[str, ...] = ("refs/robot/motions",)
-#: a saved motion whose start and end differ by less than this returns to where it began, so on
-#: replay its last row becomes the live pose too
 RETURNS_TOL_RAD = 0.05
-#: on replay, the offset between the live pose and a saved motion's designed start fades out over
-#: this long (and back in over the last BLEND_S when the motion returns to its start)
 BLEND_S = 1.0
 
 
@@ -1535,7 +1441,7 @@ def anchor_motion(
     b = min(float(blend_s), T / 2)
     returns = bool(np.abs(Q[-1] - Q[0]).max() < RETURNS_TOL_RAD)
 
-    def smooth(x):  # 1 -> 0 over [0, 1], zero slope at both ends
+    def smooth(x):
         x = np.clip(x, 0.0, 1.0)
         return 1.0 - (3 * x * x - 2 * x * x * x)
 
@@ -1561,40 +1467,21 @@ def apex_row(traj: dict) -> int:
     return int(np.argmax(np.abs(Q - Q[0]).max(axis=1)))
 
 
-#: the play against the command: the arms have left the rest pose when a commanded
-#: joint moved this far; a STALL is a window in which the command keeps moving and the joints do not
 ONSET_RAD = 0.06
 STALL_WINDOW_S = 0.5
-STALL_CMD_RAD = 0.08  # the command moved at least this much over the window...
-STALL_MEAS_RAD = 0.02  # ...while the measured joint moved less than this (and < 1/4 of it)...
-STALL_GAP_RAD = 0.10  # ...and trails the command by at least this much at the window's end
-STALL_REVERSAL = 1.3  # a window in which the command's path exceeds its displacement by more than
-#: this factor holds a reversal (a swing) — the measured joint may legitimately stand still there
-#: the arm's pose at the GO: the median of the samples in the REST_WINDOW_S before it —
-#: REST_MIN_SAMPLES or more, each joint the command moves within REST_STILL_RAD (half of ONSET_RAD:
-#: a rest that wanders less cannot fake an onset). Taken from samples AFTER the GO it may already
-#: be moving: on a fast arm that shifts the command's clock, and a hold cut 0.25 s short reads
-#: "settled".
+STALL_CMD_RAD = 0.08
+STALL_MEAS_RAD = 0.02
+STALL_GAP_RAD = 0.10
+STALL_REVERSAL = 1.3
 REST_WINDOW_S = 0.3
 REST_MIN_SAMPLES = 3
 REST_STILL_RAD = ONSET_RAD / 2
-#: the SETTLED landing: where the arm came to rest in a held pose, read over the last
-#: SETTLE_WINDOW_S of the hold. PRIORS, not tuned on robot data (a real held reach with a
-#: record_dir gives the data to tune them). The arm is still when every arm joint's range
-#: over the window stays under SETTLE_RANGE_RAD (head_calib's still gate, capture.py) and the
-#: anchor point's span under SETTLE_SPAN_M, over at least SETTLE_MIN_SAMPLES samples (both lanes
-#: sample at 20 Hz: 5-6 in the window).
 SETTLE_WINDOW_S = 0.3
 SETTLE_RANGE_RAD = 0.01
 SETTLE_SPAN_M = 0.003
 SETTLE_MIN_SAMPLES = 4
-#: the samples must reach to within this of the hold's end: a wire that stopped earlier leaves the
-#: end of the hold unobserved, and an earlier stretch is no reading of it (a wire cut 2.4 s before
-#: the end would read "settled" off the stretch before the cut)
 SETTLE_COVER_S = 0.15
-HOLD_EQ_RAD = 1e-3  # consecutive rows this close are one held pose
-#: after the last row the drive keeps streaming it this long (drive_server.py UB_TAIL_S), then goes
-#: silent and SONIC relaxes the arms a second later — the only hold a motion without hold_s gets
+HOLD_EQ_RAD = 1e-3
 DRIVE_TAIL_S = 0.4
 
 
@@ -1616,7 +1503,7 @@ def _stall(t_rel: np.ndarray, Qm: np.ndarray, Qc: np.ndarray) -> dict | None:
         k = int(cmd_move.argmax())
         cmd_path = float(np.abs(np.diff(Qc[i : j + 1, k])).sum())
         if cmd_path > STALL_REVERSAL * cmd_move[k]:
-            continue  # the command swings back within the window: a peak, not a stall
+            continue
         meas_move = abs(float(Qm[j, k] - Qm[i, k]))
         gap = abs(float(Qm[j, k] - Qc[j, k]))
         if (
@@ -1700,11 +1587,11 @@ def timeline(traj: dict, S: np.ndarray, T: np.ndarray, t_from: float | None = No
     dc = np.abs(Qs[:, sel] - Qs[0, sel]).max(axis=1)
     jc = np.nonzero(dc > ONSET_RAD)[0]
     t_thr = float(ts[jc[0]]) if jc.size else 0.0
-    t0 = float(T[i_on]) - t_thr  # the command's t = 0 on T's clock
+    t0 = float(T[i_on]) - t_thr
     t_rel = T - t0
     Qc = _cmd_at(t_cmd, Q, t_rel)
     err = np.abs(S - Qc)
-    err[t_rel < 0] = 0.0  # before the command started nothing is owed
+    err[t_rel < 0] = 0.0
     ei, ej = np.unravel_index(int(err.argmax()), err.shape)
     return {
         "t": [round(float(v), 3) for v in t_rel],
@@ -1765,9 +1652,7 @@ def _settled(traj: dict, tl: dict, model_xml, anchor: str = "grip", frame: str =
         if s[3] - s[2] >= SETTLE_WINDOW_S - 1e-9 and float(np.abs(Q[s[0]] - Q[0]).max()) > ONSET_RAD
     ]
     if not held_runs:
-        return None  # nothing held long enough to read (a wave's 0.2 s holds, a shake)
-    # the LAST one: a reach's goal hold (with back=True too), a gesture's apex, the last adjust of a
-    # staged grasp — the pose the motion was for
+        return None
     i0, i1, lo, hi = held_runs[-1]
     held = Q[i0]
     sides = [
@@ -1776,21 +1661,18 @@ def _settled(traj: dict, tl: dict, model_xml, anchor: str = "grip", frame: str =
         if float(np.abs(held[_arm_cols(s)] - Q[0][_arm_cols(s)]).max()) > ONSET_RAD
     ]
     if not sides:
-        return None  # only the waist holds a pose: no gripper to read
+        return None
     key = "pos" if anchor == "wrist" else anchor
     t_rel = np.asarray(tl["t"], dtype=float)
     Qm = np.asarray(tl["q_meas"], dtype=float)
     mc = _scratch(_load(model_xml))
     cmd = _hand_frames(mc, held, frame, raw=True)
-    # the LAST SETTLE_WINDOW_S of the hold that was sampled: the most settled pose before the
-    # command moves on. The onset alignment absorbs the arm's lag, and SONIC keeps the last target
-    # for 1 s after the drive falls silent, so the window is still under command.
     end = min(hi, float(t_rel[-1]))
-    gap = hi - float(t_rel[-1])  # > 0: the samples stop before the hold does
+    gap = hi - float(t_rel[-1])
     covered = gap <= SETTLE_COVER_S
     a = max(lo, end - SETTLE_WINDOW_S)
-    seg = np.nonzero((t_rel >= lo - 1e-9) & (t_rel <= end + 1e-9))[0]  # the sampled hold
-    win = seg[t_rel[seg] >= a - 1e-9]  # its last SETTLE_WINDOW_S
+    seg = np.nonzero((t_rel >= lo - 1e-9) & (t_rel <= end + 1e-9))[0]
+    win = seg[t_rel[seg] >= a - 1e-9]
     n = int(win.size)
     hands = {int(k): _hand_frames(mc, Qm[k], frame, raw=True) for k in seg}
     out_sides: dict[str, dict] = {}
@@ -1815,14 +1697,10 @@ def _settled(traj: dict, tl: dict, model_xml, anchor: str = "grip", frame: str =
         pts = np.array([hands[int(k)][side][key] for k in win])
         jr = float(np.ptp(Qm[win][:, _arm_cols(side)], axis=0).max())
         span = float(np.linalg.norm(np.ptp(pts, axis=0)))
-        # the settled pose: the per-joint median of the window; in torso_link only its arm joints
-        # matter, so neither the measured waist nor the keyframe pelvis enters
         meas = _hand_frames(mc, np.median(Qm[win], axis=0), frame, raw=True)[side]
         e = meas[key] - cmd[side][key]
         dR = cmd[side]["R"].T @ meas["R"]
         rot = math.degrees(math.acos(max(-1.0, min(1.0, (float(np.trace(dR)) - 1.0) / 2.0))))
-        # when it came to rest: the first time in the hold after which every sample's anchor point
-        # stays within SETTLE_SPAN_M of the settled point
         far = [
             i
             for i, k in enumerate(seg)
@@ -1831,7 +1709,7 @@ def _settled(traj: dict, tl: dict, model_xml, anchor: str = "grip", frame: str =
         if not far:
             settle = 0.0
         elif far[-1] == len(seg) - 1:
-            settle = None  # still away at the last sample
+            settle = None
         else:
             settle = float(t_rel[seg[far[-1] + 1]]) - lo
         still = (
@@ -1851,7 +1729,6 @@ def _settled(traj: dict, tl: dict, model_xml, anchor: str = "grip", frame: str =
         )
         if not still:
             if not covered:
-                # the numbers above are of an earlier stretch: kept, but never called settled
                 rec["why"] = (
                     f"telemetry ended {gap:.2f} s before the hold did: the end of the "
                     "hold was not observed"
@@ -1880,7 +1757,6 @@ def _settled_text(ok: bool, frame: str, anchor: str, sides: dict) -> str:
     hint = ""
     for side, r in sides.items():
         if r["settled"]:
-            # rounded, then + 0.0: a sub-0.05 mm component prints 0.0, never -0.0
             ex, ey, ez = (round(1000.0 * v, 1) + 0.0 for v in r["err_m"])
             when = (
                 f"still {r['settle_s']:.2f} s after it stopped"
@@ -1968,7 +1844,7 @@ def play_record(
         why, n = None, int(S.shape[0])
         if t_from is not None and T is not None:
             why = rest_at_go(traj, S, T, float(t_from))[1]
-            n = int((T >= float(t_from)).sum())  # the play's, as landing_report counts them
+            n = int((T >= float(t_from)).sum())
         return {
             "note": (
                 f"no onset: {why}"
@@ -2090,7 +1966,6 @@ def landing_report(
                 f"; followed the command throughout (largest lag {tl['tracking_err_max_rad']:.2f} "
                 f"rad on {tl['tracking_err_joint']} at {tl['tracking_err_at_s']:.1f} s)"
             )
-        # the apex above is a peak; the settled grip is what a grasp gets
         if completed:
             settled = _settled(traj, tl, model_xml, "grip", "torso")
             out["settled"] = settled

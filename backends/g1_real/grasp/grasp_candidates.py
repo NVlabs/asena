@@ -84,44 +84,22 @@ __all__ = [
     "wrist_frame",
 ]
 
-GRIP_M = yg.GRIP_M  # the solver's grip point, from the wrist origin along the fingers
-TIP_REAL_M = yg.FINGER_X[1]  # 0.222: the real finger ends
-PAD_GAP_M = 2.0 * yg.PAD_Y_OPEN  # 0.093 between the pads, fully open
+GRIP_M = yg.GRIP_M
+TIP_REAL_M = yg.FINGER_X[1]
+PAD_GAP_M = 2.0 * yg.PAD_Y_OPEN
 
-#: the real finger end stops this far short of
-#: the desk's face when the jaws straddle the desk's top (one above it, one in front of the face)
 SHORT_M = 0.012
-#: no part of the open real gripper nearer the desk solid than this at the grasp pose. Below
-#: SHORT_M because a finger turned about the vertical brings one corner of its 20 mm width nearer
-#: the face: 8.6 mm at 20 degrees
 DESK_CLEAR_M = 0.006
-#: a top-down pinch stops the finger ends this far above the desk's top
 TIP_CLEAR_M = 0.008
-#: the object must reach at least this far into the pads from the finger ends
 MIN_HOLD_M = 0.010
-#: how deep the desk counts as solid under its top (legs, drawers, the unknown): a jaw is never
-#: sent under the desk. The scene box that the platform validates against is 4 cm deep.
 DESK_SOLID_M = 0.30
 SCENE_DESK_THICKNESS_M = 0.04
-#: of a long object, the pads must reach at least this far in from its end. Its last centimetre
-#: is not the object when it is a wrapper's sealed end: a snack bar measured
-#: 124-134 mm in its wrapper for a body of 113 (about 10 mm of seal at each end), and the fetch
-#: notes say "a thin seal reads as EMPTY". 10 mm of seal + 15 mm of body under a 20 mm pad.
-#: GraspGenX knows no seal and proposes pinches of the very end (on one look, its best-roomed
-#: candidate held the bar's last 23 mm). A hand-made pinch reached 35 mm in.
 END_MARGIN_M = 0.025
-#: an end must hang this far over the edge for a pinch of it
 MIN_OVERHANG_M = 0.03
-#: each pad's spare room either side of the object, below which a candidate is not offered (the
-#: hand lands 1-2 cm from its command)
 JAW_SPARE_M = 0.004
-#: an object at least this tall "stands up" (points.TALL_M); in-plane length / width below
-#: ROUND_ELONGATION is "round"
 TALL_M = 0.04
-ROUND_ELONGATION = 1.5  # a round can seen from one side reads 1.35 (65 x 48 mm)
-#: scene points this far above the desk's top are things standing on it (points.UNDER_BAND_M)
+ROUND_ELONGATION = 1.5
 NEIGHBOUR_ABOVE_M = 0.015
-#: ...but a neighbour is a connected set of points above this (the stereo's desk ripples)
 NEIGHBOUR_TOP_M = 0.03
 EDGE_YAWS_DEG = (0.0, 10.0, 20.0, 30.0, 45.0, 60.0, 75.0, 90.0, -10.0, -20.0)
 SIDE_THETAS_DEG = (0.0, 20.0, 40.0, 60.0, 80.0, 100.0, -20.0, -40.0)
@@ -144,9 +122,6 @@ def _unit(v) -> np.ndarray:
     return v / n
 
 
-# ──────────── the desk ────────────
-
-
 class Desk:
     """The surface the object rests on, in torso_link: the plane (n up, c a point of it) and its
     near edge, the line x = ke * y + be on the plane.
@@ -166,7 +141,7 @@ class Desk:
         self.c = np.asarray(c, dtype=np.float64).reshape(3)
         self.ke, self.be = float(edge_fit[0]), float(edge_fit[1])
         n = self.n
-        self.e = _unit([self.ke, 1.0, -(self.ke * n[0] + n[1]) / n[2]])  # along the line itself
+        self.e = _unit([self.ke, 1.0, -(self.ke * n[0] + n[1]) / n[2]])
         a = np.cross(self.e, self.n)
         self.a = a / np.linalg.norm(a)
         self.source = source
@@ -350,7 +325,7 @@ def find_desk_edge(
         row = cv2.remap(
             gray, px[:, 0].reshape(-1, 1), px[:, 1].reshape(-1, 1), cv2.INTER_LINEAR
         ).ravel()
-        g = row[6:] - row[:-6]  # the step over 6 mm, centred on s[3:-3]
+        g = row[6:] - row[:-6]
         i = int(np.argmax(np.abs(g)))
         if abs(g[i]) < 18.0:
             continue
@@ -415,9 +390,6 @@ def silhouette_width(mask, point, K, dist, T_torso_cam, up) -> float | None:
     view = _unit(point - origin)
     hits = [origin + r * (float((point - origin) @ view) / float(r @ view)) for r in rays]
     return float(np.linalg.norm(hits[0] - hits[1]))
-
-
-# ──────────── the real gripper against the desk ────────────
 
 
 def wrist_frame(grip, fingers, jaw) -> tuple[np.ndarray, np.ndarray]:
@@ -790,9 +762,9 @@ def screen(
                 continue
             Tb = yg.retreated(grasps[i], back)
             if not holds(Tb) or (back > 0 and not object_clear(Tb, points)[0]):
-                break  # further back holds even less
+                break
             if back > 0 and not neighbours_free(Tb, neighbours)[0]:
-                continue  # pulled back into a neighbour: not this far
+                continue
             if best is None or d > best[1]:
                 best = (float(back), d)
             if d >= short_m:
@@ -821,9 +793,6 @@ def screen(
     out = diversify(out)[: max(1, int(max_candidates))]
     funnel["kept"] = len(out)
     return out, funnel
-
-
-# ──────────── GraspGenX: the file protocol and the server ────────────
 
 
 def graspgenx_settings(env=None) -> dict:
@@ -1007,7 +976,7 @@ def propose_graspgenx(
         meta = {"mode": "server", "server": s["server"], "seconds": time.time() - t0}
         work = Path(work_dir)
         work.mkdir(parents=True, exist_ok=True)
-        with open(work / "ggx_grasps.npz", "wb") as f:  # what it answered, as the worker writes it
+        with open(work / "ggx_grasps.npz", "wb") as f:
             reply = json.dumps({"protocol": PROTOCOL, "gripper": "sweep volume", **meta})
             np.savez(f, grasps=grasps, scores=scores, tags=np.asarray(tags), reply=reply)
         return {"grasps": grasps, "scores": scores, "tags": tags, "meta": meta}
@@ -1066,9 +1035,6 @@ def propose_graspgenx(
     return {"grasps": grasps, "scores": scores, "tags": tags, "meta": {**meta, **reply}}
 
 
-# ──────────── the geometric fallback ────────────
-
-
 def classify(obj: dict) -> dict:
     """What kind of thing this is for the fallback generator, from mask_to_points' result:
     {tall (it stands at least TALL_M high), round (length / width under ROUND_ELONGATION),
@@ -1100,7 +1066,7 @@ def overhang(obj: dict, desk: Desk) -> dict:
     desk), E0 (where the object's centre line, at desk level, crosses the edge; None when the long
     axis runs along the edge), square (cos of the angle between the long axis and `a`)}."""
     H = classify(obj)["height_m"]
-    ax = _unit(obj["axes"][0])  # the long axis, pointing back at the robot
+    ax = _unit(obj["axes"][0])
     near_d = np.asarray(obj["near_end"], dtype=np.float64) - desk.n * H
     over = -float(desk.depth(near_d))
     den = float((-ax) @ desk.a)
@@ -1142,12 +1108,7 @@ def edge_pinches(obj: dict, desk: Desk, *, short_m: float = SHORT_M, yaws_deg=ED
     for yaw in yaws:
         c_, s_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
         f = c_ * a + s_ * e
-        cov = E0 - a * (over / 2) + n * (H / 2)  # the middle of the overhanging part
-        # the REAL finger end short_m before the desk's face: its middle up to 30 degrees (as
-        # the robot played it), its nearer CORNER past that (the finger is
-        # 20 mm wide, and turned it brings a corner 10 mm * sin(yaw) nearer the face) — and never
-        # more than 15 mm past the object: fingers turned along the edge never reach the face,
-        # and the object must stay in the pads, not at their root
+        cov = E0 - a * (over / 2) + n * (H / 2)
         corner = 0.0 if abs(yaw) <= 30.0 else yg.FINGER_WIDTH / 2 * abs(s_)
         across = (abs(float(f @ ax)) * over + abs(float(f @ sh)) * info["width_m"]) / 2
         reach = min((over / 2 - short_m - corner) / max(c_, 1e-6), across + 0.015)
@@ -1158,8 +1119,6 @@ def edge_pinches(obj: dict, desk: Desk, *, short_m: float = SHORT_M, yaws_deg=ED
                 n,
                 kind="edge_pinch",
                 label=f"edge pinch, jaws vertical, fingers {yaw:+.0f} deg",
-                # a prior, not a model's score: the robot played this pinch
-                # at 20, 30 and 35 degrees; further round nobody has
                 score=0.90 if abs(yaw) <= 30.0 else 0.80,
                 source="geometric",
                 yaw_deg=yaw,
@@ -1204,7 +1163,7 @@ def top_down_pinches(
             grip = base + n * (H / 2)
             where = "past the edge"
         else:
-            continue  # the fingers would come down on the desk's edge
+            continue
         out.append(
             candidate(
                 grip,
@@ -1221,15 +1180,9 @@ def top_down_pinches(
     return out, "" if out else "no station clears the desk's edge"
 
 
-#: tilted front pinches (on a recorded look, the one family that kept the wrist off its limits
-#: from where the robot stood, and the one that reached the bar's middle): the fingers this far from
-#: straight down, turned this far about the support's normal from square to its edge, at these
-#: stations along the object (fractions of its length from the middle, positive toward the robot)
 TILT_DEG = (20.0, 30.0, 40.0, 50.0, 60.0, 70.0)
 TILT_YAWS_DEG = (-45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0, 60.0)
 TILT_STATIONS = (0.25, 0.15, 0.0, -0.1)
-#: kept above DESK_CLEAR_M: the poster re-checks the grasp pose on the live joints, and a waist
-#: 0.004 rad off the look's took a 7 mm plan under 6 mm
 TILT_SPARE_M = 0.004
 
 
@@ -1305,9 +1258,6 @@ def tilted_front_pinches(
     return out, "" if out else "no tilt keeps the gripper off the desk"
 
 
-#: the side pinches' heights as fractions of the object's height: mid height, and higher — at a
-#: counter, a mid-height pinch of a 10 cm can left the real finger envelope 10 mm above
-#: the counter in the plan and 2 mm on the live joints; 0.7 buys ~2 cm of desk room
 SIDE_PINCH_HEIGHTS = (0.5, 0.7)
 
 
@@ -1412,9 +1362,6 @@ def geometric_candidates(
     return cands, notes
 
 
-# ──────────── the stages' geometry ────────────
-
-
 def _jaws_vertical(cand: dict, desk: Desk) -> bool:
     return abs(float(cand["jaw"] @ desk.n)) > math.cos(math.radians(25.0))
 
@@ -1452,8 +1399,6 @@ def approach_offsets(cand: dict, desk: Desk, side: str = "right") -> dict:
             for s, b in combos:
                 words = f"{s * 100:.0f} cm {word} out of the open jaws, {b * 100:.0f} cm back"
                 sideways.append((words + " along the fingers", zd * s - f * b))
-    # never deeper along the fingers than the grasp itself: the gripper's base would sweep
-    # through the object on the way in
     sideways = [(w, d) for w, d in sideways if float(d @ f) <= 1e-9]
     return {"back": back, "sideways": sideways}
 
@@ -1466,8 +1411,6 @@ def lift_offsets(cand: dict, desk: Desk, side: str = "right") -> list:
     own = -desk.e if side == "right" else desk.e
     edge = [(0.05, 0.08, 0.0), (0.04, 0.08, 0.0), (0.06, 0.04, 0.0), (0.06, 0.0, 0.0)]
     other = [(0.06, 0.0, 0.0), (0.05, 0.04, 0.0), (0.08, 0.0, 0.0), (0.04, 0.0, 0.0)]
-    # last: away from the counter, then up — for a thing
-    # standing on the arm's own side, where every lift above goes
     retreat = [(0.06, 0.0, 0.08), (0.05, 0.0, 0.05)]
     out = []
     for dz, r, back in (edge if _jaws_vertical(cand, desk) else other) + retreat:
@@ -1523,8 +1466,6 @@ def sweep_hits(wrist_poses, points) -> np.ndarray:
     return c["in_fingers"] + c["in_body"]
 
 
-#: a cloud belongs to its object when at least this share of its points lies within
-#: OBJECT_FIT_M of the object's primitive (measured: 100 % within 5 mm on the recorded looks)
 OBJECT_FIT_SHARE = 0.5
 OBJECT_FIT_M = 0.02
 
@@ -1611,7 +1552,7 @@ def held_primitive(obj: dict, cand: dict | None = None, jaw=None, wrist=None) ->
     else:
         Rw, pw = wrist_frame(cand["grip"], cand["fingers"], cand["jaw"] if jaw is None else jaw)
     A = np.asarray(obj["axes"], dtype=np.float64)
-    A = np.stack([_unit(A[0]), _unit(A[1]), _unit(A[2])], axis=1)  # columns in torso
+    A = np.stack([_unit(A[0]), _unit(A[1]), _unit(A[2])], axis=1)
     if np.linalg.det(A) < 0:
         A[:, 1] = -A[:, 1]
     base = upright_base(obj) if info["tall"] else np.asarray(obj["base_centre"], dtype=np.float64)

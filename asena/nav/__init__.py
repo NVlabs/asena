@@ -1,10 +1,8 @@
 """`asena.nav` — the G1 local planner. Self-contained, numpy-only.
 
 DESIGNED TO BE EXTRACTED. Nothing here imports from outside this package, and
-the only third-party dependency is numpy — enforced by
-tests/test_nav_boundary.py rather than hoped for. Lifting the directory out as
-a standalone `g1_planner` distribution is a move and a pyproject, not a
-refactor, and that stays true only while the test does.
+the only third-party dependency is numpy. Lifting the directory out as a
+standalone `g1_planner` distribution is a move and a pyproject, not a refactor.
 
 Why that matters: no one has released a dependency-free local planner for the
 G1's built-in Mid-360 (docs/G1_PLANNER.md). Everything comparable
@@ -52,18 +50,13 @@ from asena.nav.planner.nav_fsm import NavFSM, Situation
 from asena.nav.planner.repair import repair_trajectory
 
 __all__ = [
-    # planning
     "plan_to_goal", "PlanResult", "repair_trajectory",
     "smooth_path", "bspline", "max_turn_deg",
-    # mapping
     "LocalTerrainMap", "OccupancyGrid", "build_occupancy", "check_path",
     "GridVerdict", "FREE", "OCCUPIED", "UNKNOWN",
-    # safety
     "guard_step", "GuardState", "GuardVerdict", "NavFSM", "Situation",
     "AGENT_RADIUS_M", "SELF_RADIUS_M", "signed_clearance",
-    # frames
     "Framed", "FrameError", "LIDAR", "BODY", "ANCHOR", "WORLD",
-    # trajectory geometry
     "Delta", "Pose2D", "compose", "deltas_from_poses", "integrate",
     "parse_deltas", "path_length", "wrap_angle",
 ]

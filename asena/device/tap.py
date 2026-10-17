@@ -43,21 +43,14 @@ import threading
 import time
 from collections import deque
 
-#: topics kept per wire; anything else on the wire is ignored
-LIDAR_TOPICS = (b"lidar", b"slam_pose", b"slam_scan")  # no imu: the SLAM lane relays none
+LIDAR_TOPICS = (b"lidar", b"slam_pose", b"slam_scan")
 BODY_TOPICS = (b"state",)
-CAMERA_TOPICS = (b"rgb360",)  # the equirect JPEG as published: 2880x1440 when the X5 is up
-OAK_TOPICS = (b"oak_rgb",)  # the head OAK colour wire; its oak_status is left to the deck
-OAK_DEPTH_TOPICS = (b"oak_depth",)  # the oak_stereo unit's own port
-GRIPPER_TOPICS = (b"gripper",)  # a gripper service's telemetry; keyed "gripper:<side>"
+CAMERA_TOPICS = (b"rgb360",)
+OAK_TOPICS = (b"oak_rgb",)
+OAK_DEPTH_TOPICS = (b"oak_depth",)
+GRIPPER_TOPICS = (b"gripper",)
 
-#: the topics that keep a short ring, newest frame included: 8 colour and 8 depth
-#: frames (0.8 s of colour at 10 Hz, 1.6 s of depth at 5 Hz; 8 x 2.05 MB of depth = 16 MB), and 60
-#: body samples (3 s at the drive's 20 Hz), so a frame as old as the OAK stale limit (2 s) still
-#: finds the body sample of its capture time. Every other topic keeps only its newest frame.
 HISTORY = {"oak_rgb": 8, "oak_depth": 8, "state": 60, "gripper:right": 128, "gripper:left": 128}
-#: the depth SUB's receive high-water mark, set BEFORE connect (zmq ignores it after): zmq's
-#: default of 1000 messages is 2 GB of 2 MB depth frames queued behind a stalled reader
 DEPTH_RCVHWM = 4
 
 
@@ -76,8 +69,6 @@ class WireTap:
         self.camera_wire = camera_wire or None
         self.oak_wire = oak_wire or None
         self.oak_depth_wire = oak_depth_wire or None
-        #: side -> the gripper service's telemetry PUB, a dict or (side, address) pairs (the
-        #: config's form); a side with an empty address is off
         self.gripper_wires = {str(k): v for k, v in dict(gripper_wires or {}).items() if v}
         self._lock = threading.Lock()
         self._latest: dict[str, tuple[dict, bytes, float]] = {}
@@ -85,7 +76,6 @@ class WireTap:
         self._threads: list[threading.Thread] = []
         self._stop = threading.Event()
 
-    # ---- lifecycle
     def _specs(self) -> list[tuple[str, tuple[bytes, ...], str | None, int | None]]:
         """One (address, topics, key suffix, rcvhwm) per configured wire. The suffix keys a topic
         that two wires share apart (None: the topic name alone); rcvhwm None keeps zmq's default."""
@@ -131,9 +121,9 @@ class WireTap:
         sock.setsockopt(zmq.LINGER, 0)
         sock.setsockopt(
             zmq.CONFLATE, 0
-        )  # keep the topic filter honest; we drop older frames ourselves
+        )
         if rcvhwm:
-            sock.setsockopt(zmq.RCVHWM, rcvhwm)  # before connect: zmq applies it at connect
+            sock.setsockopt(zmq.RCVHWM, rcvhwm)
         sock.connect(addr)
         try:
             while not self._stop.is_set():
@@ -141,14 +131,13 @@ class WireTap:
                     parts = sock.recv_multipart()
                 except zmq.Again:
                     continue
-                except Exception:  # noqa: BLE001 — a wire hiccup is not a reason to stop listening
+                except Exception:  # noqa: BLE001
                     time.sleep(0.2)
                     continue
                 self.offer(parts, suffix=suffix)
         finally:
             sock.close(linger=0)
 
-    # ---- data
     def offer(
         self, parts: list[bytes], now: float | None = None, suffix: str | None = None
     ) -> None:

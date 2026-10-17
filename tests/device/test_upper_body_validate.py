@@ -23,16 +23,13 @@ def _traj(rows, t_end=3.0, joints=None):
     return d
 
 
-# ---- shape and kinematic caps: pure numpy, always run
-
-
 def test_normalize_accepts_named_joint_subsets_and_holds_the_rest():
     t, Q = ub.normalize(
         _traj([[0.0, 0.0], [0.5, 0.5]], joints=["left_elbow_joint", "right_elbow_joint"])
     )
     assert Q.shape == (2, 17)
-    assert Q[1, 9] == 0.5 and Q[1, 10] == 0.5  # the elbows moved
-    assert Q[0, 3] == ub.NEUTRAL[3] and Q[1, 0] == 0.0  # shoulders/waist held at neutral
+    assert Q[1, 9] == 0.5 and Q[1, 10] == 0.5
+    assert Q[0, 3] == ub.NEUTRAL[3] and Q[1, 0] == 0.0
 
 
 @pytest.mark.parametrize(
@@ -54,13 +51,11 @@ def test_shape_errors_are_named(bad, msg):
 def test_speed_change_at_rows_is_the_abruptness_rule_not_a_sampled_acceleration(tmp_path):
     N = list(ub.NEUTRAL)
     gentle_pause = {"t": [0.0, 0.5, 1.5], "q": [N, N, N[:9] + [N[9] + 0.6, N[10]] + N[11:]]}
-    # 0.6 rad/s after a pause: a speed change of 0.6 rad/s at t=0.5 — fine
-    with pytest.raises(ub.TrajectoryError, match="cannot check"):        # passes every numpy check
+    with pytest.raises(ub.TrajectoryError, match="cannot check"):
         ub.validate(gentle_pause, model_xml=tmp_path / "absent.xml")
     jump = {"t": [0.0, 1.0], "q": [N, N[:9] + [N[9] + 2.4, N[10]] + N[11:]]}
     with pytest.raises(ub.TrajectoryError, match="too abrupt.*first and last rows"):
-        ub.validate(jump, model_xml=tmp_path / "absent.xml")             # rest -> 2.4 rad/s at t=0
-    # the verdict does not depend on where a row falls relative to any sampling grid
+        ub.validate(jump, model_xml=tmp_path / "absent.xml")
     for t1 in (0.5, 0.525, 0.55):
         gentle = {"t": [0.0, t1, t1 + 1.0], "q": [N, N, N[:9] + [N[9] + 0.6, N[10]] + N[11:]]}
         with pytest.raises(ub.TrajectoryError, match="cannot check"):
@@ -70,11 +65,10 @@ def test_speed_change_at_rows_is_the_abruptness_rule_not_a_sampled_acceleration(
 def test_row_zero_must_start_at_the_commanded_pose(tmp_path):
     N = list(ub.NEUTRAL)
     held = list(N)
-    held[9] = held[10] = 1.55                                          # arms tucked and held
+    held[9] = held[10] = 1.55
     from_neutral = {"t": [0.0, 2.0], "q": [N, N]}
     with pytest.raises(ub.TrajectoryError, match="start where the arms are.*left_elbow_joint"):
         ub.validate(from_neutral, model_xml=tmp_path / "absent.xml", q_now=held)
-    # a waist-only motion keeps the held arms, not neutral
     t, Q = ub.normalize({"joints": ["waist_yaw_joint"], "t": [0.0, 1.0], "q": [[0.0], [0.4]]},
                         q_now=held)
     assert Q[0, 9] == 1.55 and Q[1, 9] == 1.55 and Q[1, 0] == 0.4
@@ -83,7 +77,7 @@ def test_row_zero_must_start_at_the_commanded_pose(tmp_path):
 def test_speed_and_lean_caps_refuse_before_touching_the_model(tmp_path):
     fast = _traj(
         [[0.0] * 17, [0.0] * 9 + [2.0, 2.0] + [0.0] * 6], t_end=0.5
-    )  # elbows 2 rad in 0.5 s
+    )
     with pytest.raises(ub.TrajectoryError, match="too fast"):
         ub.validate(fast, model_xml=tmp_path / "absent.xml")
     lean = _traj([[0.0] * 17, [0.0, 0.0, 0.6] + [0.0] * 14], t_end=4.0)
@@ -97,8 +91,6 @@ def test_missing_model_is_a_refusal_not_a_pass(tmp_path):
         ub.validate(ok, model_xml=tmp_path / "absent.xml")
 
 
-# ---- the model-backed checks
-
 needs_model = pytest.mark.skipif(not MODEL.exists(), reason="Menagerie G1 model not fetched")
 
 
@@ -106,9 +98,8 @@ needs_model = pytest.mark.skipif(not MODEL.exists(), reason="Menagerie G1 model 
 def test_a_slow_arms_tuck_passes_and_reports():
     pytest.importorskip("mujoco")
     tucked = list(ub.NEUTRAL)
-    tucked[3] = tucked[4] = 0.35  # shoulder pitch forward
-    tucked[9] = tucked[10] = 1.55  # elbows bent (the shoulder roll stays: rolling in on a straight
-    # joint-space line drags the YAM grippers across the hips)
+    tucked[3] = tucked[4] = 0.35
+    tucked[9] = tucked[10] = 1.55
     rep = ub.validate(_traj([list(ub.NEUTRAL), tucked], t_end=2.0), model_xml=MODEL)
     assert rep["ok"] and rep["samples"] >= 40 and rep["max_vel_rad_s"] < ub.MAX_VEL_RAD_S
     assert rep["max_speed_jump_rad_s"] <= ub.MAX_VEL_JUMP_RAD_S
@@ -119,7 +110,7 @@ def test_a_slow_arms_tuck_passes_and_reports():
 def test_a_joint_limit_violation_is_named():
     pytest.importorskip("mujoco")
     over = list(ub.NEUTRAL)
-    over[9] = 3.0  # elbow far past its range
+    over[9] = 3.0
     with pytest.raises(ub.TrajectoryError, match="joint limit: left_elbow_joint"):
         ub.validate(_traj([list(ub.NEUTRAL), over], t_end=4.0), model_xml=MODEL)
 
@@ -128,7 +119,7 @@ def test_a_joint_limit_violation_is_named():
 def test_arms_swung_into_the_torso_are_a_self_collision():
     pytest.importorskip("mujoco")
     into = list(ub.NEUTRAL)
-    into[5], into[6] = -1.2, 1.2  # shoulder roll: both arms swung hard INTO the body
+    into[5], into[6] = -1.2, 1.2
     into[9] = into[10] = 1.2
     with pytest.raises(ub.TrajectoryError, match="self-collision"):
         ub.validate(_traj([list(ub.NEUTRAL), into], t_end=6.0), model_xml=MODEL)

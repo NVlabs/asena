@@ -27,9 +27,6 @@ def bnd(lay):
     return harness.Boundary.for_task(lay, REPO)
 
 
-# ---- the boundary
-
-
 def test_layout_creates_workspace_scratch_and_templates(lay):
     assert (lay.workspace / "notes.md").exists() and (lay.workspace / "skills").is_dir()
     assert lay.scratch.is_dir() and lay.transcripts.is_dir()
@@ -46,7 +43,7 @@ def test_writes_only_in_workspace_and_scratch(lay, bnd):
     assert not ok
     ok, _ = harness.decide(
         "Write", {"file_path": "relative.py"}, bnd, lay.scratch
-    )  # relative -> scratch
+    )
     assert ok
 
 
@@ -75,7 +72,7 @@ def test_a_root_swapped_for_a_symlink_mid_task_turns_every_write_off(lay, bnd, t
 
 def test_a_root_swapped_for_another_real_directory_is_refused_too(lay, bnd, tmp_path):
     lay.scratch.rename(tmp_path / "scratch.moved")
-    lay.scratch.mkdir()                                   # same path, a new inode
+    lay.scratch.mkdir()
     ok, why = harness.decide("Write", {"file_path": str(lay.scratch / "x.py")}, bnd, lay.scratch)
     assert not ok and "replaced" in why
 
@@ -97,7 +94,6 @@ def test_a_link_inside_the_workspace_cannot_carry_a_write_outside(lay, bnd, tmp_
     ok, why = harness.decide(
         "Write", {"file_path": str(lay.workspace / "skills/cfg/gate_token")}, bnd, lay.scratch)
     assert not ok and "only in your workspace" in why
-    # the untouched roots still work
     ok, _ = harness.decide("Write", {"file_path": str(lay.scratch / "ok.py")}, bnd, lay.scratch)
     assert ok
 
@@ -119,7 +115,7 @@ def test_reads_cover_refs_and_source_but_not_secrets_or_bags(lay, bnd):
     assert not ok
     ok, _ = harness.decide(
         "Grep", {"pattern": "def foo"}, bnd, lay.scratch
-    )  # bare -> cwd (scratch)
+    )
     assert ok
 
 
@@ -186,9 +182,6 @@ def test_device_tools_allowed_and_unknown_tools_refused(lay, bnd):
     assert not harness.decide("WebFetch", {"url": "http://x"}, bnd, lay.scratch)[0]
 
 
-# ---- artifacts
-
-
 def test_artifact_record_inlines_small_images_and_hashes_big_files(lay):
     png = lay.scratch / "map.png"
     png.write_bytes(b"\x89PNG" + b"\x00" * 100)
@@ -209,9 +202,6 @@ def test_artifact_record_inlines_small_images_and_hashes_big_files(lay):
         "Bash", {"command": "uv run python x.py"}, lay, lay.scratch, "task-1"
     )
     assert run["kind_of"] == "run" and run["command"].startswith("uv run")
-
-
-# ---- the verdict
 
 
 def test_verdict_matches_only_this_task_and_known_values():
@@ -240,9 +230,6 @@ def test_verdict_matches_only_this_task_and_known_values():
     )
 
 
-# ---- the per-action denial reason, deck -> facade -> device tool
-
-
 def test_facade_stores_the_human_reason_on_a_denial():
     sys.path.insert(0, str(REPO / "backends/g1_mujoco"))
     nav_facade = importlib.import_module("nav_facade")
@@ -262,7 +249,7 @@ def test_facade_stores_the_human_reason_on_a_denial():
     )
     f._pixel_proposal = {"state": "proposed", "t": 1001.0}
     f.dispatch("pixel_proposal_respond", {"decision": "deny", "denied_by": "deck_human"})
-    assert "deny_reason" not in f._pixel_proposal  # a bare denial stays bare
+    assert "deny_reason" not in f._pixel_proposal
 
 
 @pytest.mark.asyncio
@@ -298,9 +285,6 @@ async def test_goto_returns_the_human_reason_verbatim():
     assert resolved and resolved[0]["verdict"] == "denied" and "too close" in resolved[0]["reason"]
 
 
-# ---- the jail wrapper
-
-
 def test_jail_command_runs_bash_as_the_jailed_user_with_the_lane_environment(tmp_path):
     w = harness.jail_command(
         "python map.py --out fig.png",
@@ -312,7 +296,6 @@ def test_jail_command_runs_bash_as_the_jailed_user_with_the_lane_environment(tmp
         "task-1",
         REPO,
     )
-    # sudo runs exactly the seccomp wrapper, which execs bash with the filter attached
     assert w.startswith(f"sudo -n -u asena-agent -g asena {harness.JAIL_EXEC} -lc ")
     inner = w.split(f"{harness.JAIL_EXEC} -lc ", 1)[1]
     for frag in (
@@ -326,7 +309,6 @@ def test_jail_command_runs_bash_as_the_jailed_user_with_the_lane_environment(tmp
         "python map.py --out fig.png",
     ):
         assert frag in inner, frag
-    # the whole inner script is one quoted argument: a command with quotes survives
     w2 = harness.jail_command("echo 'a b' && ls", "u", "g", tmp_path, tmp_path)
     assert w2.count(f"{harness.JAIL_EXEC} -lc ") == 1 and "a b" in w2
 

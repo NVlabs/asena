@@ -36,7 +36,7 @@ def read(bag: str):
                 rec = next(gen)
             except StopIteration:
                 break
-            except Exception:  # noqa: BLE001 — an unfinalised bag ends with EndOfFile
+            except Exception:  # noqa: BLE001
                 break
             if isinstance(rec, Channel):
                 chans[rec.id] = rec.topic
@@ -97,7 +97,6 @@ def jobs_between(drive, t0, t1):
 
 def main(bag: str) -> int:
     events, props, drive, poses = read(bag)
-    # goto cards: the tool_call events of goto with their proposal outcomes
     gotos = [
         (t, e)
         for t, e in events
@@ -122,8 +121,6 @@ def main(bag: str) -> int:
         walk = sum(e_ - s for ty, _, s, e_ in jobs if ty == "follow_path")
         turn = sum(e_ - s for ty, _, s, e_ in jobs if ty == "move_delta")
         idle = max(0.0, (t_last - t_first) - walk - turn)
-        # the harness clips tool_input to 400/800 chars before the facade's own clip: a long
-        # goto(summary=...) arrives as an unterminated JSON string
         try:
             inp = json.loads(e["input"]) if isinstance(e.get("input"), str) else {}
             gx, gy = float(inp.get("x", 0)), float(inp.get("y", 0))
@@ -132,7 +129,6 @@ def main(bag: str) -> int:
         sx, sy = pose_at(poses, t_go)
         straight = math.hypot(gx - sx, gy - sy)
         walked = path_len(poses, t_go, t_done)
-        # the agent's thinking since the previous result: tool calls by name
         span0 = prev_done if prev_done is not None else t_call - 1
         calls = Counter()
         for t, ev in events:

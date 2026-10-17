@@ -20,10 +20,10 @@ sys.path.insert(0, str(REPO / "backends/g1_real/sonic"))
 sys.path.insert(0, str(REPO / "backends/g1_real/grippers"))
 pytest.importorskip("zmq")
 
-import test_drive_keep_window as kw  # noqa: E402  the drive, the clock, the fake SONIC
+import test_drive_keep_window as kw  # noqa: E402
 
 ds_fixture = kw.ds
-_arm_state = kw._arm_state  # autouse: the measured joints and the module state, per test
+_arm_state = kw._arm_state
 
 
 @pytest.fixture(scope="module")
@@ -38,7 +38,7 @@ def _ub_of(frame_bytes, ds):
     wire = sys.modules.get("wire") or __import__("wire")
     try:
         msg = wire.decode_planner_frame(frame_bytes)
-    except AttributeError:  # no decoder on this build: read what the drive last sent
+    except AttributeError:
         return list(ds.UB_SENT["pose"]) if ds.UB_SENT["pose"] else None
     return msg.get("upper_body")
 
@@ -63,17 +63,13 @@ def _max_rate(seen, dt):
     return worst
 
 
-# ---------- the rows ----------
-
-
 def test_the_way_home_ends_on_sonic_idle_eased_and_within_the_rate(ds):
     start = list(ds.SONIC_IDLE_UB)
-    start[4] -= 1.0  # the right shoulder pitched 1 rad forward
+    start[4] -= 1.0
     rows = ds.recover_rows(start)
     assert rows[0][1:] == pytest.approx(start) and rows[-1][1:] == pytest.approx(ds.SONIC_IDLE_UB)
     t = [r[0] for r in rows]
     assert t == sorted(t) and t[-1] >= ds.UB_RECOVER_MIN_S
-    # the cosine: slow at both ends, fastest in the middle, never past the rate
     speeds = [abs(b[5] - a[5]) / (b[0] - a[0]) for a, b in zip(rows, rows[1:])]
     assert speeds[0] < speeds[len(speeds) // 2] and speeds[-1] < speeds[len(speeds) // 2]
     assert max(speeds) <= ds.UB_RECOVER_RATE_RAD_S * 1.001
@@ -101,9 +97,6 @@ def test_sonic_idle_is_the_measured_constant():
     assert drive_server.SONIC_IDLE_UB == tuple(round(v, 3) for v in ub.SONIC_IDLE)
 
 
-# ---------- the executor ----------
-
-
 def test_an_arm_job_that_ends_without_a_hold_streams_home_then_goes_silent(ds, monkeypatch):
     clock = kw.Clock(ds, monkeypatch)
     s = kw._server(ds)
@@ -111,14 +104,14 @@ def test_an_arm_job_that_ends_without_a_hold_streams_home_then_goes_silent(ds, m
     s.job = job
     clock.run_until(s, lambda: s.job is not job)
     assert s.job is not None and s.job.recover and s.job.tag == "recover:after reach"
-    assert s.last_result is job.result  # the motion's own result stays the drive's word
+    assert s.last_result is job.result
     silenced = s.link.silenced
     seen = _drive_home(ds, clock, s)
     assert s.job is None and seen
     assert seen[-1] == pytest.approx(list(ds.SONIC_IDLE_UB), abs=1e-6)
     assert _max_rate(seen, kw.TICK) <= ds.UB_RECOVER_RATE_RAD_S * 1.05
     clock.step(s)
-    assert s.link.silenced > silenced  # only now silent: SONIC's idle is where the arms are
+    assert s.link.silenced > silenced
 
 
 def test_a_held_job_parks_and_does_not_go_home(ds, monkeypatch):
@@ -157,7 +150,7 @@ def test_halt_stop_and_release_go_home_gently(ds, monkeypatch, how):
     assert job.cancelled
     rec = s.job
     assert rec is not None and rec.recover and rec.tag.startswith("recover:")
-    assert rec.rows[0][1:] == pytest.approx(job._last)  # from where the arms were held
+    assert rec.rows[0][1:] == pytest.approx(job._last)
     seen = _drive_home(ds, clock, s)
     assert seen and seen[-1] == pytest.approx(list(ds.SONIC_IDLE_UB), abs=1e-6)
     assert _max_rate(seen, kw.TICK) <= ds.UB_RECOVER_RATE_RAD_S * 1.05
@@ -167,16 +160,16 @@ def test_the_deadman_spares_the_way_home_and_starts_one_for_an_arm_it_drops(ds, 
     clock = kw.Clock(ds, monkeypatch)
     s = kw._server(ds)
     job = kw._keeping(ds, clock, s, keep_s=10.0)
-    s.last_request_t = clock.t - 60.0  # the client went quiet a minute ago
+    s.last_request_t = clock.t - 60.0
     clock.t += kw.TICK
     kw._one_executor_tick(s, monkeypatch)
     assert job.cancelled and s.job is not None and s.job.recover
     s.last_request_t = clock.t - 60.0
-    assert s._heartbeat_lost(clock.t) is False  # the way home outlives a silent client
+    assert s._heartbeat_lost(clock.t) is False
     for _ in range(200):
         if s.job is None:
             break
-        clock.t += kw.TICK  # no client poll: the deadman stays tripped
+        clock.t += kw.TICK
         kw._one_executor_tick(s, monkeypatch)
     assert s.job is None
 
@@ -186,13 +179,13 @@ def test_the_battery_floor_turns_an_arm_job_into_the_way_home(ds, monkeypatch):
     s = kw._server(ds)
     job = kw._keeping(ds, clock, s, keep_s=10.0)
     s.odom = kw.Odom(soc=19)
-    s._floor_check_t = -math.inf  # sample the floor on this tick
+    s._floor_check_t = -math.inf
     clock.step(s)
     assert s._battery_floor and job.cancelled
     assert s.job is not None and s.job.recover
     assert s.last_result == {"status": "stopped", "reason": "battery floor"}
     s._floor_check_t = -math.inf
-    clock.step(s)  # the floor stays tripped: the way home runs on
+    clock.step(s)
     assert s.job is not None and s.job.recover
 
 

@@ -45,13 +45,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import harness  # noqa: E402
-import run_agent  # noqa: E402  (Tee, post_note, VerdictListener, build_preamble, _commit_workspace)
+import run_agent  # noqa: E402
 
 RUNTIME = "codex"
-#: Appended to the brief for this runtime only. Without it the model can call upper_body from
-#: inside an exec/JS cell to coordinate a watcher: the motion becomes a background cell that hands
-#: control back after 30 s, and the model spends minutes narrating "still awaiting approval" and
-#: polling. The Claude lane blocks on the same call.
 CODEX_TOOL_DISCIPLINE = """
 
 ## Tool discipline on this runtime (Codex)
@@ -69,8 +65,6 @@ CODEX_TOOL_DISCIPLINE = """
 """
 DEFAULT_MODEL = "gpt-6-astra"
 DEFAULT_EFFORT = "xhigh"
-#: the device tools the reflection must not reach; enforced by the device server's phase, listed
-#: here only so the transcript can flag a call that slipped through
 MOTION_TOOLS = tuple(n.replace("mcp__device__", "") for n in run_agent.MOTION_TOOLS)
 
 
@@ -104,20 +98,10 @@ def config_flags(model: str, effort: str, device_url: str, extra: dict | None = 
         "model": json.dumps(model),
         "model_reasoning_effort": json.dumps(effort),
         "mcp_servers.device.url": json.dumps(f"{device_url.rstrip('/')}/mcp/"),
-        # a motion tool blocks until the person answers the card and the walk ends — many minutes;
-        # the runtime's per-call timeout must not cut that (a cut call leaves the agent narrating
-        # "still awaiting approval" and polling state() while its own upper_body call is pending)
         "mcp_servers.device.tool_timeout_sec": "1800",
         "mcp_servers.device.startup_timeout_sec": "30",
-        # the device tools are DIRECT tool calls only — hidden from the exec/JS code cells, where
-        # the model can wrap a motion in a background cell and poll it; a direct call blocks
-        # until the motion ends, exactly as it does on the Claude lane
         "mcp_servers.device.omit_tools_from": '["code_mode"]',
         "notify": "[]",
-        # parity with the Claude lane (disallowed WebFetch/WebSearch, no plugins): the hosted web
-        # search runs on the API side where the jail cannot see it, so it is switched off here;
-        # the plugin marketplace can pull a remote plugin (a "workspace-agents" one, say) into
-        # the jail — nothing the lane asks for
         "web_search": json.dumps("disabled"),
         "features.web_search_request": "false",
         "features.plugins": "false",
@@ -151,19 +135,16 @@ def jail_argv(
     env = f"umask 002; export HOME=/home/{user} CODEX_HOME={shlex.quote(codex_home)} TMPDIR={tmp}"
     if task_id:
         env += (
-            f" ASENA_AGENT_TASK={shlex.quote(task_id)}"  # the agent's skills read it (harness.py)
+            f" ASENA_AGENT_TASK={shlex.quote(task_id)}"
         )
     path_dirs = []
     if python_bin and "/" in python_bin:
-        # the runtime venv first, so the agent's `python` is the one with numpy, PIL, mujoco and the
-        # asena package — what the preamble promises and what the Claude lane's jailed Bash gets
         path_dirs.append(str(Path(python_bin).parent))
     if "/" in codex_bin:
-        path_dirs.append(str(Path(codex_bin).parent))  # an npm wrapper finds its `node` beside it
+        path_dirs.append(str(Path(codex_bin).parent))
     if path_dirs:
         env += " PATH=" + ":".join(shlex.quote(d) for d in path_dirs) + ':"$PATH"'
     if api_proxy:
-        # loopback (the device MCP server) must never go through the API proxy
         env += (
             f" HTTPS_PROXY={shlex.quote(api_proxy)} HTTP_PROXY={shlex.quote(api_proxy)}"
             " NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost"
@@ -173,8 +154,6 @@ def jail_argv(
         f"exec {shlex.quote(codex_bin)} {' '.join(shlex.quote(f) for f in flags)} "
         "app-server --listen stdio://"
     )
-    # a NON-login shell: a login shell's profile may write to stdout, and stdout IS the
-    # app-server's JSON-RPC stream
     return ["/usr/bin/sudo", "-n", "-u", user, "-g", group, harness.JAIL_EXEC, "-c", cmd]
 
 
@@ -201,7 +180,6 @@ def resolve_codex_bin(name: str) -> str | None:
     import shutil
 
     if not name:
-        # sys.prefix is the venv root (sys.executable resolved would lead to the base interpreter)
         venv_bin = Path(sys.prefix) / "bin" / "codex"
         if venv_bin.is_file() and os.access(venv_bin, os.X_OK):
             return str(venv_bin)
@@ -209,7 +187,7 @@ def resolve_codex_bin(name: str) -> str | None:
             from codex_cli_bin import bundled_codex_path
 
             return str(bundled_codex_path())
-        except Exception:  # noqa: BLE001 — no runtime package: the SDK will say so itself
+        except Exception:  # noqa: BLE001
             return None
     return name if "/" in name else (shutil.which(name) or name)
 
@@ -243,8 +221,8 @@ class CodexLane:
                 python_bin=getattr(args, "python_bin", "") or sys.executable,
             )
             cfg = oc.CodexConfig(launch_args_override=tuple(argv), cwd=str(scratch))
-            self.sandbox = oc.Sandbox.full_access  # the jail is the sandbox
-            self.approval = oc.ApprovalMode.deny_all  # nothing may ask a person for shell approval
+            self.sandbox = oc.Sandbox.full_access
+            self.approval = oc.ApprovalMode.deny_all
         else:
             (scratch / "tmp").mkdir(parents=True, exist_ok=True)
             cfg = oc.CodexConfig(
@@ -257,7 +235,7 @@ class CodexLane:
                     "ASENA_AGENT_TASK": layout.task_id,
                 },
             )
-            self.sandbox = oc.Sandbox.workspace_write  # laptop dry run: scratch only, no network
+            self.sandbox = oc.Sandbox.workspace_write
             self.approval = oc.ApprovalMode.auto_review
         self.codex = oc.Codex(cfg)
         self.codex.__enter__()
@@ -267,10 +245,6 @@ class CodexLane:
         self.unknown: dict[str, int] = {}
 
     def start(self, thread_id: str | None) -> str:
-        # The brief is the lane's standing instruction — "Your model of the world", the notes, the
-        # skills, how to move. The Claude runner (run_agent.py) makes it the system prompt; here it
-        # is the thread's developer instructions (without them the Codex agent reads the file once,
-        # never names what it sees and never saves a lesson).
         brief = ""
         try:
             brief = (REPO / "refs/brief_coding_agent.md").read_text()
@@ -296,7 +270,6 @@ class CodexLane:
         except Exception:  # noqa: BLE001
             pass
 
-    # ---- one turn ---------------------------------------------------------------------------
     def turn(self, text: str, listener=None, timeout_s: float | None = None) -> str:
         """Run one turn, stream its items to the transcript and the deck, steer the person's notes
         into it, return the agent's last words. `timeout_s` interrupts (the reflection cap)."""
@@ -306,11 +279,11 @@ class CodexLane:
         try:
             self.handle = self.thread.turn(text, **kw)
         except TypeError as exc:
-            if "effort" not in str(exc):  # an SDK without the knob, not a bug of ours
+            if "effort" not in str(exc):
                 raise
             self.handle = self.thread.turn(text)
         self.last_text = ""
-        steer_ok = True  # after one failed steer the turn is over; keep the notes, stop trying
+        steer_ok = True
         deadline = time.monotonic() + timeout_s if timeout_s else None
         timer = None
         if deadline:
@@ -337,10 +310,7 @@ class CodexLane:
                             self.tee(
                                 f"- steered a note into the turn: {str(note.get('text', ''))[:120]}"
                             )
-                        except Exception as exc:  # noqa: BLE001 — the turn just ended
-                            # give back THIS note and every note drained behind it (re-queueing
-                            # only the failing one would lose the rest of the batch); the next
-                            # turn delivers them in order
+                        except Exception as exc:  # noqa: BLE001
                             rest = batch[i:]
                             lock = getattr(listener, "_notes_lock", None)
                             if lock is not None:
@@ -353,7 +323,7 @@ class CodexLane:
                                 f"- {len(rest)} note(s) kept for the next turn "
                                 f"({type(exc).__name__})"
                             )
-                            break  # the stream keeps flowing
+                            break
         finally:
             if timer is not None:
                 timer.cancel()
@@ -366,7 +336,7 @@ class CodexLane:
             rec = harness.artifact_record(
                 tool, tool_input, self.layout, self.layout.scratch, self.layout.task_id
             )
-        except Exception:  # noqa: BLE001 — a record that cannot be built is not an event
+        except Exception:  # noqa: BLE001
             rec = None
         if rec:
             run_agent.post_note(self.device_url, "artifact", **rec)
@@ -383,15 +353,13 @@ class CodexLane:
         item = getattr(payload, "item", None)
         if item is None and isinstance(payload, dict):
             item = payload.get("item")
-        # ThreadItem is a union wrapper: the typed item sits under.root (agentMessage,
-        # commandExecution, mcpToolCall, fileChange, reasoning, userMessage,...)
         while item is not None and hasattr(item, "root") and not hasattr(item, "type"):
             item = item.root
         if item is not None and hasattr(item, "root") and not isinstance(item, dict):
             inner = item.root
             if hasattr(inner, "type"):
                 item = inner
-        if not method:  # a typed object handed in directly (tests, older SDKs)
+        if not method:
             method = {
                 "ItemStartedNotification": "item/started",
                 "ItemCompletedNotification": "item/completed",
@@ -493,7 +461,7 @@ class CodexLane:
             method in ("turn/started", "turn/completed")
             or "/delta" in method
             or method.startswith("thread/")
-            or method.startswith("turn/diff/")  # 0.153: the turn's working-tree diff, not ours
+            or method.startswith("turn/diff/")
         ):
             return
         self.unknown[method] = self.unknown.get(method, 0) + 1
@@ -600,7 +568,6 @@ def run(args) -> int:
                     + "\n".join("The person also said: " + str(n.get("text", "")) for n in late)
                 ).strip(),
             }
-        # ---- reflection: motion tools denied by the device server from here on
         args._phase = "reflection"
         r = device_phase(args.device, "reflection", token)
         tee(f"- device phase -> reflection: {r.get('status')} {r.get('message', '')}".rstrip())
@@ -611,9 +578,6 @@ def run(args) -> int:
                 timeout_s=args.reflection_timeout_s,
             )
         else:
-            # NO reflection turn without the gate. This runtime has no client-side denial, so a
-            # reflection with the motion tools live is not a risk the lane takes: a refused /phase
-            # skips the turn, it is not only teed. The lesson is written by hand.
             refl = (
                 "[harness] reflection skipped: the device's motion gate could not be set "
                 f"({r.get('message') or r.get('status')}); the workspace stands as the task left it"
@@ -632,7 +596,7 @@ def run(args) -> int:
             tee(f"- unhandled notifications: {lane.unknown}")
         return 0
     finally:
-        device_phase(args.device, "idle", token)  # harmless when refused; clears a landed gate
+        device_phase(args.device, "idle", token)
         lane.close()
         if proxy is not None:
             proxy.close()
@@ -648,7 +612,6 @@ def _detach(argv: list[str]) -> int:
         if a == "--root" and i + 1 < len(argv):
             root = Path(argv[i + 1]).expanduser()
     root.mkdir(parents=True, exist_ok=True)
-    # opened before the spawn: a planted link must stop the launch, not leave a child untracked
     pid_file = harness.open_harness_file(root / "run_agent_codex.pid")
     log = harness.open_harness_file(root / "run_agent_codex.log", "ab")
     args = [a for a in argv if a != "--detach"]
@@ -662,8 +625,6 @@ def _detach(argv: list[str]) -> int:
     )
     with pid_file:
         pid_file.write(str(p.pid))
-    # a child that dies in its first seconds (SDK import, proxy port taken) must fail the LAUNCH,
-    # not just the log (otherwise the deck says "started" over a dead harness)
     try:
         rc = p.wait(timeout=2.5)
     except subprocess.TimeoutExpired:

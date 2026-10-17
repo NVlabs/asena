@@ -53,7 +53,6 @@ class Bridge(Node):
         self.batch: list[np.ndarray] = []
         self.t_pub = time.monotonic()
         self.n_pose = 0
-        # message ages for the SLAM watchdog
         self.t_last_scan: float | None = None
         self.t_last_registered: float | None = None
         self.t_last_pose: float | None = None
@@ -63,24 +62,9 @@ class Bridge(Node):
         self._slam_log = ""
         self._relaunch = slam_watch.RelaunchPolicy()
         self.create_subscription(CustomMsg, "/lidar/scan", self.on_scan, 20)
-        # slam_pose comes from LASER MAPPING (/laser_odometry, 10 Hz) — the
-        # scan-matched pose, measured 5.7 mm span at rest. NOT from
-        # state_estimation: that IMU-preintegrated stream oscillates ±40 cm
-        # between fixes on this inverted-IMU rig (z-down gravity vs GTSAM's
-        # MakeSharedU Z-up assumption) and shakes the whole terrain map.
-        # state_estimation is still relayed as slam_pose_fast for diagnosis.
-        # (integrated_to_init is a remap phantom — a subscription name, not
-        # a published topic.)
         self.create_subscription(Odometry, "laser_odometry", self.on_state, 20)
         self.create_subscription(Odometry, "state_estimation", self.on_fast, 20)
-        # Live global map for the deck: registered (map-frame) scans
-        # accumulate into a 2D grid, published every ~2 s as "slam_map".
         self.gmap = GlobalMap()
-        # Map-frame normalization: arise_slam's init is bistable —
-        # it can land the map frame z-down (canonical) or z-up.
-        # Nothing map-frame reaches the wire until the orientation is
-        # decided; when it landed z-up, every message gets the pi-about-x
-        # involution first, so the wire convention is ALWAYS z-down.
         self.frame = FrameNorm()
         self.path: list[list[float]] = []
         self.cur_xy: list[float] = [0.0, 0.0]
@@ -104,13 +88,10 @@ class Bridge(Node):
             if note:
                 self.get_logger().warning(note)
             if self.frame.flip is None:
-                return  # hold the wire until the frame is decided
+                return
         if self.frame.flip:
             xyz = flip_pts(xyz)
-        # the robot's own returns never become structure (GlobalMap.SELF_RADIUS_M)
         self.gmap.add_scan(xyz, pose_xy=self.cur_xy)
-        # TRUE 3D map feed: the registered scan, decimated, in
-        # the RAW map frame — 3D consumers (the Rerun deck) accumulate it.
         dec = xyz[:: max(1, len(xyz) // 1500)]
         self.pub.send_multipart(
             [
@@ -133,10 +114,6 @@ class Bridge(Node):
         self.t_map = now
         grid = np.minimum(self.gmap.hits, 255).astype(np.uint8)
         seen = np.minimum(self.gmap.seen, 255).astype(np.uint8)
-        # The structure's BAND above the floor, dm units. The
-        # map stores metres above the floor as known at WRITE time (`top`,
-        # `bot`), so a drifting floor estimate does not slide every recorded
-        # height with it. 0 = no data in both.
         h = np.where(np.isfinite(self.gmap.top), np.clip(self.gmap.top * 10.0, 0, 250), 0)
         height = h.astype(np.uint8)
         b = np.where(np.isfinite(self.gmap.bot), np.clip(self.gmap.bot * 10.0, 0, 250), 0)
@@ -147,10 +124,6 @@ class Bridge(Node):
             "half": self.gmap.half,
             "n": self.gmap.n,
             "floor_z": self.gmap.floor_z,
-            # hits + seen + height(dm) + base(dm), concatenated. Readers
-            # index defensively (`if len(planes) > 3`), so a consumer that
-            # reads only the first planes — or a bridge that sends only those
-            # — works without the band instead of misreading a plane.
             "planes": 4,
             "pose": [round(v, 3) for v in self.cur_xy],
             "path": self.path[-600:],
@@ -181,9 +154,6 @@ class Bridge(Node):
         pts = pts[np.any(pts[:, :3] != 0.0, axis=1)]
         if len(pts) > self.max_pts:
             pts = pts[:: len(pts) // self.max_pts + 1]
-        # Same FLU correction as stream_server: the mount is rolled
-        # 180 about x, so negate y AND z. SLAM consumed the raw frame; every
-        # ZMQ consumer gets the declared-FLU frame it already expects.
         pts[:, 1] = -pts[:, 1]
         pts[:, 2] = -pts[:, 2]
         meta = {
@@ -208,7 +178,6 @@ class Bridge(Node):
             quat = flip_quat_xyzw(quat)
         return pos, quat
 
-    # ---- arise_slam supervision ------------------------------------------
     def start_slam_supervisor(self, cmd: str, log_path: str) -> None:
         """Launch arise_slam as a child process group and keep it alive:
         relaunch when it exits, or when registered scans / poses go silent
@@ -219,9 +188,6 @@ class Bridge(Node):
         post-mortem with it)."""
         self._slam_cmd, self._slam_log = cmd, log_path
 
-        # THE CHILD DIES WITH THE BRIDGE. The lane's `kill 0` and tmux's
-        # SIGHUP reach this process, not the child's session — so on any of
-        # them, stop the child first, then exit.
         def _bye(signum, _frame):
             try:
                 self._stop_slam()
@@ -236,7 +202,6 @@ class Bridge(Node):
         self._launch_slam("bring-up")
         threading.Thread(target=self._watch_loop, daemon=True, name="slam-watch").start()
 
-    #: the arise_slam process names a sweep must clear before a launch
     SLAM_PROCS = (
         "arize_slam.launch.py",
         "feature_extraction_node",
@@ -323,9 +288,6 @@ class Bridge(Node):
     def _relaunch_slam(self, why: str) -> None:
         self.get_logger().error(f"arise_slam {why} — relaunching")
         self._stop_slam()
-        # a relaunch re-anchors the map frame: everything accumulated in the
-        # old frame is another world (the global map, the frame decision,
-        # the path) — start clean, as a map reset does
         self.gmap = GlobalMap()
         self.frame = FrameNorm()
         self.path = []
@@ -353,7 +315,7 @@ class Bridge(Node):
                 if self._relaunch.allow(now):
                     try:
                         self._relaunch_slam(why)
-                    except Exception as e:  # noqa: BLE001 — the watchdog must survive
+                    except Exception as e:  # noqa: BLE001
                         self.get_logger().error(f"relaunch failed: {e!r}")
                     continue
             if now - t_health >= 5.0:
@@ -397,16 +359,12 @@ class Bridge(Node):
     def on_state(self, msg: Odometry) -> None:
         self.t_last_pose = time.monotonic()
         if self.frame.flip is None:
-            return  # hold until the map frame is decided
-        # pose/path for the map (and the self-filter's centre) ride on the
-        # 10 Hz laser_odometry stream, not the mapping keyposes — those only
-        # tick once the robot moves, which would leave the map marker parked at
-        # (0,0) on bring-up.
+            return
         (x, y, _), _ = self._odom_parts(msg)
         self.cur_xy = [x, y]
         if (
             not self.path or (x - self.path[-1][0]) ** 2 + (y - self.path[-1][1]) ** 2 > 0.04
-        ):  # 0.2 m spacing
+        ):
             self.path.append([round(x, 3), round(y, 3)])
         self.pub.send_multipart([b"slam_pose", self._odom_json(msg), b""])
         self.n_pose += 1

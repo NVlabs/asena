@@ -32,17 +32,14 @@ def _box(cx, cy, hx, hy, n=900, seed=0):
                      rng.uniform(cy - hy, cy + hy, n)], axis=-1)
 
 
-# --------------------------------------------------------------------------- #
-# the reason this is A* and not a primitive library
-# --------------------------------------------------------------------------- #
 def test_it_escapes_a_U_shaped_trap():
     """A primitive library fails here BY CONSTRUCTION: every 2.5 m candidate
     that reduces goal distance is blocked, and the ones that help go backwards
     first, so a greedy endpoint choice walks into the mouth of the U and stops.
     A* searches the whole map and goes around."""
-    u = [_seg((0.8, -1.2), (0.8, 1.2)),        # back of the U, ahead of us
-         _seg((0.8, 1.2), (2.6, 1.2)),         # left arm
-         _seg((0.8, -1.2), (2.6, -1.2))]       # right arm
+    u = [_seg((0.8, -1.2), (0.8, 1.2)),
+         _seg((0.8, 1.2), (2.6, 1.2)),
+         _seg((0.8, -1.2), (2.6, -1.2))]
     g = _grid(u)
     r = plan_to_goal(g, (3.0, 0.0))
     assert r.ok, f"failed to escape: {r.status}"
@@ -66,9 +63,6 @@ def test_a_truly_sealed_room_reports_blocked_not_a_bad_path():
     assert r.waypoints == []
 
 
-# --------------------------------------------------------------------------- #
-# pinned semantics (§6c)
-# --------------------------------------------------------------------------- #
 def test_a_goal_beyond_the_horizon_is_clamped_not_refused():
     """The receding-horizon loop belongs to the CALLER; a planner that cannot
     see 10 m away should head that way, not decline."""
@@ -123,12 +117,9 @@ def test_planning_commands_nothing():
         assert forbidden not in src
 
 
-# --------------------------------------------------------------------------- #
-# output shape
-# --------------------------------------------------------------------------- #
 def test_waypoints_drop_the_start_and_are_cumulative_body_frame():
     g = _grid([])
-    r = plan_to_goal(g, (1.2, 0.6))          # 1.34 m — inside the horizon
+    r = plan_to_goal(g, (1.2, 0.6))
     assert r.waypoints
     assert math.hypot(*r.waypoints[0]) > 1e-6, "start point kept"
     assert not r.truncated
@@ -141,9 +132,6 @@ def test_waypoint_count_is_capped():
     assert len(r.waypoints) <= 6
 
 
-# --------------------------------------------------------------------------- #
-# the trajectory contract: 8 waypoints, 0.25 m apart
-# --------------------------------------------------------------------------- #
 def test_output_matches_the_trajectory_contract():
     """Every producer of a chunk feeds the same guard, splice trigger and drive
     server. If a "waypoint" means 3 m from one and 0.25 m from another, every
@@ -173,7 +161,6 @@ def test_a_far_goal_is_truncated_at_the_horizon_not_refused():
     assert r.ok and r.truncated
     assert r.length_m <= HORIZON_M + 1e-6
     assert r.full_length_m > HORIZON_M
-    # Planned all the way, committed only as far as it can see.
     assert math.hypot(*r.goal_xy) > HORIZON_M
 
 
@@ -181,7 +168,7 @@ def test_a_near_goal_arrives_exactly_rather_than_stopping_short():
     """The last segment is allowed to be shorter than the quantum. Quantising it
     away would leave the robot up to 24 cm short of every goal it is given."""
     g = _grid([])
-    r = plan_to_goal(g, (1.1, 0.0))          # not a multiple of 0.25
+    r = plan_to_goal(g, (1.1, 0.0))
     assert not r.truncated
     np.testing.assert_allclose(r.waypoints[-1], r.goal_xy, atol=0.08)
 
@@ -240,9 +227,6 @@ def test_latency_is_within_the_budget():
     assert float(np.median(ts)) < 40.0, f"median {np.median(ts):.1f} ms"
 
 
-# --------------------------------------------------------------------------- #
-# the repair hop that §6c proposed and measurement removed
-# --------------------------------------------------------------------------- #
 def test_a_generated_path_needs_no_repair_because_it_is_clear_by_construction():
     """A* rejects any cell where the disk does not fit, so its output cannot
     collide. That is what makes the repair hop redundant here, as opposed to on
@@ -271,9 +255,6 @@ def test_a_terminal_heading_is_reported():
     assert r.goal_yaw == pytest.approx(math.pi / 2, abs=0.3)
 
 
-# --------------------------------------------------------------------------- #
-# sampling: the checks must not skip cells they cross
-# --------------------------------------------------------------------------- #
 def _true_min_clearance(grid, start, wps, pitch=0.002):
     """Clearance minimum along the polyline, sampled far finer than the grid."""
     P = np.vstack([np.asarray([start], float), np.asarray(wps, float)])

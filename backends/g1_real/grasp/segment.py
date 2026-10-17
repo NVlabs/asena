@@ -60,11 +60,11 @@ __all__ = ["DEFAULT_MODEL", "Segmenter", "clean_mask", "overlay", "resolve_model
 WEIGHTS_DIR = Path(os.environ.get("ASENA_WEIGHTS", "~/.asena/weights")).expanduser()
 DEFAULT_MODEL = "sam2.1_b.pt"
 
-COVER_PX = 2  # a positive point counts as inside a mask that comes this close to it
+COVER_PX = 2
 SCORE_FLOOR = 0.80
 SCORE_BAND = 0.10
-ISLAND_FRAC = 0.05  # clean_mask drops pieces smaller than this share of the main piece...
-HOLE_FRAC = 0.05  # ...and fills holes smaller than this share of it
+ISLAND_FRAC = 0.05
+HOLE_FRAC = 0.05
 
 SAM3_HELP = (
     "SAM 3's checkpoint is gated and never downloaded automatically. Request access on "
@@ -106,7 +106,6 @@ def clean_mask(mask: np.ndarray, point=None) -> tuple[np.ndarray, dict]:
     keep = [i for i in range(1, n) if i == main or areas[i] >= ISLAND_FRAC * areas[main]]
     out = np.isin(lab, keep)
     dropped = int(m.sum()) - int(out.sum())
-    # holes: background pieces that do not touch the image border
     nh, hlab, hstats, _ = cv2.connectedComponentsWithStats((~out).astype(np.uint8), connectivity=4)
     filled = 0
     H, W = m.shape
@@ -145,16 +144,15 @@ class Segmenter:
     def __init__(self, model: str | os.PathLike = DEFAULT_MODEL, device: str | None = None):
         self.path = resolve_model(model)
         self.kind = _kind(self.path)
-        self.device = device  # None: cuda, else mps, else cpu
-        self.imgsz = 1008 if self.kind == "sam3" else 1024  # SAM 3's patches are 14 px
-        self._predictor = None  # points and boxes
-        self._semantic = None  # SAM 3's text predictor, loaded on the first phrase
+        self.device = device
+        self.imgsz = 1008 if self.kind == "sam3" else 1024
+        self._predictor = None
+        self._semantic = None
         self._image = None
         self._key = None
         self._encoded = {"predictor": None, "semantic": None}
         self.seconds: dict[str, float] = {}
 
-    # ---- loading (the only place torch and ultralytics are imported)
     def _device(self) -> str:
         if self.device:
             return self.device
@@ -187,7 +185,6 @@ class Segmenter:
                 "$ASENA_HOME/.venv; a workstation: ~/.asena/venvs/sam): " + str(exc)
             ) from exc
         if self.kind != "sam3" and not self.path.is_file():
-            # ultralytics fetches SAM / SAM 2 weights from its GitHub assets to exactly this path
             self.path.parent.mkdir(parents=True, exist_ok=True)
         cls = (
             usam.SAM3SemanticPredictor
@@ -225,7 +222,6 @@ class Segmenter:
             self._predictor = self._build()
         return self
 
-    # ---- one image, many prompts
     def set_image(self, image_bgr: np.ndarray) -> None:
         """Take a frame (H, W, 3 uint8, BGR as OpenCV reads it). Its features are computed once,
         on the first prompt that needs them, and reused until the next set_image."""
@@ -328,7 +324,6 @@ class Segmenter:
             )
             cands.append({"area": int(m.sum()), "score": float(s), "covers": bool(covers)})
         if text is not None and bx is not None and len(pos) == 0:
-            # a phrase and a box: the instance that overlaps the box most
             box_mask = np.zeros((H, W), dtype=bool)
             box_mask[int(bx[1]) : int(bx[3]) + 1, int(bx[0]) : int(bx[2]) + 1] = True
             iou = [float((m & box_mask).sum()) / float((m | box_mask).sum()) for m in masks]
@@ -336,7 +331,6 @@ class Segmenter:
         elif len(masks) == 1:
             chosen, rule = 0, "SAM's single answer to an unambiguous prompt"
         elif text is not None and len(pos) == 0:
-            # a phrase alone: every instance it found is a candidate; the surest one
             chosen = int(np.argmax([c["score"] for c in cands]))
             rule = f"the best-scoring of {len(masks)} instances the phrase found"
         else:
@@ -374,12 +368,9 @@ class Segmenter:
         r = self.predict(image_bgr, **prompt)
         return r["mask"], r["score"]
 
-    # ---- the two ways SAM is asked
     def _by_geometry(self, pts, lab, bx):
         p = self._features("predictor")
         t0 = time.perf_counter()
-        # one object: its points go in as (1, N, 2) with labels (1, N) — a flat (N, 2) would be N
-        # objects to ultralytics. Three candidates only for the one ambiguous prompt, a lone point.
         multi = bx is None and pts is not None and len(pts) == 1
         masks, boxes = p.inference_features(
             p.features,
@@ -395,8 +386,6 @@ class Segmenter:
         return list(masks), list(scores), time.perf_counter() - t0
 
     def _by_text(self, text: str):
-        # never run (no sam3.pt): written against ultralytics 8.4.120's
-        # SAM3SemanticPredictor.inference_features, which returns every instance over `conf`
         p = self._features("semantic")
         t0 = time.perf_counter()
         masks, boxes = p.inference_features(p.features, self._image.shape[:2], text=[text])

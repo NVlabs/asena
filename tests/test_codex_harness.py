@@ -12,9 +12,6 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts/coding_agent"))
 
 
-# ---- a fake SDK -------------------------------------------------------------------------------
-
-
 class _Item:
     def __init__(self, **kw):
         self.__dict__.update(kw)
@@ -118,22 +115,19 @@ def test_jail_argv_goes_through_the_one_sudoers_rule(tmp_path):
         task_id="task-20260909-1",
         python_bin="/home/unitree/asena/.venv/bin/python",
     )
-    # the one sudoers rule names the seccomp wrapper, never /bin/bash
     assert argv[:7] == [
         "/usr/bin/sudo", "-n", "-u", "asena-agent", "-g", "asena", rc.harness.JAIL_EXEC
     ]
-    assert argv[7] == "-c" and "-lc" not in argv  # a login shell's profile would talk on stdout
+    assert argv[7] == "-c" and "-lc" not in argv
     cmd = argv[-1]
-    # the venv leads the PATH (the agent's `python`), then the runtime's own directory
     assert (
         "PATH=/home/unitree/asena/.venv/bin:"
         '/home/unitree/.local/bin:"$PATH"' in cmd
     )
-    assert "ASENA_AGENT_TASK=task-20260909-1" in cmd  # the agent's skills read it
-    # parity with the Claude lane: no hosted web search, no plugin marketplace
+    assert "ASENA_AGENT_TASK=task-20260909-1" in cmd
     assert "'web_search=\"disabled\"'" in cmd
-    assert "mcp_servers.device.tool_timeout_sec=1800" in cmd  # a card can wait for minutes
-    assert 'mcp_servers.device.omit_tools_from=["code_mode"]' in cmd  # direct calls only
+    assert "mcp_servers.device.tool_timeout_sec=1800" in cmd
+    assert 'mcp_servers.device.omit_tools_from=["code_mode"]' in cmd
     assert "features.plugins=false" in cmd
     assert (
         "CODEX_HOME=/srv/asena_agent/codex_home" in cmd
@@ -142,7 +136,7 @@ def test_jail_argv_goes_through_the_one_sudoers_rule(tmp_path):
     assert "exec /home/unitree/.local/bin/codex --config 'model=\"gpt-6-astra\"'" in cmd
     assert "'mcp_servers.device.url=\"http://127.0.0.1:5580/mcp/\"'" in cmd and "notify=[]" in cmd
     assert cmd.endswith("app-server --listen stdio://")
-    assert "NO_PROXY=127.0.0.1,localhost" in cmd  # the device MCP server stays off the proxy
+    assert "NO_PROXY=127.0.0.1,localhost" in cmd
 
 
 ARTIFACT_FILE = Path("/nonexistent-until-the-test-sets-it/look.png")
@@ -244,11 +238,10 @@ def test_a_task_runs_end_to_end_on_the_fake_runtime(monkeypatch, tmp_path):
         kinds[:1] == ["task_start"] and "task_declared_done" in kinds and kinds[-1] == "reflection"
     )
     done = [f for k, f in posted if k == "task_declared_done"][0]
-    assert isinstance(done["elapsed_s"], float)  # the deck's reducer reads it (run_agent parity)
-    assert posted[-1][1]["verdict"] == "completed"  # ...and the bag keeps the verdict
+    assert isinstance(done["elapsed_s"], float)
+    assert posted[-1][1]["verdict"] == "completed"
     tools = [f["tool"] for k, f in posted if k == "tool_call"]
     assert tools == ["mcp__device__state", "Bash", "Write"]
-    # the artifact lane, as the Claude hook fills it: the command run, the file written
     arts = [f for k, f in posted if k == "artifact"]
     assert [a["kind_of"] for a in arts] == ["run", "write"]
     assert arts[1]["path"] == str(ARTIFACT_FILE) and arts[1]["mime"] == "image/png"
@@ -259,11 +252,8 @@ def test_a_task_runs_end_to_end_on_the_fake_runtime(monkeypatch, tmp_path):
     assert commits == ["task-test"]
     log = FakeCodex.log
     assert log[0][0] == "turn" and log[0][1].startswith("PREAMBLE wave hello")
-    assert FakeCodex.last.started["sandbox"] == "workspace-write"  # a laptop dry run is sandboxed
-    # the brief rides as the thread's developer instructions — the lane's standing orders, not a
-    # file the agent may or may not open
+    assert FakeCodex.last.started["sandbox"] == "workspace-write"
     assert "Your model of the world" in FakeCodex.last.started["developer_instructions"]
-    # ...plus this runtime's own tool discipline (direct calls, wait for a motion's return)
     assert "Tool discipline on this runtime" in FakeCodex.last.started["developer_instructions"]
     assert (tmp_path / "transcripts" / "task-test.codex_thread").read_text() == "thread-abc"
     tr = (tmp_path / "transcripts" / "task-test.md").read_text()
@@ -334,7 +324,7 @@ def test_resume_reopens_the_saved_thread(monkeypatch, tmp_path):
     tid = lane.start("thread-old")
     assert tid == "thread-old" and FakeCodex.last.resumed[0] == "thread-old"
     assert FakeCodex.last.started if hasattr(FakeCodex.last, "started") else True
-    assert FakeCodex.last.cfg.launch_args_override[0] == "/usr/bin/sudo"  # jailed launch
+    assert FakeCodex.last.cfg.launch_args_override[0] == "/usr/bin/sudo"
     assert (
         FakeCodex.last.resumed[1]["sandbox"] == "full-access"
         and FakeCodex.last.resumed[1]["approval_mode"] == "deny_all"
@@ -397,7 +387,7 @@ def test_no_reflection_turn_when_the_motion_gate_did_not_land(monkeypatch, tmp_p
     refl = [f for k, f in posted if k == "reflection"][0]
     assert refl["text"].startswith("[harness] reflection skipped") and "403" in refl["text"]
     assert phases == [("reflection", "tok-123"), ("idle", "tok-123")]
-    assert commits == ["task-test"]  # the workspace is still committed
+    assert commits == ["task-test"]
 
 
 def test_a_failed_steer_keeps_every_drained_note_in_order(monkeypatch, tmp_path):
@@ -459,7 +449,6 @@ def test_preflight_names_a_missing_sdk_or_runtime(monkeypatch, tmp_path):
     exe.write_text("#!/bin/sh\n")
     exe.chmod(0o755)
     assert rc.preflight(types.SimpleNamespace(codex_bin=str(exe))) is None
-    # "" = the runtime bundled with the SDK (openai-codex-cli-bin); missing -> named
     monkeypatch.setitem(sys.modules, "codex_cli_bin", None)
     assert "bundled runtime" in rc.preflight(types.SimpleNamespace(codex_bin=""))
     bundled = types.ModuleType("codex_cli_bin")
@@ -467,7 +456,6 @@ def test_preflight_names_a_missing_sdk_or_runtime(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "codex_cli_bin", bundled)
     assert rc.preflight(types.SimpleNamespace(codex_bin="")) is None
     assert rc.resolve_codex_bin("") == str(exe)
-    # a newer release installed beside the interpreter wins over the bundled one
     venv_bin = tmp_path / "venv" / "bin"
     venv_bin.mkdir(parents=True)
     newer = venv_bin / "codex"
@@ -475,5 +463,5 @@ def test_preflight_names_a_missing_sdk_or_runtime(monkeypatch, tmp_path):
     newer.chmod(0o755)
     monkeypatch.setattr(rc.sys, "prefix", str(tmp_path / "venv"))
     assert rc.resolve_codex_bin("") == str(newer)
-    monkeypatch.setitem(sys.modules, "openai_codex", None)  # `import openai_codex` now raises
+    monkeypatch.setitem(sys.modules, "openai_codex", None)
     assert "openai-codex SDK is not importable" in rc.preflight(types.SimpleNamespace(codex_bin=""))

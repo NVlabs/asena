@@ -26,11 +26,6 @@ import subprocess
 import time
 from pathlib import Path
 
-#: The stamp the workspace templates ask for (refs/workspace_template/).
-#: `evidence` and `mission` are both accepted: the templates say "evidence",
-#: the commit message names the task "mission", and quarantining an agent's
-#: writing over which synonym it used would be pedantry with data loss
-#: attached.
 STAMP = re.compile(r"\[platform:\s*\S+\]\s*\[(?:evidence|mission):\s*\S+",
                    re.I)
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
@@ -40,9 +35,6 @@ class GitError(RuntimeError):
     """A git operation failed. Callers must not treat this as success."""
 
 
-#: The harness runs git as the operator over a tree the jailed agent writes: no hook,
-#: no fsmonitor, and no descent into a repository planted in the tree, whose own config would run
-#: as the operator. `-c` values reach the child gits too.
 HARDEN = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
           "-c", "diff.ignoreSubmodules=all")
 
@@ -92,12 +84,9 @@ def _init_bare(gitdir: Path, tree: Path) -> None:
     subprocess.run(["git", *HARDEN, "init", "--bare", "-q", str(gitdir)], check=True)
     git(gitdir, tree, "config", "user.name", "asena-watchdog")
     git(gitdir, tree, "config", "user.email", "watchdog@asena.local")
-    # a reflog on the bare repo is the safety net under every reset
     git(gitdir, tree, "config", "core.logAllRefUpdates", "true")
 
 
-#: what adopt() carries over: history as data. Everything else in a gitdir can make git run a
-#: program (config, hooks, info/attributes, commondir, worktrees, objects/info/alternates).
 _ADOPT = (
     re.compile(r"objects/[0-9a-f]{2}/[0-9a-f]{38}(?:[0-9a-f]{24})?"),
     re.compile(r"objects/pack/pack-[0-9a-f]+\.(?:pack|idx|rev|mtimes|keep)"),
@@ -152,19 +141,13 @@ def adopt(old: Path, new: Path, tree: Path) -> Path:
     fsck = git(tmp, tree, "fsck", "--no-dangling", "--no-progress", check=False)
     if fsck.returncode != 0:
         raise GitError(f"the adopted history does not fsck: {fsck.stderr.strip()[:300]}")
-    init(tmp, tree)  # raises unless HEAD resolves and day0 is tagged
+    init(tmp, tree)
     tmp.rename(new)
     aside = old.with_name(f"{old.name}.moved-{time.strftime('%Y%m%d-%H%M%S')}")
     old.rename(aside)
     return aside
 
 
-# ---- entry parsing (line spans, fence-aware) --------------------------------
-
-
-#: a heading ends an entry only when UNINDENTED and markdown-shaped —
-#: otherwise an indented `# comment` inside an entry tears the entry in
-#: half, quarantining its head and orphaning its body outside every span
 HEADING = re.compile(r"^#{1,6}\s")
 
 
@@ -179,7 +162,7 @@ def _fence_spans(lines: list[str]) -> set[int]:
     not as "the rest of the file is one opaque entry" — which would bypass
     the stamp lint for everything after one stray fence line."""
     inside: set[int] = set()
-    opener: tuple[str, int, int] | None = None    # (char, len, open_line)
+    opener: tuple[str, int, int] | None = None
     pending: set[int] = set()
     for i, ln in enumerate(lines):
         m = FENCE.match(ln)
@@ -193,7 +176,6 @@ def _fence_spans(lines: list[str]) -> set[int]:
             if mark and mark[0] == opener[0] and len(mark) >= opener[1]:
                 inside |= pending
                 opener, pending = None, set()
-    # unclosed: the pending lines are NOT protected
     return inside
 
 
@@ -252,10 +234,6 @@ def lint_stamps(tree: Path) -> dict:
         drop = {i for a, b in bad for i in range(a, b)}
         cut = ["".join(lines[a:b]).rstrip() for a, b in bad]
         keep = "".join(ln for i, ln in enumerate(lines) if i not in drop)
-        # NEVER OVERWRITABLE: a span-derived name collides whenever two
-        # lints cut the same line numbers in the same second, silently
-        # replacing the earlier quarantine. uuid + an exists-bump makes
-        # losing a quarantine impossible.
         import uuid
         base = (f"unstamped-{name.split('.')[0]}-"
                 f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}")
@@ -287,9 +265,6 @@ def skills_unstamped(tree: Path) -> list[str]:
         if not STAMP.search(head_txt):
             out.append(p.name)
     return out
-
-
-# ---- history ----------------------------------------------------------------
 
 
 def commit(gitdir: Path, tree: Path, mission_id: str, tag: str,
@@ -347,9 +322,6 @@ def day_zero(gitdir: Path, tree: Path, take: str = "") -> dict:
     cur = head(gitdir, tree)
     if cur is None:
         raise GitError("no HEAD — nothing to preserve or reset")
-    # A tag preserves COMMITS. Tagging HEAD over a dirty tree "preserves"
-    # the last commit while the reset destroys the uncommitted writing —
-    # and the returned dict would claim it was saved.
     dirty = git(gitdir, tree, "status", "--porcelain",
                 check=False).stdout.strip()
     if dirty:
@@ -370,14 +342,7 @@ def day_zero(gitdir: Path, tree: Path, take: str = "") -> dict:
             raise GitError(f"tag {name} does not point at HEAD — refusing "
                            "to reset")
         git(gitdir, tree, "reset", "--hard", "refs/tags/day0")
-        # PATHSPEC IS ABSOLUTE AND EXPLICIT. `git clean` resolves a
-        # relative pathspec against the process CWD, so what the reset
-        # erases would depend on where the watchdog was started from.
         git(gitdir, tree, "clean", "-ffdxq", "--", str(Path(tree).resolve()))
-        # `git clean` never removes the work tree's own top-level.git,
-        # however many -f's — so a `git init` the agent ran at the ROOT would
-        # be a memory channel through the reset. Remove it explicitly, then
-        # re-clean what it was hiding.
         rogue = Path(tree) / ".git"
         if rogue.exists():
             import shutil
@@ -389,7 +354,6 @@ def day_zero(gitdir: Path, tree: Path, take: str = "") -> dict:
         if left:
             raise GitError("day zero left content behind:\n" + left[:500])
     except Exception:
-        # a failed reset must not burn the take name forever
         git(gitdir, tree, "tag", "-d", name, check=False)
         raise
     return {"take": n, "preserved_head": cur[:7], "tag": name}

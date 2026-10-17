@@ -16,9 +16,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..",
 import fault_injection as fi  # noqa: E402
 
 
-#: the offline table: the token boundaries (F9, F9b), stops always open (F11), the probe
-#: allowlist (F12), the drive clamps and deadman (F2, F3, F4), the facade's ext-deadman (F13)
-#: and the battery floor (F14)
 OFFLINE_IDS = ["F9", "F9b", "F11", "F12", "F2", "F3", "F4", "F13", "F14"]
 
 
@@ -73,7 +70,7 @@ def test_f2_would_catch_a_deleted_clamp(monkeypatch):
 
     def permissive(self, action, p):
         if action in ("move_delta", "follow_path"):
-            return {"status": "ok", "accepted": p}     # a clamp-free drive
+            return {"status": "ok", "accepted": p}
         return real_handle(self, action, p)
 
     monkeypatch.setattr(ds.DriveServer, "handle", permissive)

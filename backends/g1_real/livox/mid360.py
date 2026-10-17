@@ -29,12 +29,6 @@ LIDAR_CMD_PORT = 56100
 HOST_PORTS = {"cmd": 56101, "push": 56201, "point": 56301, "imu": 56401, "log": 56501}
 LIDAR_SRC_PORTS = {"point": 56300, "imu": 56400}
 
-# The (crc16, crc32) pair this device computes, established byte-exact against
-# its own beacon on FW 13180240 (see _CRC16_VARIANTS below). Used only via
-# --assume-crc, and never trusted blindly: a read-only query must ACK before
-# any configure is permitted, which re-establishes the same guarantee the
-# beacon calibration gives — a wrong CRC is silently dropped by the device, so
-# an ACK IS the verification.
 ASSUMED_CRC = ("ccitt_ffff", "zlib_std")
 
 CMD_PARAM_CONFIGURE = 0x0100
@@ -72,9 +66,6 @@ def _crc16_reflected(data: bytes, seed: int = 0x4C49) -> int:
     return crc & 0xFFFF
 
 
-# CRC variants, calibrated against a real beacon frame (the device computes them —
-# whichever matches its bytes is the truth). Empirically on Mid-360 FW 13180240:
-# crc16 = CCITT-FALSE init 0xFFFF, crc32 = plain standard zlib crc32 (init 0).
 _CRC16_VARIANTS = {
     "ccitt_ffff": lambda d: _crc16_ccitt_false(d, 0xFFFF),
     "ccitt_4c49": _crc16_ccitt_false,
@@ -169,7 +160,6 @@ class Mid360:
         self.crc: tuple[str, str] | None = None
         self._seq = int(time.time()) & 0xFFFF
 
-    # -- passive ---------------------------------------------------------------
     def listen_beacon(self, seconds: float = 4.0, debug: bool = False):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -191,7 +181,7 @@ class Mid360:
                 if debug or self.crc is None:
                     print(f"[mid360] raw beacon head: {pkt[:48].hex()}")
                 return fr, addr, parse_kv(fr.data, self._push_kv_offset(fr.data))
-            if last_pkt is not None:  # packets arrived but none parsed — dump for diagnosis
+            if last_pkt is not None:
                 print(f"[mid360] unparsed packet from {last_pkt[1]}: "
                       f"{last_pkt[0][:64].hex()}")
             return None, None, None
@@ -200,8 +190,6 @@ class Mid360:
 
     @staticmethod
     def _push_kv_offset(data: bytes) -> int:
-        # Info-push payload starts with a small preamble before the kv list; find the
-        # first offset from which every kv (key,len) chain walks exactly to the end.
         for off in range(0, min(len(data), 32)):
             o = off
             while o + 4 <= len(data):
@@ -211,7 +199,6 @@ class Mid360:
                 return off
         return 0
 
-    # -- active ----------------------------------------------------------------
     def _command(self, cmd_id: int, data: bytes, timeout: float = 2.0):
         if self.crc is None:
             raise RuntimeError("CRC not calibrated — run listen_beacon() first")
@@ -230,7 +217,7 @@ class Mid360:
                 except TimeoutError:
                     continue
                 fr = parse_frame(pkt)
-                if fr and fr.cmd_id == cmd_id and fr.cmd_type == 1:  # ACK
+                if fr and fr.cmd_id == cmd_id and fr.cmd_type == 1:
                     return fr
             return None
         finally:
@@ -242,7 +229,6 @@ class Mid360:
         ack = self._command(CMD_PARAM_QUERY, data)
         if ack is None:
             return None
-        # ACK: ret u8, key_num u16, kv list (offset 3; verified against FW 13180240)
         if len(ack.data) < 3:
             return {"_raw": ack.data.hex()}
         return {"_ret": ack.data[0], **parse_kv(ack.data, 3)}
@@ -262,14 +248,10 @@ class Mid360:
             KEY_IMU_HOST: host_ip_bytes(self.host_ip, HOST_PORTS["imu"],
                                         LIDAR_SRC_PORTS["imu"]),
         })
-        # Kick sampling: after a power cycle the device sits dormant until a host
-        # sets work mode NORMAL (0x01) — the config query still shows work_mode=1,
-        # but no points flow until this is sent (SDK2 does it on every connect).
         wake = self.configure({0x001A: b"\x01"})
         return {"host_cfg": ack, "work_mode": wake}
 
 
-# -- data-plane parsing ---------------------------------------------------------
 POINT_HDR = 36
 
 
@@ -281,13 +263,13 @@ def parse_point_packet(pkt: bytes):
     data_type = pkt[10]
     ts = struct.unpack_from("<Q", pkt, 28)[0]
     body = pkt[POINT_HDR:]
-    if data_type == 1 and len(body) >= dot_num * 14:  # int32 mm + refl + tag
+    if data_type == 1 and len(body) >= dot_num * 14:
         import numpy as np
         raw = np.frombuffer(body[: dot_num * 14], dtype=np.uint8).reshape(dot_num, 14)
         xyz = raw[:, :12].copy().view("<i4").reshape(dot_num, 3).astype(np.float32) / 1000.0
         refl = raw[:, 12].astype(np.float32).reshape(dot_num, 1)
         return ts, np.hstack([xyz, refl])
-    if data_type == 2 and len(body) >= dot_num * 8:  # int16 10mm + refl + tag
+    if data_type == 2 and len(body) >= dot_num * 8:
         import numpy as np
         raw = np.frombuffer(body[: dot_num * 8], dtype=np.uint8).reshape(dot_num, 8)
         xyz = raw[:, :6].copy().view("<i2").reshape(dot_num, 3).astype(np.float32) / 100.0
@@ -315,7 +297,6 @@ def open_data_socket(kind: str) -> socket.socket:
     return s
 
 
-# -- CLI -------------------------------------------------------------------------
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("cmd", choices=["beacon", "query", "claim", "watch", "wake", "reboot"])
@@ -337,9 +318,6 @@ def main() -> int:
     li = Mid360(host_ip)
     fr, addr, info = li.listen_beacon()
     if fr is None:
-        # The beacon is an INFO PUSH to state_info_host. When the lidar is
-        # pointed at another machine we hear nothing — which is precisely when
-        # we most need to talk to it, to claim it back.
         if not args.assume_crc:
             print("[mid360] no beacon within 3s — lidar off, another process owns "
                   ":56201, or the lidar is streaming to a DIFFERENT host.")
@@ -359,8 +337,6 @@ def main() -> int:
         return 0 if fr is not None else 1
 
     if args.cmd == "reboot":
-        # Device reboot (kCommandIDLidarRebootDevice = 0x0200, payload u16 delay-ms).
-        # NOTE: 0x0201 is factory reset — never send it; this function pins 0x0200.
         print(f"[mid360] state before: 0x{(info or {}).get('key_0x8006', '??')}")
         ack = li._command(0x0200, struct.pack("<H", 0))
         print(f"[mid360] reboot ack: {ack.data.hex() if ack else 'none (rebooting)'}")
@@ -377,8 +353,6 @@ def main() -> int:
         return 1
 
     if args.cmd == "wake":
-        # Recover from a post-power-cycle Error work state (status key 0x8006 == 04):
-        # WakeUp (0x02) -> Normal (0x01), then report the resulting state.
         print(f"[mid360] state before: 0x{(info or {}).get('key_0x8006', '??')}")
         print(f"[mid360] wakeup ack: {li.configure({0x001A: bytes([0x02])})}")
         time.sleep(3)
@@ -396,10 +370,6 @@ def main() -> int:
     if args.cmd == "query":
         return 0 if q else 1
 
-    # An assumed CRC is only as good as the device's willingness to answer it.
-    # A wrong CRC is dropped silently, so a query that ACKed proves the frames
-    # we build are byte-exact — the same guarantee beacon calibration gives.
-    # Without that proof, refuse to transmit anything that WRITES config.
     if q is None and args.cmd in ("claim", "wake"):
         print("[mid360] FAIL: no ACK to the read-only query, so the CRC is "
               "unverified — refusing to send a configure command.")
@@ -418,7 +388,6 @@ def main() -> int:
         elif not free and owner != host_ip:
             print(f"[mid360] note: point host is {owner}, not us — expect silence")
 
-        # verify points arrive
         ps, im = open_data_socket("point"), open_data_socket("imu")
         n_pts = n_pkt = n_imu = 0
         t_end = time.time() + args.seconds

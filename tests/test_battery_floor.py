@@ -34,7 +34,7 @@ class _Odom:
 def _floor_server(soc, job=None):
     s = ds.DriveServer.__new__(ds.DriveServer)
     s._battery_floor = False
-    s._floor_check_t = -10.0            # due immediately
+    s._floor_check_t = -10.0
     s._lock = threading.Lock()
     s.job = job
     s.last_result = None
@@ -52,9 +52,6 @@ def test_floor_sets_at_20_and_cancels_the_active_job():
     assert s._battery_floor is True
     assert out is None and s.job is None, "the floor must cancel the job"
     assert s.last_result == {"status": "stopped", "reason": "battery floor"}
-    # the announcement states the FACTS a human needs (level, that motion
-    # stopped, that a swap is wanted) — not one fixed phrase; the wording
-    # was rephrased ("Human: take me to the gantry" was awkward)
     msg = s.announced[0][1].lower()
     assert s.announced and "19" in msg
     assert "stopped" in msg and "swap" in msg
@@ -65,8 +62,6 @@ def test_floor_refuses_motion_before_any_other_check():
     nothing walks below the floor."""
     s = _floor_server(soc=19)
     s._battery_floor = True
-    # deliberately NOT setting armed/allow_motion/sonic_started: reaching
-    # any of those checks would AttributeError — proving floor runs first
     msg = s._guard_motion()
     assert "battery floor" in msg and "swap the pack" in msg
 
@@ -75,11 +70,11 @@ def test_hysteresis_holds_between_20_and_30():
     s = _floor_server(soc=19)
     s._check_battery_floor(100.0, None)
     assert s._battery_floor
-    s.odom = _Odom(soc=25)              # sagged pack recovering: still floored
+    s.odom = _Odom(soc=25)
     s._floor_check_t = -10.0
     s._check_battery_floor(200.0, None)
     assert s._battery_floor, "25% must not clear the floor (hysteresis)"
-    s.odom = _Odom(soc=95)              # a fresh pack
+    s.odom = _Odom(soc=95)
     s._floor_check_t = -10.0
     s._check_battery_floor(300.0, None)
     assert not s._battery_floor
@@ -94,7 +89,7 @@ def test_sim_twin_without_bms_is_inert():
 def test_check_is_rate_limited_to_one_hz():
     s = _floor_server(soc=19)
     s._floor_check_t = 100.0
-    s._check_battery_floor(100.5, None)     # 0.5 s since last: skipped
+    s._check_battery_floor(100.5, None)
     assert s._battery_floor is False
     s._check_battery_floor(101.1, None)
     assert s._battery_floor is True
@@ -121,7 +116,7 @@ def test_facade_get_state_surfaces_soc_floor_and_guard():
     f._path_total = 0.0
     st = f.get_state()
     assert st["soc"] == 19 and st["battery_floor"] is True
-    assert st["guard_enabled"] is False        # platform default, by decision
+    assert st["guard_enabled"] is False
 
     class SimDrive(FakeDrive):
         def state(self):

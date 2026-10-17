@@ -30,9 +30,9 @@ import mujoco
 STATIC_COLL = (
     2,
     1,
-)  # contype, conaffinity — collide with the robot and free bodies, not each other
+)
 FREE_COLL = (1, 1)
-PARK_X = 30.0  # parked objects live out here, 2 m apart
+PARK_X = 30.0
 DEFAULT_MASS_KG = 1.0
 DEFAULT_FRICTION = (0.8, 0.005, 0.0001)
 
@@ -65,7 +65,7 @@ class TwinScene:
         self.initial: list[dict] = []
         if meta and meta.get("objects"):
             self.initial = [dict(o) for o in meta["objects"]]
-            for o in self.initial:  # the world file already placed them; only seed the map
+            for o in self.initial:
                 slot = o.get("slot")
                 if slot in self.static_slots or slot in self.free_slots:
                     self.objects[o["name"]] = {
@@ -76,7 +76,6 @@ class TwinScene:
                         "friction": [float(v) for v in o.get("friction", DEFAULT_FRICTION)],
                     }
 
-    # --- pool ------------------------------------------------------------------------------
     def _slots(self, prefix: str, mocap: bool) -> list[str]:
         out = []
         for b in range(self.m.nbody):
@@ -111,7 +110,6 @@ class TwinScene:
             f"no {kind} slot left (pool of {len(self.static_slots if fixed else self.free_slots)})"
         )
 
-    # --- frames ----------------------------------------------------------------------------
     def robot_pose(self) -> tuple[list[float], float]:
         q = self.d.qpos
         return [float(q[0]), float(q[1]), float(q[2])], quat_yaw(q[3:7])
@@ -132,14 +130,10 @@ class TwinScene:
         c, s = math.cos(-ryaw), math.sin(-ryaw)
         return [c * dx - s * dy, s * dx + c * dy, float(pos_w[2])], yaw_w - ryaw
 
-    # --- placement -------------------------------------------------------------------------
     def _place(self, slot: str, pos_w, yaw_w: float) -> None:
         b = self._bid(slot)
         quat = yaw_quat(yaw_w)
         if slot.startswith("static_"):
-            # a mocap body's pose lives in DATA (mocap_pos/quat), but a loop that resets data from
-            # the MODEL each step (mj_resetData copies body_pos into mocap_pos) would put it back —
-            # write both, so the placement holds whoever owns the step
             mid = self.m.body_mocapid[b]
             self.d.mocap_pos[mid] = pos_w
             self.d.mocap_quat[mid] = quat
@@ -214,9 +208,6 @@ class TwinScene:
                     "mass_kg": mass,
                 }
             )
-        # mj_setConst derives the mass-dependent model constants — but it also RESETS the data it
-        # is given to qpos0 (verified): run it on scratch data, never on the live world,
-        # or the standing robot snaps back to its spawn pose
         mujoco.mj_setConst(self.m, mujoco.MjData(self.m))
         return placed
 
@@ -254,7 +245,6 @@ class TwinScene:
             [{**o, "frame": o.get("frame", "world")} for o in self.initial], replace=True
         )
 
-    # --- readback --------------------------------------------------------------------------
     def _need(self, name: str) -> dict:
         if name not in self.objects:
             raise KeyError(f"no object named {name!r} (have: {sorted(self.objects) or 'none'})")

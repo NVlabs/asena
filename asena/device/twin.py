@@ -19,7 +19,6 @@ import time
 
 from asena.device.wire import Endpoint
 
-#: how often a rehearsal samples the twin's body wire: the device lane's rate
 SAMPLE_PERIOD_S = 0.05
 
 
@@ -105,8 +104,6 @@ class TwinLane:
         self.drive = Endpoint(drive_addr, default_rcv_ms=8000)
         self.sim = Endpoint(sim_addr, default_rcv_ms=5000)
         self.tap = None
-        # the twin drive gates motion behind the same token as the real one; the lane holds it
-        # because a rehearsal is not a person's act — the person armed the twin drive
         self._token = None
         try:
             import pathlib
@@ -120,7 +117,6 @@ class TwinLane:
 
             self.tap = WireTap(None, body_wire).start()
 
-    # --- the scene protocol -------------------------------------------------------------------
     async def _sim(self, action: str, **params) -> dict:
         r = await self.sim.acall(action, params)
         if r.get("status") != "ok":
@@ -159,7 +155,6 @@ class TwinLane:
             raise TwinError(f"twin render: {r.get('message', 'no reply')}")
         return base64.b64decode(r["png_b64"])
 
-    # --- the twin drive -------------------------------------------------------------------------
     async def drive_status(self) -> dict:
         r = await self.drive.acall("get_state", {})
         if r.get("status") != "ok":
@@ -235,8 +230,6 @@ class TwinLane:
         stamps: list = []
 
         def sample() -> None:
-            # only a NEW body sample, stamped with its capture time: one read twice would pass for
-            # an arm standing still in the settled landing
             if self.tap is None:
                 return
             got = _ub.measured_frame(self.tap, 0.5, after_t=stamps[-1] if stamps else None)
@@ -245,25 +238,19 @@ class TwinLane:
                 stamps.append(got[1])
 
         async def sample_loop() -> None:
-            # its own 20 Hz task, as the device lane samples (tools.py): folded into the job poll
-            # it would run under 10 Hz (0.1 s plus the status RPC), and a 0.3 s settled window
-            # would hold 2-3 samples — "too few" on every rehearsal
             while True:
                 sample()
                 await asyncio.sleep(SAMPLE_PERIOD_S)
 
         sampler = asyncio.create_task(sample_loop())
         try:
-            # the arm's pose BEFORE the motion, sampled first: the landing's start is read from
-            # these, never from the first samples after the submit, which may already move. Up
-            # to a second for them; without them the landing says so.
             t0 = time.monotonic()
             while time.monotonic() - t0 < 1.0:
                 recent = [s for s in stamps if s >= time.time() - _ub.REST_WINDOW_S]
                 if len(recent) >= _ub.REST_MIN_SAMPLES:
                     break
                 await asyncio.sleep(SAMPLE_PERIOD_S)
-            t_go = time.time()  # the body wire's clock: both are this computer's
+            t_go = time.time()
             r = await self.drive.acall(
                 "upper_body_traj",
                 self._motion_params(rows=rows, hold=bool(hold), tag="twin_rehearsal"),
@@ -271,7 +258,7 @@ class TwinLane:
             if r.get("status") != "ok":
                 raise TwinError(f"twin drive refused: {r.get('message')}")
             final = await self._wait_job(duration_s + 8.0)
-            await asyncio.sleep(0.5)  # the drive's tail and the arm's lag are still worth reading
+            await asyncio.sleep(0.5)
         finally:
             sampler.cancel()
         after = await self.scene_get()

@@ -32,7 +32,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SPEC = REPO / "refs/robot/gripper_yam.json"
 MENAGERIE = "backends/g1_mujoco/assets/menagerie/unitree_g1"
-#: repository-relative, like every model path the device passes around
 BASE = f"{MENAGERIE}/g1.xml"
 MODEL = f"{MENAGERIE}/g1_with_yam.xml"
 MODEL_NAME = "g1_with_yam.xml"
@@ -58,12 +57,11 @@ def _z_to(axis) -> list[float]:
     a = [float(x) for x in axis]
     n = math.sqrt(sum(x * x for x in a))
     a = [x / n for x in a]
-    c = a[2]  # cos of the angle between +z and a
+    c = a[2]
     if c > 1 - 1e-12:
         return [1.0, 0.0, 0.0, 0.0]
     if c < -1 + 1e-12:
         return [0.0, 1.0, 0.0, 0.0]
-    # axis of rotation z x a = (-a_y, a_x, 0), angle acos(c)
     s = math.sqrt((1 - c) / 2)
     k = math.sqrt(a[0] ** 2 + a[1] ** 2)
     return [math.sqrt((1 + c) / 2), -a[1] / k * s, a[0] / k * s, 0.0]
@@ -174,7 +172,6 @@ def ensure(path: str | Path = MODEL, spec_path: str | Path = SPEC) -> Path:
         fd, tmp = tempfile.mkstemp(prefix=".g1_with_yam.", suffix=".xml", dir=p.parent)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
-        # mkstemp makes 0600: the jailed agent (another user) loads this file too
         os.chmod(tmp, 0o644)
         os.replace(tmp, p)
         tmp = None

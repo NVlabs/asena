@@ -45,12 +45,9 @@ SDK_CANDIDATES = (
 CLOUD_TOPIC = "rt/utlidar/cloud_livox_mid360"
 ODOM_TOPIC = "rt/odommodestate"
 
-FLOOR_Z = -0.70        # this low = floor-ward
-FIT_MIN_RANGE = 5.0    # floor is only visible far out on a level mount
-FIT_MIN_PTS = 150      # below this the fit is reported but not trusted
-#: Hand-assumed mount height, used ONLY for the "how far do I need to see"
-#: and blind-spot hints when no floor is visible. Matches the value recorded
-#: in asena.nav.lidar_obstacles.LidarExtrinsic.tz — keep them together.
+FLOOR_Z = -0.70
+FIT_MIN_RANGE = 5.0
+FIT_MIN_PTS = 150
 H_ASSUMED = 1.24
 
 
@@ -73,7 +70,7 @@ def to_xyz(msg, roll180: bool = True) -> np.ndarray:
     out = np.empty((n, 3), np.float32)
     for i, name in enumerate(("x", "y", "z")):
         o, dt = off[name]
-        if dt != 7:                       # 7 = FLOAT32 in the PointField enum
+        if dt != 7:
             raise ValueError(f"{name} is datatype {dt}, expected FLOAT32")
         out[:, i] = arr[:, o : o + 4].copy().view(np.float32).ravel()
     if roll180:
@@ -181,9 +178,6 @@ def main() -> int:
     dp = DomainParticipant(0)
     rd = DataReader(dp, Topic(dp, CLOUD_TOPIC, PointCloud2_))
 
-    # Same DDS stack as the cloud on purpose. unitree_sdk2py's ChannelFactory
-    # spins up its own cyclonedds and the two do not coexist in one process
-    # (stream_server.py:114-134 records that collision).
     odom_rd = None
     try:
         from unitree_sdk2py.idl.unitree_go.msg.dds_ import SportModeState_
@@ -216,7 +210,6 @@ def main() -> int:
     rho = np.hypot(pts[:, 0], pts[:, 1])
     print(f"  {len(chunks)} sweeps, {len(pts)} points, {len(rpys)} odom samples\n")
 
-    # --- A. body attitude -----------------------------------------------------
     body_roll = body_pitch = 0.0
     if rpys:
         arr = np.asarray(rpys)
@@ -232,31 +225,7 @@ def main() -> int:
         print("  body attitude UNAVAILABLE — mount tilt below is sensor-vs-gravity,")
         print("  i.e. it still contains however the robot is standing right now.")
 
-    # --- B0. is there a floor AT ALL? -----------------------------------------
-    #
-    # This gate exists because three separate estimators (a z-percentile, a
-    # trimmed plane fit, a cell-envelope fit) each returned a confident and
-    # DIFFERENT mount height on this robot -- 0.73, 0.84, 1.15 m -- by fitting a
-    # population that contains no floor.
-    #
-    # The discriminator: a floor at height h pins the minimum z at -h for every
-    # range beyond h/tan(7 deg). The lower FOV edge instead makes min-z fall as
-    # -tan(7 deg)*rho forever. So if min-z tracks the cone across the bands,
-    # every return at the bottom of the beam is something the beam happened to
-    # hit, and h is NOT observable from this data at any range sampled.
-    # Compare in ELEVATION, not z. min-z within a band is attained at the band's
-    # far edge, so checking it against the cone at the band's median range is
-    # off by the band width — an earlier version did exactly that and let a
-    # pure-cone profile through as "floor-like" at long range. Elevation removes
-    # the range dependence entirely: the FOV edge is a CONSTANT -7.2 deg at
-    # every range, whereas a floor at fixed height h subtends atan(-h/rho),
-    # which rises toward 0 as rho grows.
     edge = math.tan(math.radians(7.0))
-    # Out to 25 m on purpose: at the recorded h ~ 1.24 m the floor first
-    # returns at h/tan(7 deg) = 10.1 m and only rises off the FOV edge past
-    # ~11.8 m. A ladder ending at 10 m can therefore NEVER clear this gate
-    # legitimately — it could only be escaped by a sparse capture, i.e. the
-    # case where the fit is least trustworthy.
     bands = [(1.0, 2.0), (2.0, 3.0), (3.0, 4.0), (4.0, 6.0), (6.0, 10.0),
              (10.0, 15.0), (15.0, 25.0)]
     print("\n  floor reality check (min elevation per range band):")
@@ -270,12 +239,6 @@ def main() -> int:
                                         np.maximum(rho[m], 1e-6))).min())
         elevs.append(e)
         print(f"    {lo:4.1f}-{hi:4.1f} m : min elevation {e:+.1f} deg")
-    # Test the FARTHEST band, not the spread. A near band can read well above
-    # the edge simply because nothing is close enough to reach the bottom of the
-    # beam, which inflates the spread and hides a pure-cone profile (measured:
-    # -4.1 deg at 1-2 m against -7.0 everywhere beyond). The invariant that
-    # survives that: if a floor is visible, the far band must have RISEN off the
-    # edge, because beyond the horizon the floor is the lowest thing there is.
     flat = (len(elevs) >= 3 and elevs[-1] < -6.0
             and elevs[-1] <= min(elevs) + 0.7)
     floor_ok = not flat
@@ -298,7 +261,6 @@ def main() -> int:
         print("\n  (sections C/D below need no floor and still run)")
 
     if floor_ok:
-        # --- B. floor plane (needs a visible floor) --------------------------------
         cand = pts[(rho >= FIT_MIN_RANGE) & (pts[:, 2] < FLOOR_Z)]
         print(f"\n  floor candidates (rho >= {FIT_MIN_RANGE} m, z < {FLOOR_Z}): {len(cand)}")
         if len(cand) < 20:
@@ -308,13 +270,6 @@ def main() -> int:
             print("  to the inferred height, it is the number the blind-spot table rests on.")
             return 1
 
-        # TWO PASSES, because the first candidate cut is knowingly wrong. Selecting
-        # "low and beyond 5 m" also catches wall bases, clutter and anything on a
-        # floor that is not actually visible yet: on a level mount nothing closer
-        # than h/tan(7 deg) CAN be floor, and h is what we are trying to find. So
-        # fit once for a provisional h, then re-cut at the horizon that h implies
-        # and refit. Measured on the real robot, the one-pass version returned
-        # 210 mm rms and a confident-looking height.
         a, b, c, keep, rms = fit_plane(cand)
         h = abs(c) / math.hypot(a, b, 1.0)
         horizon = 0.9 * h / math.tan(math.radians(7.0))
@@ -339,9 +294,6 @@ def main() -> int:
 
         roll, pitch = tilt_from_plane(a, b)
         print(f"  plane fit: {keep.sum()}/{len(cand)} inliers, rms {rms*1000:.0f} mm")
-        # A real floor fits to a few mm. Anything else means the plane is not a
-        # floor, and every number below it inherits the error — including the
-        # blind-spot table, which is the safety claim.
         if rms > 0.05:
             print(f"  *** rms {rms*1000:.0f} mm IS NOT A FLOOR. Expect <20 mm. The fit")
             print("      has locked onto clutter, a slope, or a wall base. Move the")
@@ -351,8 +303,6 @@ def main() -> int:
         print(f"  sensor tilt vs gravity: roll {math.degrees(roll):+.2f} deg  "
               f"pitch {math.degrees(pitch):+.2f} deg")
 
-        # Verify the sign convention instead of asserting it: level the cloud with
-        # the derived rotation and refit. A flipped sign doubles the tilt.
         lev = cand[keep] @ rot_xy(roll, pitch).T
         a2, b2, _, _, rms2 = fit_plane(lev)
         r2, p2 = tilt_from_plane(a2, b2)
@@ -373,20 +323,12 @@ def main() -> int:
             print(f"  CAUTION: only {len(cand)} candidates (< {FIT_MIN_PTS}) — treat the")
             print("  angles as indicative and re-run for longer in a bigger space.")
 
-        # the blind-spot table, recomputed on a measured h rather than an inferred one.
         print(f"\n  minimum visible obstacle height, at h = {h:.2f} m:")
         for r in (1.0, 1.5, 2.0, 3.0, 4.0):
             y = h - math.tan(math.radians(7.0) + max(0.0, -mount_pitch)) * r
             print(f"    {r:4.1f} m   {max(0.0, y):.2f} m"
                   + ("   (all heights visible)" if y <= 0 else ""))
 
-        # --- C. self-hit envelope -------------------------------------------------
-
-    # The near field is NOT self-hits. The Mid-360 looks up to +52 deg, so
-    # within ~1.5 m horizontally most returns are CEILING: at rho 1.2 m a
-    # ceiling 1.6 m above the sensor sits at 53 deg, right at the FOV edge. The
-    # first version of this section reported a p50 of 1.2 m in every bearing
-    # bin and called it the robot. Split by elevation before believing anything.
     nm = rho < 1.5
     near, nrho = pts[nm], rho[nm]
     print(f"\n  near field (rho < 1.5 m): {len(near)} points")
@@ -396,7 +338,7 @@ def main() -> int:
         down = nelev < -15.0
         print(f"    by elevation: {up.sum()} up (>15 deg, ceiling), "
               f"{body.sum()} level (+/-15 deg), {down.sum()} down (<-15 deg)")
-        sel = body | down          # self-hits can only live here
+        sel = body | down
         print("    self-hit candidates (elev <= +15 deg), by bearing:")
         print("    bearing      n      p01    p05    p50   (deg CCW from +x)")
         bear = np.degrees(np.arctan2(near[:, 1], near[:, 0]))
@@ -410,9 +352,6 @@ def main() -> int:
                   f"{np.percentile(q,1):6.2f} {np.percentile(q,5):6.2f} "
                   f"{np.percentile(q,50):6.2f}")
         if args.clear_space and sel.any():
-            # p95 of the SELF-HIT population, not p99.5 of everything: with the
-            # ceiling excluded, the tail here is the body, and the environment
-            # (which --clear-space asserts is empty) no longer dominates.
             r95 = float(np.percentile(nrho[sel], 95))
             print(f"\n    -> self-hit cylinder radius ~ {r95:.2f} m (p95, STANDING)")
             print("       Arms swing forward to x ~ 0.3-0.5 m while walking, so")
@@ -422,7 +361,6 @@ def main() -> int:
             print("\n    -> pass --clear-space (nothing but the robot within 1.5 m)")
             print("       to have the self-hit radius reported.")
 
-    # --- D. axis convention ---------------------------------------------------
     if args.marker_bearing is not None:
         band = (rho > 0.8) & (rho < 3.0)
         if band.sum() >= 20:
@@ -435,7 +373,6 @@ def main() -> int:
             print("  (only meaningful if the marker really is the dominant return"
                   " in that band)")
 
-    # --- E. paste-ready -------------------------------------------------------
     print("\n  --- for lidar_to_body ---")
     print(f"  t_lb  = [?, ?, {h:+.3f}]   # z measured; x/y still need a tape")
     print(f"  R_lb  = Ry({math.degrees(mount_pitch):+.2f} deg) "

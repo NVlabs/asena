@@ -10,13 +10,9 @@ already sees, when arise_slam must be relaunched.
 
 from __future__ import annotations
 
-#: how long after a launch the SLAM may stay silent while it initialises
 GRACE_S = 45.0
-#: registered scans / poses older than this, with lidar flowing, = SLAM dead
 SILENT_S = 20.0
-#: lidar frames older than this = the sensor, not the SLAM, is the problem
 LIDAR_FRESH_S = 3.0
-#: never relaunch more often than this (a crash loop must stay legible)
 RELAUNCH_MIN_S = 60.0
 
 
@@ -35,7 +31,6 @@ def verdict(
     if lidar_age is None or lidar_age > lidar_fresh_s:
         return "no_lidar"
     if up_s < grace_s:
-        # still initialising — but a SLAM that already speaks is simply ok
         if (
             reg_age is not None
             and reg_age <= silent_s

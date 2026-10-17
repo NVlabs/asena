@@ -94,7 +94,6 @@ class VerdictListener(threading.Thread):
             self.notes.append(ev)
         self.tee(f"- note from the person: {str(ev.get('text'))[:200]}")
         if self.loop is not None and self.client is not None:
-            # best effort: end the current run so the note is read now, not after the task
             async def _interrupt():
                 try:
                     await self.client.interrupt()
@@ -153,7 +152,7 @@ MOTION_TOOLS = (
     "mcp__device__walk",
     "mcp__device__nudge",
     "mcp__device__upper_body",
-    "mcp__device__gripper",  # the jaws move too
+    "mcp__device__gripper",
 )
 
 
@@ -315,7 +314,7 @@ async def run(args) -> int:
         return 2
     _seen_sid = {"v": session_file.read_text().strip() if session_file.exists() else ""}
 
-    def _on_session(sid: str) -> None:  # persisted so --resume can pick the conversation up
+    def _on_session(sid: str) -> None:
         if sid != _seen_sid["v"]:
             _seen_sid["v"] = sid
             with harness.open_harness_file(session_file) as f:
@@ -324,13 +323,13 @@ async def run(args) -> int:
 
     boundary = harness.Boundary.for_task(layout, REPO)
     cwd = layout.scratch
-    link = layout.workspace / "refs"  # the frozen refs, reachable from the workspace
+    link = layout.workspace / "refs"
     if not link.exists():
         link.symlink_to(REPO / "refs")
     phase = {"name": "task"}
     jail = None
     if args.jail_user:
-        os.umask(0o002)  # what the harness writes stays group-readable for the jailed user
+        os.umask(0o002)
         jail = {
             "user": args.jail_user,
             "group": args.jail_group,
@@ -406,14 +405,12 @@ async def run(args) -> int:
         else:
             await client.query(build_preamble(layout, args.task, args.device))
         final_text = await _drain(client, tee, args.device, layout.task_id, _on_session)
-        # the person's notes: each interrupts the run; hand them over and let the agent
-        # continue, until a run ends with nothing pending
         while listener is not None and listener.notes:
             notes = listener.take_notes()
             await client.query(harness.note_prompt(notes))
             final_text = await _drain(client, tee, args.device, layout.task_id, _on_session)
         if listener is not None:
-            listener.client = None  # from here a note no longer interrupts (the agent is idle)
+            listener.client = None
         post_note(
             args.device,
             "task_declared_done",
@@ -441,15 +438,13 @@ async def run(args) -> int:
                     + "\n".join("The person also said: " + str(n.get("text")) for n in late)
                 ).strip(),
             }
-        phase["name"] = "reflection"  # motion tools denied by the gate from here on
+        phase["name"] = "reflection"
         await client.query(harness.reflection_prompt(vtxt, args.task))
         try:
             refl = await asyncio.wait_for(
                 _drain(client, tee, args.device, layout.task_id), timeout=args.reflection_timeout_s
             )
         except TimeoutError:
-            # a reflection is a write-up, not a research project (a pose search inside one can
-            # run for many minutes). Interrupt, keep what is on disk, say so.
             tee(f"- reflection cut off after {args.reflection_timeout_s:.0f} s")
             try:
                 await client.interrupt()
@@ -491,7 +486,7 @@ async def _drain(
                 if bt == "TextBlock":
                     last_text = b.text
                     tee(f"\n**[{time.strftime('%H:%M:%S')}] agent:** {b.text}")
-                    if device_url:  # the deck's narration lane
+                    if device_url:
                         post_note(
                             device_url,
                             "agent_text",
@@ -560,7 +555,7 @@ def _commit_workspace(layout: harness.Layout, tee) -> None:
         workspace_git.init(gitdir, layout.workspace)
         workspace_git.commit(gitdir, layout.workspace, layout.task_id, tag="coding-agent")
         tee(f"- workspace committed ({gitdir})")
-    except Exception as exc:  # noqa: BLE001 — the memory must survive a commit hiccup
+    except Exception as exc:  # noqa: BLE001
         tee(f"- workspace commit skipped: {type(exc).__name__}: {exc}")
 
 
@@ -575,7 +570,6 @@ def _detach(argv: list[str]) -> int:
         if a == "--root" and i + 1 < len(argv):
             root = Path(argv[i + 1]).expanduser()
     root.mkdir(parents=True, exist_ok=True)
-    # opened before the spawn: a planted link must stop the launch, not leave a child untracked
     pid_file = harness.open_harness_file(root / "run_agent.pid")
     log = harness.open_harness_file(root / "run_agent.log", "ab")
     args = [a for a in argv if a != "--detach"]
@@ -651,7 +645,6 @@ def main() -> int:
     )
     args = ap.parse_args()
     if args.jail_user:
-        # before the detach, so the deck relays the refusal instead of a log line
         problem = harness.jail_preflight(args.jail_user, args.jail_group)
         if problem:
             print(f"cannot start a jailed task: {problem}", file=sys.stderr)

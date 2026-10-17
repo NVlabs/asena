@@ -76,57 +76,44 @@ __all__ = [
 
 FRAME = "torso_link"
 
-#: body.json "q" (29 joints, Unitree motor order == MuJoCo hinge order): waist yaw, roll, pitch
 WAIST_IDX = (12, 13, 14)
 
-# ---- the desk plane: the first grasp heuristic's numbers, kept as they were -------------
-#: what the ChArUco board's plane showed against the IMU's vertical in three looks, torso x and y
 TILT_OFFSET = (-0.019, -0.007, 0.0)
-STEREO_STEP = 4  # every 4th pixel of the depth image
+STEREO_STEP = 4
 STEREO_Z_M = (0.25, 1.5)
-STEREO_UP_M = (-0.30, 0.20)  # along the model's vertical, from the torso origin
-STEREO_X_M = (0.20, 0.70)  # near the robot only: the stereo reads far wood too far (3.6 deg)
+STEREO_UP_M = (-0.30, 0.20)
+STEREO_X_M = (0.20, 0.70)
 STEREO_Y_M = 0.45
 STEREO_MIN_POINTS = 500
 STEREO_ITERS = 600
-STEREO_COS_MIN = 0.94  # a candidate's normal within 20 degrees of the vertical
-STEREO_THRESH_M = (0.005, 0.004)  # RANSAC and the first refit at 5 mm, the last refit at 4 mm
-NEAR_RADIUS_M = 0.25  # the desk's height comes from the stereo points this close to the object
+STEREO_COS_MIN = 0.94
+STEREO_THRESH_M = (0.005, 0.004)
+NEAR_RADIUS_M = 0.25
 NEAR_MIN_POINTS = 150
-# ---- added to the heuristic: the stereo's own desk surface around the object, as a cross-check
 LOCAL_RADIUS_M = 0.12
-LOCAL_BAND_M = 0.04  # stereo points this close to the plane are "the desk" (not carpet, not a cup)
+LOCAL_BAND_M = 0.04
 LOCAL_MIN_POINTS = 100
-LOCAL_DILATE_PX = 10  # the object's mask, grown, is left out of it
+LOCAL_DILATE_PX = 10
 LOCAL_WARN_M = 0.008
 
-# ---- the object ----------------------------------------------------------------------------
-DEPTH_Z_M = (0.15, 1.5)  # depths outside do not count
-ERODE_PX = 2  # depth is sampled this far inside the mask: stereo blurs an object's edge
-BELOW_M = 0.03  # a depth point this far under the plane is not the object (carpet past the edge)
-ABOVE_M = 0.50  # nor is one this far above it
-VOXEL_M = 0.01  # the filter keeps the largest 26-connected set of occupied voxels
-MIN_DEPTH_POINTS = 150  # fewer filtered points than this is "not enough valid depth"
-#: a glossy white bottle kept 29 % of its mask's depth after the band and cluster filters, and
-#: its 2159 points fitted a cylinder fine: 0.30 refused it
-MIN_DEPTH_FRAC = 0.20  # of the eroded mask's pixels
-#: an object whose depth points reach this far above the plane is positioned from its depth; a
-#: flatter one from its outline on the plane (the stereo's noise on the desk is about 1 cm)
+DEPTH_Z_M = (0.15, 1.5)
+ERODE_PX = 2
+BELOW_M = 0.03
+ABOVE_M = 0.50
+VOXEL_M = 0.01
+MIN_DEPTH_POINTS = 150
+MIN_DEPTH_FRAC = 0.20
 TALL_M = 0.04
-HEIGHT_WARN_M = 0.008  # a known height and the depth's reading part by more than this: say so
-KEPT_WARN_FRAC = 0.9  # a tall object's depth points with more than a tenth filtered out: say so
-FOOTPRINT_RES_M = 0.0005  # the footprint's raster
-# ---- scene_cloud's desk under the object
-UNDER_BAND_M = 0.015  # scene points this close to the plane are the desk
-UNDER_GROW_M = 0.01  # the footprint is grown by this: the mask's excluded rim is desk too
+HEIGHT_WARN_M = 0.008
+KEPT_WARN_FRAC = 0.9
+FOOTPRINT_RES_M = 0.0005
+UNDER_BAND_M = 0.015
+UNDER_GROW_M = 0.01
 UNDER_GRID_M = 0.004
 
 
 class PlaneError(ValueError):
     """The desk plane could not be measured; the message says which step ran out of points."""
-
-
-# ---- small helpers -------------------------------------------------------------------------
 
 
 def _rt(T) -> tuple[np.ndarray, np.ndarray]:
@@ -158,7 +145,7 @@ def _basis(n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Two unit vectors spanning the plane: e1 is the torso's forward (x) laid into it, e2 = n x e1
     (the torso's left), so plane coordinates read like torso x and y."""
     e1 = np.array([1.0, 0.0, 0.0]) - n[0] * n
-    if np.linalg.norm(e1) < 1e-6:  # a wall facing the robot: use the torso's left instead
+    if np.linalg.norm(e1) < 1e-6:
         e1 = np.array([0.0, 1.0, 0.0]) - n[1] * n
     e1 = e1 / np.linalg.norm(e1)
     return e1, np.cross(n, e1)
@@ -253,9 +240,6 @@ def depth_points(uv, depth_m, K, dist, T_torso_cam, K_depth=None, dist_depth=Non
         keep = np.isfinite(z) & (z > z_m[0]) & (z < z_m[1]) & np.isfinite(rays).all(axis=1)
     R, t = _rt(T_torso_cam)
     return (rays[keep] * z[keep][:, None]) @ R.T + t, keep
-
-
-# ---- the desk plane ------------------------------------------------------------------------
 
 
 def stereo_plane(
@@ -436,7 +420,6 @@ def desk_plane(
     c = c + n * (h0 - float(c @ n))
     source = "gravity (tilt) + stereo near the object (height)"
 
-    # the stereo's own surface right around the object, against that plane
     local_mm = n_local = None
     inliers_mm = 0.0
     warn = None
@@ -493,9 +476,6 @@ def desk_plane(
             "rms_mm": sp["rms_mm"],
         },
     }
-
-
-# ---- the object ----------------------------------------------------------------------------
 
 
 def _largest_cluster(P: np.ndarray, voxel: float) -> np.ndarray:
@@ -594,7 +574,7 @@ def _box2(ab: np.ndarray, pct: float):
 def _pose(centre2, a_long2, length, width, height, n, c, e1, e2) -> dict:
     """The fit both sources report: the oriented box of an object resting on the plane."""
     a1 = a_long2[0] * e1 + a_long2[1] * e2
-    if a1[0] > 0:  # the long axis points back toward the robot
+    if a1[0] > 0:
         a1 = -a1
     a2 = np.cross(n, a1)
     base = c + centre2[0] * e1 + centre2[1] * e2
@@ -633,7 +613,7 @@ def _fit_outline(mask, K, dist, T_torso_cam, n, c, height, res=FOOTPRINT_RES_M) 
     rasters, lo, res = _raster(polys, res)
     F = rasters[0] & rasters[1] if lifted else rasters[0]
     empty = not F.any()
-    if empty:  # a height too large for this outline: fall back to the mask on the plane
+    if empty:
         F = rasters[0]
     vs, us = np.nonzero(F)
     ab = lo + np.stack([us, vs], axis=1) * res
@@ -645,10 +625,8 @@ def _fit_outline(mask, K, dist, T_torso_cam, n, c, height, res=FOOTPRINT_RES_M) 
     poly = cv2.approxPolyDP(max(contours, key=cv2.contourArea), 1.0, True).reshape(-1, 2)
     poly2 = lo + poly.astype(np.float64) * res
     x, y = poly2[:, 0], poly2[:, 1]
-    if np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y) < 0:  # counter-clockwise seen from above
+    if np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y) < 0:
         poly2 = poly2[::-1]
-    # how far the footprint moves per metre of height error: the ray's run along the plane per
-    # unit of drop, at the object
     o = _rt(T_torso_cam)[1]
     ray = fit["base_centre"] - o
     drop = abs(float(ray @ n))
@@ -771,7 +749,6 @@ def mask_to_points(
     if plane is not None:
         n, c = _plane(plane)
 
-    # ---- the depth points: inside the mask, on the object, one cluster
     core = mask
     if erode_px > 0:
         er = cv2.erode(mask.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=int(erode_px))
@@ -796,12 +773,10 @@ def mask_to_points(
     kept_frac = float(n_depth) / float(n_valid) if n_valid else 0.0
     depth_ok = n_depth >= MIN_DEPTH_POINTS and n_depth >= MIN_DEPTH_FRAC * len(us)
 
-    # ---- the height above the plane, as the depth sees it
     height_depth = reach = None
     if n is not None and depth_ok:
         h = (P - c) @ n
         reach = float(np.percentile(h, 90))
-        # a tall thing's top is its highest points; a flat thing's is most of them
         height_depth = float(np.percentile(h, 98)) if reach >= TALL_M else float(np.median(h))
         height_depth = max(0.0, height_depth)
     if height_m is not None:
@@ -813,7 +788,6 @@ def mask_to_points(
     else:
         height, height_source = None, None
 
-    # ---- the two fits
     by_plane = None if n is None else _fit_outline(mask, K, dist, T_torso_cam, n, c, height)
     by_depth = _fit_depth(P, n, c, height) if depth_ok else None
 
@@ -846,7 +820,6 @@ def mask_to_points(
             f"({valid_frac:.0%} of the mask)" + ("" if n is not None else " and no plane")
         )
 
-    # ---- what the caller should know about THIS result
     if by_plane is not None:
         k = by_plane["shift_per_height"]
         if by_plane["mask_share"] < 0.98:
@@ -935,9 +908,6 @@ def mask_to_points(
     ):
         out[key] = chosen[key]
     return out
-
-
-# ---- clouds --------------------------------------------------------------------------------
 
 
 def _colours(image_bgr, uv) -> np.ndarray:
@@ -1191,9 +1161,6 @@ def save_cloud(path, cloud: dict, scene: dict | None = None) -> Path:
     return path
 
 
-# ---- files ---------------------------------------------------------------------------------
-
-
 def jsonable(v):
     """numpy arrays and scalars -> lists and numbers, recursively, private "_keys" dropped."""
     if isinstance(v, dict):
@@ -1318,7 +1285,7 @@ def main(argv=None) -> int:
         plane = desk_plane(*cam, look["waist"], look["rpy"], near=mask, **lens)
     obj = mask_to_points(mask, *cam, plane, height_m=a.height, **lens)
     out = summary(obj)
-    out["body_gap_s"] = look["body_gap_s"]  # the body sample against the frame: load_look
+    out["body_gap_s"] = look["body_gap_s"]
     if plane is not None:
         out["plane"].update({k: plane[k] for k in ("source", "n_near", "spread_mm")})
     if a.cloud:

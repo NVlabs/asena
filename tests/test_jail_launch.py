@@ -27,9 +27,6 @@ import workspace_git  # noqa: E402
 WRAPPER = "/usr/local/libexec/asena/agent-exec"
 
 
-# ---- the wrapper in both launch argvs -------------------------------------------------------
-
-
 def test_the_wrapper_is_the_default_and_the_claude_lane_goes_through_it(tmp_path):
     assert harness.JAIL_EXEC == WRAPPER or os.environ.get("ASENA_JAIL_EXEC")
     w = harness.jail_command("python map.py", "asena-agent", "asena", tmp_path, tmp_path,
@@ -37,7 +34,6 @@ def test_the_wrapper_is_the_default_and_the_claude_lane_goes_through_it(tmp_path
     assert w.startswith(f"sudo -n -u asena-agent -g asena {harness.JAIL_EXEC} -lc ")
     assert "/bin/bash" not in w
     assert harness.unjail_command(w) == "python map.py"
-    # a command of the old shape still reads back (older transcripts); anything else passes through
     assert harness.unjail_command(w.replace(harness.JAIL_EXEC, "/bin/bash")) == "python map.py"
     assert harness.unjail_command(w.replace(harness.JAIL_EXEC, "/tmp/x")).startswith("sudo ")
 
@@ -60,9 +56,6 @@ def test_the_login_helper_goes_through_it():
     assert "/bin/bash -c" not in sh
     assert subprocess.run(["bash", "-n", str(REPO / "scripts/coding_agent/codex_jail_login.sh")]
                           ).returncode == 0
-
-
-# ---- the preflight ------------------------------------------------------------------------------
 
 
 class FakeRun:
@@ -110,7 +103,7 @@ def _pf(tmp_path, fake, rows=()):
 
 def test_preflight_passes_a_healthy_jail(tmp_path):
     fake = FakeRun(tmp_path)
-    rows = [(10, 1001, "python", "2", "1"), (11, 1000, "bash", "0", "0")]  # 1000: not the jail
+    rows = [(10, 1001, "python", "2", "1"), (11, 1000, "bash", "0", "0")]
     assert _pf(tmp_path, fake, rows) is None
     assert [c[0] for c in fake.calls] == [WRAPPER, "sudo"]
 
@@ -139,7 +132,7 @@ def test_preflight_refuses_a_live_unfiltered_process_of_the_jailed_user(tmp_path
 
 def test_preflight_refuses_a_filter_without_no_new_privs(tmp_path):
     msg = _pf(tmp_path, FakeRun(tmp_path), [(7, 1001, "bash", "2", "0")])
-    assert msg and "7 (bash)" in msg  # some other filter, not the wrapper's
+    assert msg and "7 (bash)" in msg
 
 
 def test_preflight_refuses_when_the_source_is_missing(tmp_path):
@@ -164,7 +157,6 @@ def test_the_claude_launcher_runs_the_preflight_before_it_detaches(monkeypatch, 
     assert "the wrapper is missing" in capsys.readouterr().err
     monkeypatch.setattr(run_agent.harness, "jail_preflight", lambda u, g: None)
     assert run_agent.main() == 0 and detached == [argv[1:]]
-    # no jail (a laptop dry run): no preflight at all
     monkeypatch.setattr(run_agent.harness, "jail_preflight", lambda u, g: pytest.fail("called"))
     monkeypatch.setattr(sys, "argv",
                         ["run_agent.py", "--task", "wave", "--jail-user", "", "--detach"])
@@ -183,9 +175,6 @@ def test_the_codex_preflight_adds_the_jail_check(monkeypatch, tmp_path):
     ns = types.SimpleNamespace(codex_bin=str(exe), jail_user="asena-agent", jail_group="asena")
     assert rc.preflight(ns) == "stale" and asked == [("asena-agent", "asena")]
     assert rc.preflight(types.SimpleNamespace(codex_bin=str(exe), jail_user="")) is None
-
-
-# ---- the gate (Claude lane belt) --------------------------------------------------------------
 
 
 @pytest.fixture
@@ -228,9 +217,6 @@ def test_ordinary_writes_including_gitignore_still_pass(lay):
         assert harness.decide("Write", {"file_path": str(p)}, b, lay.scratch)[0]
 
 
-# ---- the harness's own files in the shared root ---------------------------------------------
-
-
 def test_a_link_planted_where_the_pid_file_goes_never_reaches_the_gate_token(tmp_path, monkeypatch):
     token = tmp_path / "gate_token"
     token.write_text("s3cret")
@@ -246,7 +232,7 @@ def test_a_link_planted_where_the_pid_file_goes_never_reaches_the_gate_token(tmp
     with pytest.raises(OSError):
         run_agent._detach(["--root", str(root), "--task", "x", "--detach"])
     assert token.read_text() == "s3cret"
-    assert spawned == []  # refused before any harness was started
+    assert spawned == []
     import run_agent_codex as rc
 
     (root / "run_agent_codex.pid").symlink_to(token)
@@ -267,9 +253,6 @@ def test_a_link_planted_where_a_transcript_goes_is_refused(tmp_path):
     tee("one")
     tee("two")
     assert (lay.transcripts / "task-10.md").read_text() == "one\ntwo\n"
-
-
-# ---- the harness's git ------------------------------------------------------------------------
 
 
 def _marker_script(tmp_path: Path, name: str) -> tuple[Path, Path]:
@@ -316,9 +299,6 @@ def test_a_repository_planted_in_the_tree_runs_nothing(tmp_path):
 def test_every_git_call_carries_the_hardening():
     assert workspace_git.HARDEN == ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
                                     "-c", "diff.ignoreSubmodules=all")
-
-
-# ---- where the workspace history lives ---------------------------------------------------------
 
 
 @pytest.fixture
@@ -424,8 +404,6 @@ def test_a_gitdir_home_others_can_write_is_refused(tmp_path, home):
     assert any("commit skipped" in ln and "writable by another user" in ln for ln in lines), lines
 
 
-# ---- the recipes that a bring-up types -------------------------------
-
 JUST = (REPO / "just/g1-real.just").read_text()
 
 
@@ -458,7 +436,7 @@ def test_the_prefixed_spelling_takes_the_same_branch_as_the_positional(name, par
         sh = stmt.replace("{{" + param + "}}", spelling) + f'; printf %s "${found[0]}"'
         got = subprocess.run(["sh", "-c", sh], capture_output=True, text=True, check=True)
         assert got.stdout == value, (spelling, got.stdout)
-    if shutil.which("just"):  # the dry runs differ only in the strip's right-hand side
+    if shutil.which("just"):
         runs = [
             subprocess.run(["just", "-n", name, s], cwd=REPO, capture_output=True, text=True)
             for s in (value, f"{param}={value}")
@@ -510,4 +488,4 @@ def test_every_hand_launched_drive_on_the_thor_carries_the_gripper_gateway():
         for ln in joined.splitlines()
         if "drive_server.py" in ln and " -u " in ln and "{{groot_dds_py}}" not in ln
     ]
-    assert jawless == [], jawless  # no hand-launched drive without the gateway remains
+    assert jawless == [], jawless

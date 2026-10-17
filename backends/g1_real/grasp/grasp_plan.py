@@ -91,15 +91,10 @@ DEFAULT_LOOKS = "data/grasp/looks"
 DEFAULT_REAL_MODEL = "data/grasp/g1_with_yam_real.xml"
 CORRECTIONS = HERE / "grasp_corrections.json"
 ROOM_CAP_MM = 30.0
-GRIPPER_WIDTH_MM = (3.0, 91.0)  # asena/device/tools.py: the jaws' travel the service accepts
+GRIPPER_WIDTH_MM = (3.0, 91.0)
 STEPS = ("look", "mask", "cloud", "grasps", "chains", "correct", "plan")
 STAGE_KEYS = ("PRE-GRASP", "GRASP", "LIFT")
-#: a mask over this share of the frame is not one thing on a desk. Measured on a recorded look
-#: (1280x800): the bar's mask is 0.7 % of the frame and the paper cup's 1.2 %; a point on the
-#: desk returned 33 % of it, a point on the carpet 28 %
 MAX_MASK_SHARE = 0.10
-#: ...and neither is a mask whose fitted thing is longer than this (a strip of the desk's rim, a
-#: shadow): nothing this gripper is sent for on a desk is
 MAX_THING_M = 0.40
 
 
@@ -244,9 +239,6 @@ def _plain(v):
     return v
 
 
-# ──────────── SAM in its own interpreter ────────────
-
-
 def sam_settings(env=None) -> dict:
     """The SAM interpreter, model and device from the environment (the module's docstring)."""
     env = os.environ if env is None else env
@@ -255,7 +247,7 @@ def sam_settings(env=None) -> dict:
     tries = (
         home / ".asena/venvs/sam/bin/python",
         *([Path(env["ASENA_PY"]).expanduser()] if env.get("ASENA_PY") else []),
-        asena_home / ".venv/bin/python",  # the Thor's runtime venv carries SAM
+        asena_home / ".venv/bin/python",
     )
     if env.get("ASENA_SAM_PYTHON"):
         python = Path(env["ASENA_SAM_PYTHON"]).expanduser()
@@ -299,8 +291,6 @@ def run_sam(image: Path, work: Path, name: str, settings: dict, **prompt):
     cmd = sam_command(image, mask_path, overlay, settings, **prompt)
     t0 = time.time()
     mask_path.unlink(missing_ok=True)
-    # ultralytics probes the network at import and pip-installs what it misses, unless told not
-    # to: neither is wanted on the Thor (its venv runs six stack units), and the weights are local
     env = {**os.environ}
     env.setdefault("YOLO_OFFLINE", "true")
     env.setdefault("YOLO_AUTOINSTALL", "false")
@@ -319,10 +309,6 @@ def run_sam(image: Path, work: Path, name: str, settings: dict, **prompt):
     return cv2.imread(str(mask_path), cv2.IMREAD_GRAYSCALE) > 0, info, time.time() - t0
 
 
-# ──────────── the scene for the platform's validator ────────────
-
-
-#: the device takes SCENE_MAX_OBJECTS (16) boxes: the desk and these
 NEIGHBOUR_BOX_CAP = 15
 
 
@@ -390,8 +376,6 @@ def neighbour_boxes(
         )
     return out
 
-
-# ──────────── the preview ────────────
 
 _EDGES = (
     (0, 1),
@@ -494,7 +478,7 @@ def _picture(look, T, desk: gc.Desk, mask, poses, lines, zoom: float = 1.5):
     crop = np.ascontiguousarray(out[int(y0) : int(y1) + 1, int(x0) : int(x1) + 1])
     crop = cv2.resize(crop, None, fx=zoom, fy=zoom, interpolation=cv2.INTER_CUBIC)
     rows = []
-    for text in lines:  # wrapped to the picture's width, word by word
+    for text in lines:
         row = ""
         for word in text.split():
             trial = f"{row} {word}".strip()
@@ -532,9 +516,6 @@ def draw_misses(look, T, cands: list[dict], desk: gc.Desk, mask=None, lines=(), 
     return _picture(look, T, desk, mask, poses, lines, zoom)
 
 
-# ──────────── the steps ────────────
-
-
 def step_look(a) -> dict:
     """1: the look's files, the calibration, the start pose, the work directory."""
     import grab_look
@@ -546,7 +527,7 @@ def step_look(a) -> dict:
     prefix = Path(a.look).expanduser()
     bare = not prefix.is_absolute() and len(prefix.parts) == 1
     if bare and not Path(str(prefix) + "_rgb.jpg").exists():
-        prefix = looks / a.look  # a name: under --looks (a path, or a look right here, is itself)
+        prefix = looks / a.look
     if a.live:
         from asena.device.client import Robot
 
@@ -566,10 +547,8 @@ def step_look(a) -> dict:
             print(f"*** {w}", file=sys.stderr)
     try:
         look = pt.load_look(prefix)
-    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:  # a grab cut short too
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
         raise Refused(f"cannot read the look {prefix}: {exc}") from exc
-    # the body sample must be the frame's: the waist, the tilt and q0 come from it, and nothing
-    # downstream can tell (the poster's waist guard compares the live joints with this sample)
     gap = look["body_gap_s"]
     stale = grab_look.body_gap_fault(gap)
     if stale and not a.stale_body_ok:
@@ -655,10 +634,6 @@ def step_mask(a, ctx: dict, prompt: dict) -> None:
     ctx["mask"] = mask
 
 
-#: a cluster whose points lie mostly inside the object's own footprint (grown by this) and below
-#: its top is the OBJECT, not a neighbour: the stereo's returns on a shiny round can land a few
-#: centimetres beside its colour mask (a can of chips: 1030 points, 4 cm off,
-#: "a thing standing beside it" that every pinch of the can then "hit")
 HALO_MARGIN_M = 0.04
 
 
@@ -697,12 +672,12 @@ def step_cloud(a, ctx: dict) -> None:
         radius = {"radius_m": float(a.desk_radius)} if a.desk_radius else {}
         plane = pt.desk_plane(*cam, look["waist"], look["rpy"], near=mask, **radius, **lens)
         obj = pt.mask_to_points(mask, *cam, plane, height_m=a.height, **lens)
-    except ValueError as exc:  # PlaneError too
+    except ValueError as exc:
         fault = mask_fault(mask)
         raise Refused(f"{fault}: {not_one} ({exc})" if fault else str(exc)) from exc
     info = gc.classify(obj)
     fault = mask_fault(mask, info)
-    if fault:  # before any generator: they would only answer "no candidates"
+    if fault:
         raise Refused(f"{fault}: {not_one}")
     cloud = pt.object_cloud(obj, 2048, look["image_bgr"])
     scene = pt.scene_cloud(
@@ -744,7 +719,7 @@ def step_cloud(a, ctx: dict) -> None:
     )
     oh = gc.overhang(obj, desk)
     if not info["tall"] and oh["E0"] is not None and oh["over_m"] > 0:
-        desk = desk.at(oh["E0"])  # the grasp spot: where the object's centre line crosses the edge
+        desk = desk.at(oh["E0"])
     clusters = [] if a.no_neighbours else gc.neighbour_clusters(scene["pc"], desk)
     clusters, halo = own_halo(clusters, obj)
     if halo:
@@ -900,18 +875,15 @@ def step_chains(a, ctx: dict) -> None:
         "obj": ctx["obj"],
         "object_points": ctx["cloud"]["pc"],
     }
-    # the model the rooms are read on. One that was ASKED for must load; the Mac's local file is
-    # used when it is there; otherwise the platform's model. Each gets the real fingers' travel
-    # box (never the platform's jaws as they are: they end 17 mm short of the fingers)
     asked = a.clearance_model or os.environ.get("ASENA_GRASP_REAL_MODEL")
     local = REPO / DEFAULT_REAL_MODEL
-    if asked == "platform":  # as on a machine without the file: for an A/B, or the Thor's view
+    if asked == "platform":
         asked = real = None
     else:
         real = asked or (str(local) if local.exists() else None)
     try:
         planner = gs.ChainPlanner(q0, desk, scene, corr, clearance_model=real, **kw)
-    except Exception as exc:  # noqa: BLE001 — a model that does not load
+    except Exception as exc:  # noqa: BLE001
         if asked or real is None:
             raise Refused(
                 f"the clearance model {real or 'of the platform'} did not load: {exc}"
@@ -950,7 +922,7 @@ def step_chains(a, ctx: dict) -> None:
         results += run(more)
     ok = [(c, r["plan"]) for c, r in results if r["status"] == "ok"]
 
-    def order(cp):  # merit to two decimals; equal merits: the higher score first
+    def order(cp):
         return (-round(cp[0]["merit"], 2), -cp[0]["score"])
 
     for c, p in ok:
@@ -1108,7 +1080,6 @@ def step_plan(a, ctx: dict) -> Path:
         schema=SCHEMA,
         obs=ctx["prefix"].name,
         look=str(ctx["prefix"]),
-        # the body sample (q0, the waist, the tilt) against the frame the object was seen in
         body_gap_s=gap,
         stale_body_ok=bool(ctx.get("stale_body")),
         waist_planned=bool(getattr(a, "waist", False)),
@@ -1131,8 +1102,6 @@ def step_plan(a, ctx: dict) -> Path:
         comp=1.0 if hand.get("enabled", True) else 0.0,
         shift=0.0,
         close={"name": "close", "gripper": a.side, "width_mm": width},
-        # the device cuts a card's line at 160 characters and puts the scene's distances AFTER
-        # the summary: a short one leaves them on the card
         summary=card_summary(a.name, cand["label"]),
         description=(
             f"GRASP the {a.name} and bring it back: pre-grasp ({plan['pre_grasp']}), slide the "
@@ -1152,8 +1121,6 @@ def step_plan(a, ctx: dict) -> Path:
         corrections=corr,
         clearance_model=ctx["planner"].clearance,
         cloud_npz=str((ctx["work"] / f"{a.name}_cloud.npz").resolve()),
-        # the object's points (torso frame of the look, 0.1 mm): the poster repeats the planner's
-        # tests of the gripper's way against them, on whatever machine it runs
         object_cloud=np.round(np.asarray(ctx["cloud"]["pc"], dtype=float), 4).tolist(),
         notes=notes,
         ranked=[
@@ -1162,7 +1129,6 @@ def step_plan(a, ctx: dict) -> Path:
         ],
         made=time.strftime("%Y-%m-%d %H:%M:%S"),
     )
-    # the chain as the poster will rebuild it, through every check the planner made
     try:
         checked = gs.verify(_plain(plan), clearance_model=ctx["real"])
     except ub.TrajectoryError as exc:

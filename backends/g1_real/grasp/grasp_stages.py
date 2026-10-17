@@ -61,21 +61,15 @@ __all__ = [
     "verify",
 ]
 
-#: (seconds of motion, seconds held) per stage: what the poster passes to trajectory_between
 DURATIONS = {
     "PRE-GRASP": (4.0, 1.0),
-    # held 2 s: at 1 s the device read the hand still moving at the end
     "SLIDE IN": (2.5, 2.0),
     "LIFT": (2.5, 1.0),
     "CARRY": (6.5, 0.5),
-    # a CARRY that ends HELD UP in front (carry_end "hold"): a short move, then held as long as
-    # the platform's 8 s cap on a trajectory leaves, for a person to take the object
     "HOLD": (3.0, 4.5),
 }
-LIFT_OFF_RAD = 0.25  # the resting arm swung this far out at the shoulder: the way out's first pose
-IK_TOL_M, IK_TOL_DEG = 0.004, 6.0  # a stage pose: the grip point and each axis
-#: the way out's second waypoint, tried one by one: (back from the desk, down, toward the arm's
-#: own side) from the pre-grasp, metres — seven measured ones, then three that go up
+LIFT_OFF_RAD = 0.25
+IK_TOL_M, IK_TOL_DEG = 0.004, 6.0
 WAY_OUT = (
     (0.10, 0.10, 0.0),
     (0.08, 0.0, 0.0),
@@ -88,7 +82,6 @@ WAY_OUT = (
     (0.0, -0.08, 0.0),
     (0.10, -0.05, 0.05),
 )
-#: the carry's first waypoint from the lift pose: (back from the desk, up, toward the own side)
 CARRY_OUT = (
     (0.07, 0.0, 0.02),
     (0.07, 0.03, 0.0),
@@ -96,24 +89,13 @@ CARRY_OUT = (
     (0.05, 0.02, 0.04),
     (0.09, 0.04, 0.02),
 )
-#: tried only when no CARRY_OUT waypoint will do: an object picked from well inside the desk is
-#: held along the fingers and still reaches over the desk after a 10 cm retreat, so the way down
-#: to the rest drags it across the desk (on one recorded look, a bar's middle 13.6 cm in: the one
-#: reachable grasp refused on every CARRY_OUT waypoint for the held bar's room to the desk)
 CARRY_FAR = (
     (0.18, 0.08, 0.04),
     (0.24, 0.10, 0.04),
     (0.30, 0.12, 0.06),
     (0.24, 0.16, 0.08),
 )
-#: at a CARRY_FAR waypoint the fingers may also pitch up about the jaw axis by these (degrees):
-#: pulled back with the grasp's own downward tilt the wrist folds into the chest (on that look:
-#: self-contact on every far waypoint); pitched up, the held object rises off the desk instead
 CARRY_PITCH_DEG = (0.0, 30.0, 60.0)
-#: when no way down to the rest keeps the arm and the held object off the desk (the robot stands
-#: too near it, for example with the edge 41 cm ahead), the CARRY ends HELD UP instead, at
-#: one of these from the lift pose: (back from the desk, up, toward the own side, fingers pitched
-#: up by degrees). The rest is then reached after a step back, or after a person takes the object
 CARRY_HOLD = (
     (0.0, 0.06, 0.0, 45.0),
     (0.04, 0.06, 0.02, 45.0),
@@ -123,63 +105,23 @@ CARRY_HOLD = (
     (0.0, 0.08, 0.0, 0.0),
     (0.07, 0.03, 0.0, 0.0),
 )
-#: no stage pose may bring a wrist joint of the reaching arm within this of its limit. A chain that
-#: commanded the wrist yaw to 0.03 rad of its limit at the pre-grasp and the roll to 0.03 at the
-#: grasp: SONIC fell 0.6-0.7 rad short on the wrist and the grip landed 45-85 mm and 31-40 deg off.
-#: Chains that kept 0.57 rad or more landed within 1-3 cm; one that kept 0.75 landed 10 mm and
-#: 5 deg off at the pre-grasp
 WRIST_MARGIN_RAD = 0.5
-#: the way home when no Cartesian carry waypoint will do: fold the elbow at the lift to
-#: this (the hand comes back toward the shoulder and up, off the desk), lower the folded arm to the
-#: rest's shoulder (the hand passes close in front of the body, behind the desk's edge), extend to
-#: the rest. Joint-space vias: rebuild() replays them exactly
 FOLD_ELBOW_RAD = (1.6, 1.8, 2.0)
-#: a CARRY that ends held up leaves the arm to the drive's own return to the rest when
-#: the chain ends, which is not planned and hit the desk. Off: every chain ends at the
-#: rest along a planned way
 ALLOW_HOLD_END = False
-#: when no way home keeps the HELD OBJECT clear but one keeps the arm and the gripper clear, the
-#: CARRY takes that one: the arm goes home the way it came. The plan says so (carry_held_clear False,
-#: carry_warning): the object is likely to meet the desk on the way and may be knocked out of the
-#: jaws. Example: a counter 11 cm above the torso origin and 40 cm ahead; the
-#: best way home brought the held bar 28 mm into the counter's edge with the arm 3-8 mm clear
 RETRACE_WHEN_HELD_BLOCKED = True
-#: the waist joints the solver may move with the arm when a plan asks for it (grasp_plan.py
-#: --waist), as (low, high) rad from the look's own. The drive streams all 17 upper-body targets,
-#: the waist's among them, to SONIC while the legs balance in place (drive_server UpperBodyJob).
-#: Modest ranges: the WBC balances with the waist. Example: a counter at chest
-#: height 33 cm ahead left the arm alone no way up from the rest; leaning or turning the torso
-#: moves the shoulder where stepping back would have
 WAIST_RANGE_RAD = {
-    # yaw LOCKED: a 0.3 rad turn commanded during SLIDE IN put the
-    # grip 75 mm off its command — SONIC turns the waist with the whole body, not as a joint
     "waist_yaw_joint": (0.0, 0.0),
     "waist_roll_joint": (-0.15, 0.15),
     "waist_pitch_joint": (-0.25, 0.10),
 }
 HELD_GEOM = "held_object"
-#: a pre-grasp backed off along the fingers is taken without looking sideways when the arm keeps
-#: this much room to the robot's own body on the way; below it the sideways pre-grasps are tried
-#: too, and one of them is taken when it keeps SIDEWAYS_GAIN_MM more. (A bar at a desk's edge:
-#: backing off 6 cm validates with 27 mm to the torso, its sideways pre-grasp keeps 33 mm.)
 SELF_ROOM_OK_MM = 40
 SIDEWAYS_GAIN_MM = 5
-#: a stage that brings the gripper nearer than this to the desk, a neighbour or the robot's own
-#: body ON THE CLEARANCE MODEL is refused, validated or not: the platform's jaws are 17 mm shorter
-#: than the real fingers, and a chain it passed read -1 mm on the real geometry
 MIN_ROOM_MM = 3
-#: from this long into the LIFT the held object must be clear of the desk it rested on
 LIFT_FREE_S = 1.2
-#: what the plan records when the rooms were read on the platform's model (with the fingers'
-#: travel box added in memory, as every clearance model gets): no real-gripper model file there
 PLATFORM = "the platform's model with the real fingers' travel box added"
-#: while the held object still rests on the desk (the lift's first LIFT_FREE_S) it may not go
-#: deeper into the desk's box than this below where it started: it leaves its support, it is
-#: not pressed through it (the lifts that the robot played rise from the first sample: 0 mm)
 SUPPORT_DIP_MM = 2.0
-#: fewer points of the object than this is no cloud to test the gripper's way against
 MIN_CLOUD_POINTS = 50
-#: the box build_model adds to the gripper: the fingers over their whole travel, to their real end
 FINGERS_GEOM = "real_{side}_fingers"
 
 
@@ -263,7 +205,7 @@ class Arm:
             i for i, n in enumerate(ub.UPPER_BODY_JOINTS) if n.startswith(f"{side}_wrist_")
         ]
         self.bid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, ub.HAND_BODIES[side])
-        if waist:  # the waist moves with the arm, inside its range about the start pose
+        if waist:
             wj = [i for i, n in enumerate(ub.UPPER_BODY_JOINTS) if n in waist]
             for i in wj:
                 lo_r, hi_r = waist[ub.UPPER_BODY_JOINTS[i]]
@@ -360,7 +302,7 @@ class Arm:
             q, e, fa, ja = self.ik(s, grip_t, fingers_t, jaw_t)
             if e > tol_m or fa > tol_deg or ja > tol_deg:
                 why["not reached"] = why.get("not reached", 0) + 1
-                cost = e + 0.001 * max(fa, ja)  # a degree counts like a millimetre
+                cost = e + 0.001 * max(fa, ja)
                 if self.nearest_miss is None or cost < self.nearest_miss["cost"]:
                     self.nearest_miss = {"cost": cost, "mm": e * 1000, "deg": max(fa, ja), "q": q}
                 continue
@@ -385,7 +327,7 @@ class Arm:
     def wrist_margin(self, q) -> float:
         """How near the reaching arm's wrist joints come to their limits at q (rad, the least)."""
         q = np.asarray(q, dtype=np.float64)
-        lo = self.lo - self.ub.LIMIT_MARGIN_RAD  # the model's own limits (lo/hi carry a margin)
+        lo = self.lo - self.ub.LIMIT_MARGIN_RAD
         hi = self.hi + self.ub.LIMIT_MARGIN_RAD
         return float(min(min(q[k] - lo[k], hi[k] - q[k]) for k in self.wrists))
 
@@ -712,7 +654,7 @@ def rebuild(plan: dict, q_live=None, model=None) -> dict:
     side = plan.get("side", "right")
     q_live = [float(v) for v in (plan["q0"] if q_live is None else q_live)]
 
-    waist = bool(plan.get("waist_planned"))  # grasp_plan.py --waist: the waist is the plan's
+    waist = bool(plan.get("waist_planned"))
 
     def here(q):
         return [
@@ -808,7 +750,7 @@ def verify(plan: dict, q_live=None, *, clearance_model="plan") -> dict:
         clearance_model=clearance_model, obj=obj, object_points=pts, q_look=q0,
     )  # fmt: skip
     out = pl.check({k: v["trajectory"] for k, v in stages.items()})
-    if plan.get("carry_held_clear") is False:  # declared by the planner (RETRACE_WHEN_HELD_BLOCKED)
+    if plan.get("carry_held_clear") is False:
         held_carry = [x for x in out["problems"] if x.startswith("CARRY: the held object")]
         out["problems"] = [x for x in out["problems"] if x not in held_carry]
         notes += [f"declared by the plan: {x}" for x in held_carry]
@@ -871,7 +813,6 @@ class ChainPlanner:
         self.J = ub.UPPER_BODY_JOINTS
         self.R_IDX = [k for k, n in enumerate(self.J) if n.startswith(f"{side}_")]
         self.own = -desk.e if side == "right" else desk.e
-        # p_look = Rl @ p_here + pl, for a point in the torso frame at q0
         self.Rl, self.pl = np.eye(3), np.zeros(3)
         if q_look is not None:
             t0, t1 = ub.torso_frame(list(map(float, q_look))), ub.torso_frame(list(map(float, q0)))
@@ -899,14 +840,10 @@ class ChainPlanner:
         self.w_by = (
             {k: np.asarray(v, float) for k, v in (hand.get("by_stage") or {}).items()} if on else {}
         )
-        # where the hand IS against the look's scene minus where it is commanded, per stage
-        # (the same for every candidate): the hand offset less the torso shift. Look frame.
         zero = {k: np.zeros(3) for k in ("PRE-GRASP", "GRASP", "LIFT")}
         _des, cmd = gc.apply_corrections(zero, desk, self.corr)
         self.off = {k: -cmd[k] for k in zero}
         self.off["REST"] = np.zeros(3)
-
-    # ---- frames, models
 
     def _clearance_arm(self, held) -> Arm:
         mc = build_model(self.clearance_path, self.scene, self.side, held=held)
@@ -950,8 +887,6 @@ class ChainPlanner:
 
     def _near_ref(self, q) -> float:
         return float(np.abs(np.asarray(q)[self.R_IDX] - self.q_ref[self.R_IDX]).max())
-
-    # ---- the checks, shared by the planner and by verify()
 
     def grasp_fault(self, qg) -> str | None:
         """Why the SOLVED grasp pose will not do, or None. The candidate was screened at its
@@ -1054,8 +989,6 @@ class ChainPlanner:
             problems.append("REACH TEST: the open gripper would push the object on its way")
         return problems
 
-    # ---- PRE-GRASP, SLIDE IN, LIFT
-
     def plan(self, cand: dict, max_poses: int = 3) -> dict:
         """One candidate -> {"status": "ok", "plan": {...}, "approach": "back" | "sideways",
         "n_poses", "n_chains", "seconds"} or {"status": "unreachable" | "no chain", "why": {reason:
@@ -1103,7 +1036,7 @@ class ChainPlanner:
                         chain["approach"] = group
                         got.append(chain)
                 if got:
-                    break  # the first grasp pose (nearest the adopted one) that gives a chain
+                    break
             if not got:
                 return None, 0
             top = max(c["score"] for c in got)
@@ -1191,7 +1124,6 @@ class ChainPlanner:
         rm = {"PRE-GRASP": rm1, "SLIDE IN": rm2, "LIFT": rm3}
         self_min = min(min(v["torso"], v["legs"]) for v in rm.values())
         desk_min = min(v["desk"] for v in rm.values())
-        # the jaw as the solved pose holds it: the wrist's own y, not the candidate's axis
         _p, Rg = arm.wrist(qg)
         js = j if float(Rg[:, 1] @ j) >= 0 else -j
         R_des = np.column_stack([f, js, np.cross(f, js)])
@@ -1255,10 +1187,6 @@ class ChainPlanner:
             qv, ev, _, _ = arm.ik(qp, wp - self._w("PRE-GRASP"), f, j)
             if ev < 0.01 and arm.judge(qv) == "ok":
                 options.append([lift_off, qv.tolist()])
-        # the folded way up (the chain's way home, reversed): fold the elbow at the rest, raise
-        # the folded arm to the pre-grasp's shoulder (the hand rises close in front of the body,
-        # behind the desk's edge), then reach out to the pre-grasp. Example: a
-        # counter's front 31 cm ahead at chest height, every waypoint way up passed through it
         ke = self.J.index(f"{self.side}_elbow_joint")
         for e in FOLD_ELBOW_RAD:
             v1 = self.lift_off.copy()
@@ -1281,8 +1209,6 @@ class ChainPlanner:
                 best = (dd, s1, via, d1, rm)
         return None if best is None else best[1:]
 
-    # ---- CARRY
-
     def carry(self, plan: dict) -> dict | None:
         """Add the CARRY to a plan, in place: from the lift pose back from the desk and down to
         the arm's resting pose swung LIFT_OFF_RAD out (at the measured rest itself the gripper
@@ -1300,7 +1226,7 @@ class ChainPlanner:
         rooms_h = self._held(plan["held"]) if plan.get("held") is not None else None
         back_vias = list(reversed((plan.get("via") or [])[1:]))
         options, fails, blocked = [], [], []
-        for tier in (CARRY_OUT, CARRY_FAR):  # the far waypoints only when the near ones fail
+        for tier in (CARRY_OUT, CARRY_FAR):
             pitches = (0.0,) if tier is CARRY_OUT else CARRY_PITCH_DEG
             for back, up, side, pitch in ((*w, p) for w in tier for p in pitches):
                 fp = _pitched_up(f, j, desk.n, pitch)
@@ -1336,14 +1262,11 @@ class ChainPlanner:
                     fault = arm_fault(rm) or (None if hr is None else held_fault(hr))
                     if fault:
                         fails.append(f"{wpt} + {len(extra)} more: {fault}")
-                        if arm_fault(rm) is None and hr is not None:  # only the held object
+                        if arm_fault(rm) is None and hr is not None:
                             blocked.append(
                                 (hr["desk"][0], tr, via, hr, rm, (back, up, side), pitch)
                             )
                         continue
-                    # the score: the held object's room to the desk, to the body
-                    # (15 mm kinder: it passes the torso on every way back) and the arm's to
-                    # the desk
                     score = rm["desk"]
                     if hr is not None:
                         score = min(hr["desk"][0], hr["things"][0], hr["body"][0] + 15, rm["desk"])
@@ -1351,7 +1274,7 @@ class ChainPlanner:
             if options:
                 break
         end = "rest"
-        if not options:  # fold the elbow, lower the folded arm, extend to the rest
+        if not options:
             ke = self.J.index(f"{self.side}_elbow_joint")
             wr = [self.J.index(f"{self.side}_wrist_{w}_joint") for w in ("roll", "pitch", "yaw")]
             for e in FOLD_ELBOW_RAD:
@@ -1360,7 +1283,7 @@ class ChainPlanner:
                     v1[ke] = max(float(v1[ke]), e)
                     v2 = q_rest.copy()
                     v2[ke] = e
-                    if keep_wrist:  # the held object keeps its attitude while the arm comes down
+                    if keep_wrist:
                         v2[wr] = ql[wr]
                     wpt = f"fold the elbow to {e:.1f} rad, lower, extend"
                     if keep_wrist:
@@ -1383,7 +1306,7 @@ class ChainPlanner:
                     if hr is not None:
                         score = min(hr["desk"][0], hr["things"][0], hr["body"][0] + 15, rm["desk"])
                     options.append((score, tr, via, hr, rm, (0.0, 0.0, 0.0), 0.0))
-        if not options and ALLOW_HOLD_END:  # no way down to the rest: end HELD UP
+        if not options and ALLOW_HOLD_END:
             for back, up, side, pitch in CARRY_HOLD:
                 fp = _pitched_up(f, j, desk.n, pitch)
                 wp = (
@@ -1420,7 +1343,7 @@ class ChainPlanner:
             end = "hold" if options else "rest"
         held_clear = True
         if not options and blocked and RETRACE_WHEN_HELD_BLOCKED:
-            options = [max(blocked, key=lambda o: o[0])]  # the held object's least intrusion
+            options = [max(blocked, key=lambda o: o[0])]
             held_clear = False
         if not options:
             plan["carry_fail"] = fails[:6]

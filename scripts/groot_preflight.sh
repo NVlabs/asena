@@ -1,26 +1,4 @@
 #!/usr/bin/env bash
-#
-# GR00T G1 preflight — verify every precondition BEFORE launching anything.
-#
-# Every check here corresponds to a failure seen on the robot, each
-# of which cost minutes to diagnose from a traceback and one second to catch here.
-#
-# SAFETY. This script is READ-ONLY: it starts nothing, stops nothing, and never
-# commands the robot. Run it as often as you like.
-#
-# Before any motion, independent of this script: clear the area, rope/support
-# the robot, keep the SONIC tmux pane in reach. 'O' there enters damping and THE
-# ROBOT MAY COLLAPSE — support it. No software stop is an emergency stop.
-#
-# Launch order once this passes:
-#   1  SONIC     (NATIVE, human-launched in your tmux — keeps 'O' reachable)
-#                see backends/g1_real/SONIC_NATIVE.md
-#   2  just groot-up   (the whole stack; docs/DEPLOYMENT_G1_THOR.md §5)
-#   3  just groot-deck -> ARM, then START
-#
-# Usage: bash scripts/groot_preflight.sh [thor-host]
-# The Thor's paths are the recipes' environment variables (just/g1-real.just):
-# ASENA_THOR_HOST, ASENA_THOR_IP, ASENA_HOME, ASENA_ROOT, ASENA_SONIC_DEPLOY, ASENA_PY.
 set -uo pipefail
 
 HOST="${1:-${ASENA_THOR_HOST:-thor}}"
@@ -36,9 +14,6 @@ bad()  { printf '  \033[31mFAIL\033[0m  %s\n' "$1"; fail=$((fail+1)); }
 warns(){ printf '  \033[33mWARN\033[0m  %s\n' "$1"; warn=$((warn+1)); }
 sec()  { printf '\n\033[1m== %s\033[0m\n' "$1"; }
 
-# ── 1. the link ─────────────────────────────────────────────────────────────
-# The whole stack can go dark because the ethernet dropped, and it
-# presents as "the camera is broken" — check reachability before anything else.
 sec "Link to the robot"
 if ifconfig 2>/dev/null | grep -q "inet 192.168.123."; then
     ok "local interface on 192.168.123.0/24 ($(ifconfig 2>/dev/null | grep -o 'inet 192\.168\.123\.[0-9]*' | head -1 | awk '{print $2}'))"
@@ -53,8 +28,6 @@ if ! ssh -o ConnectTimeout=6 -o BatchMode=yes "$HOST" true 2>/dev/null; then
 fi
 ok "ssh $HOST"
 
-# One SSH round trip for everything remote: the checks are cheap, the latency
-# is not, and a per-check ssh made this take 30 s.
 REMOTE=$(ssh "$HOST" bash -s <<REMOTE_EOF 2>/dev/null
 ROOT="$ROOT"; DEPLOY="$DEPLOY"; VENV="$VENV"
 say(){ printf '%s\t%s\n' "\$1" "\$2"; }

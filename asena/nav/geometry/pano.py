@@ -28,10 +28,6 @@ import math
 
 import numpy as np
 
-#: Vertical field of view for the flattened view. 70 deg keeps a standing
-#: person's head and the floor a couple of metres ahead, which is the band a
-#: navigation operator reads, and drops the ceiling smear that makes a raw
-#: equirect look like a fisheye accident.
 CYL_VFOV_DEG = 70.0
 
 
@@ -65,9 +61,6 @@ def lonlat_to_xy(lon_deg, lat_deg, width_px: int, height_px: int,
         y = (0.5 - lat / 180.0) * (height_px - 1)
     else:
         f = cyl_focal(width_px)
-        # Clamp just below +-90 so tan cannot blow up on a ray that is exactly
-        # vertical; such a ray is outside any sane vfov anyway and will be
-        # clipped by the caller.
         t = np.tan(np.clip(np.radians(lat), -1.5533, 1.5533))
         y = (height_px - 1) / 2.0 - f * t
     return x, y
@@ -85,7 +78,7 @@ def to_cylindrical(eq: np.ndarray, vfov_deg: float = CYL_VFOV_DEG,
     H = cyl_height(W, vfov_deg)
     f = cyl_focal(W)
     ys = (H - 1) / 2.0 - np.arange(H, dtype=np.float64)
-    lat = np.arctan2(ys, f)                       # radians, + is up
+    lat = np.arctan2(ys, f)
     lon = (np.arange(W, dtype=np.float64) / (W - 1) - 0.5) * 2.0 * math.pi
     eu = np.clip(np.rint((lon / (2.0 * math.pi) + 0.5) * (w - 1)),
                  0, w - 1).astype(np.int64)

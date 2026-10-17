@@ -47,21 +47,17 @@ import os
 import sys
 import threading
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # twin_scene.py lives here
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from twin_guard import LOOPBACK, wrong_world_sonic  # noqa: E402  (sys.path above)
+from twin_guard import LOOPBACK, wrong_world_sonic  # noqa: E402
 
-# --- the twin's rendered view: offscreen MuJoCo, no viewer, PNG bytes ---------------------------
 VIEWS = {
-    # free cameras orbit the pelvis: (azimuth, elevation, distance). MuJoCo's azimuth is the
-    # direction the camera LOOKS (0 = along +x, the robot's heading), so a chase view from
-    # behind-left looks forward-right (-45) and "front" looks back at the robot (180).
-    "third": (-45.0, -20.0, 3.0),  # behind-left, the operator's chase view
-    "front": (180.0, -15.0, 2.6),  # in front of the robot, facing it
-    "side": (-90.0, -10.0, 2.8),  # from the robot's left
-    "top": (90.0, -89.0, 4.0),  # straight down
-    "head": None,  # the model's own head_camera (looks 45° down: teleop's view)
-    "ego": "ego",  # a forward-looking camera at the head, along the robot's heading
+    "third": (-45.0, -20.0, 3.0),
+    "front": (180.0, -15.0, 2.6),
+    "side": (-90.0, -10.0, 2.8),
+    "top": (90.0, -89.0, 4.0),
+    "head": None,
+    "ego": "ego",
 }
 _renderers: dict = {}
 
@@ -97,8 +93,6 @@ def render_view(env, view: str = "third", width: int = 640, height: int = 480) -
 
     if view not in VIEWS:
         raise KeyError(f"view must be one of {sorted(VIEWS)}")
-    # the offscreen framebuffer is sized by the model (<visual><global offwidth/offheight>,
-    # 640x480 unless the world says otherwise): a larger request is a hard error, so clamp
     max_w, max_h = int(env.mj_model.vis.global_.offwidth), int(env.mj_model.vis.global_.offheight)
     width, height = max(64, min(max_w, int(width))), max(64, min(max_h, int(height)))
     key = (width, height)
@@ -107,8 +101,6 @@ def render_view(env, view: str = "third", width: int = 640, height: int = 480) -
         r = _renderers[key] = mujoco.Renderer(env.mj_model, height, width)
     cam = mujoco.MjvCamera()
     if VIEWS[view] == "ego":
-        # a free camera whose position works out to the head: lookat 2 m ahead along the
-        # heading, distance 2 m, azimuth = heading, a slight downward elevation
         head = env.mj_data.xpos[env.mj_model.body("torso_link").id].copy()
         head[2] += 0.45
         q = env.mj_data.xquat[env.mj_model.body("pelvis").id]
@@ -215,7 +207,6 @@ def main() -> None:
         )
         sys.exit(2)
 
-    # upstream imports — resolvable when run from the GR00T repo root in.venv_sim
     import zmq
     from gear_sonic.data.robot_model.instantiation.g1 import instantiate_g1_robot_model
     from gear_sonic.scripts.run_sim_loop import ArgsConfig, SimWrapper
@@ -227,15 +218,12 @@ def main() -> None:
     wbc = cfg.load_wbc_yaml()
     wbc["ENV_NAME"] = cfg.env_name
     wbc["ENABLE_ONSCREEN"] = False
-    # loopback, always — see the module docstring
     if wbc.get("INTERFACE") not in LOOPBACK:
         print(f"[sim-loop] yaml INTERFACE={wbc.get('INTERFACE')!r} overridden to 'lo'", flush=True)
     wbc["INTERFACE"] = "lo"
     if args.domain_id is not None:
         wbc["DOMAIN_ID"] = int(args.domain_id)
     if args.robot_scene:
-        # BaseSimulator does Path(GEAR_SONIC_ROOT)/ROBOT_SCENE — an absolute
-        # path passes through, so merged scene xmls can live anywhere reachable
         wbc["ROBOT_SCENE"] = args.robot_scene
         print(f"[sim-loop] ROBOT_SCENE override: {args.robot_scene}", flush=True)
     print(f"[sim-loop] DDS domain {wbc.get('DOMAIN_ID')} on {wbc['INTERFACE']}", flush=True)
@@ -249,10 +237,8 @@ def main() -> None:
         enable_image_publish=False,
     )
     sim = sim_wrapper.sim
-    env = sim.sim_env  # upstream's env: mj_model / mj_data / handle_keyboard_button
+    env = sim.sim_env
 
-    # the agent-editable scene: the pool compiled into the world file, seeded from
-    # its.meta.json (table, carton) so scene_reset returns to the fixture
     import json as _json
 
     from twin_scene import TwinScene
@@ -276,10 +262,9 @@ def main() -> None:
             "(drop = toggle elastic band; get_body/reset_body for scene bodies)",
             flush=True,
         )
-        dropped = False  # robot starts suspended on the band
+        dropped = False
         while True:
             req = rep.recv_json()
-            # fields at the top level (twin_ctl) or under "params" (the device server's Endpoint)
             req = {**req, **(req.get("params") or {})} if isinstance(req, dict) else {}
             action = str(req.get("action", ""))
             try:
@@ -359,12 +344,11 @@ def main() -> None:
                     }
                 else:
                     out = {"status": "error", "message": f"unknown action '{action}'"}
-            except Exception as e:  # noqa: BLE001 — never leave REP un-replied
+            except Exception as e:  # noqa: BLE001
                 out = {"status": "error", "message": f"{type(e).__name__}: {e}"}
             rep.send_json(out)
 
     threading.Thread(target=control, daemon=True).start()
-    # blocks: runs upstream's main sim loop in this (main) thread
     SimulatorFactory.start_simulator(sim, as_thread=False)
 
 

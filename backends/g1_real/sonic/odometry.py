@@ -13,10 +13,9 @@ come from the GR00T checkout's vendored official SDK (definitions only).
 import threading
 import time
 
-# Resolved per machine (SDK checkouts differ between robots) — see sdk_path.py.
 from sdk_path import add_sdk_to_path, resolve_iface
 
-FRESH_S = 0.5  # odometry older than this is considered stale
+FRESH_S = 0.5
 
 
 class OdometryReader:
@@ -30,7 +29,7 @@ class OdometryReader:
         )
         from unitree_sdk2py.idl.unitree_go.msg.dds_ import SportModeState_
 
-        if init_factory:  # empty iface = the NIC on the robot's switch
+        if init_factory:
             ChannelFactoryInitialize(0, resolve_iface(iface))
         self._lock = threading.Lock()
         self._latest: dict | None = None
@@ -40,21 +39,16 @@ class OdometryReader:
             with self._lock:
                 self._latest = {
                     "t_mono": time.monotonic(),
-                    "position": list(msg.position),        # world frame, metres
-                    "velocity": list(msg.velocity),        # world frame, m/s
-                    "yaw": float(imu.rpy[2]) if imu else 0.0,  # world yaw, rad
-                    "yaw_speed": float(msg.yaw_speed),     # rad/s
+                    "position": list(msg.position),
+                    "velocity": list(msg.velocity),
+                    "yaw": float(imu.rpy[2]) if imu else 0.0,
+                    "yaw_speed": float(msg.yaw_speed),
                     "rpy": list(imu.rpy) if imu else [],
                 }
 
         self._sub = ChannelSubscriber("rt/odommodestate", SportModeState_)
-        self._sub.Init(on_msg, 20)  # keep self._sub — GC tears down the subscription
+        self._sub.Init(on_msg, 20)
 
-        # Fallback: the GEAR-SONIC MuJoCo sim bridge (sim2sim) publishes
-        # `rt/odostate` (unitree_hg OdoState_) instead of the firmware's
-        # rt/odommodestate. Subscribe to both; whichever world is on the wire
-        # feeds the same snapshot. NOTE: the sim bridge fills `orientation`
-        # w,x,y,z from MuJoCo qpos (the IDL comment says x,y,z,w — trust the fill).
         try:
             import math
 
@@ -79,20 +73,14 @@ class OdometryReader:
 
             self._sub_odo = ChannelSubscriber("rt/odostate", OdoState_)
             self._sub_odo.Init(on_odo, 20)
-        except Exception:  # noqa: BLE001 — older SDK without unitree_hg OdoState_
+        except Exception:  # noqa: BLE001
             self._sub_odo = None
 
-        # Battery (BMS): rides the odom snapshot -> drive state -> the deck's
-        # batt pill. Guarded end to end — battery is a garnish; odometry
-        # must never die for it (an unguarded hg import kills the stream
-        # server's odom feed).
         self._bms: dict | None = None
         try:
             from unitree_sdk2py.idl.unitree_hg.msg.dds_ import BmsState_
 
             def on_bms(msg):
-                # temperature[12]: NTC probes; 0 / -32768 = unpopulated; some
-                # firmware reports 0.1 degC units (values > 200 scale down)
                 temps = [t for t in list(msg.temperature) if t not in (0, -32768)]
                 tmax = max(temps) if temps else None
                 if tmax is not None and tmax > 200:
@@ -107,8 +95,8 @@ class OdometryReader:
             for topic in ("rt/lf/bmsstate", "rt/bmsstate"):
                 b = ChannelSubscriber(topic, BmsState_)
                 b.Init(on_bms, 5)
-                self._sub_bms.append(b)   # hold refs — GC tears down subs
-        except Exception:  # noqa: BLE001 — no BmsState_ in this SDK tree
+                self._sub_bms.append(b)
+        except Exception:  # noqa: BLE001
             self._sub_bms = None
 
     def snapshot(self) -> dict | None:
@@ -138,10 +126,6 @@ class SimOdometryReader:
 
     def __init__(self, socket_path: str, hz: float = 25.0,
                  fresh_s: float = 1.0) -> None:
-        # fresh_s is wider than the DDS reader's FRESH_S: a MuJoCo backend
-        # that serves physics + renders + several clients on ONE REP socket
-        # has poll latency spikes under load (a render holds the lock ~80 ms).
-        # 1 s is still 10x the servo's control period.
         import math
 
         import zmq
@@ -179,7 +163,7 @@ class SimOdometryReader:
                             "rpy": [roll, math.asin(sinp), yaw],
                         }
                 except Exception:
-                    if sock is not None:  # REQ is broken after a timeout — rebuild
+                    if sock is not None:
                         sock.close(linger=0)
                         sock = None
                     time.sleep(0.5)

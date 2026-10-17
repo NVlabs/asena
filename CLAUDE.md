@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 This file gives guidance to Claude Code for work in this repository: the real-robot system of
-ASENA (<https://asena-bot.github.io/>), in which a jailed coding agent operates a Unitree G1 humanoid
+ASENA (<https://research.nvidia.com/labs/gear/asena/>), in which a jailed coding agent operates a Unitree G1 humanoid
 with a Jetson AGX Thor. Every motion is a card that a person approves on the deck.
 
 ## Read first
@@ -12,7 +12,7 @@ with a Jetson AGX Thor. Every motion is a card that a person approves on the dec
 - `docs/CODING_AGENT_COOKBOOK.md`, `docs/CODING_AGENT.md`: running the coding agent, and its design
 - `docs/GRASP_PERCEPTION.md`: the grasp lane
 - `docs/WIRE.md`: the ZMQ port and topic map. Change a format there first
-- `docs/TESTING.md`: `just test`, `just lint`, and the tests that read the documents
+- `docs/TESTING.md`: `just test`, `just lint`, and what the core suite covers
 - `refs/README.md`: what the coding agent reads at run time, and the rule for what belongs there
 
 ## Layout
@@ -72,7 +72,6 @@ The recipes reach the Thor through environment variables: `ASENA_THOR_HOST` (the
 
 - The tests pin the behaviour. If you change a behaviour on purpose, change its test in the same
   commit and say why.
-- Some tests read the documents (`docs/TESTING.md` lists them). Run them after a document edit.
-- `refs/` is agent-facing: keep it frozen, short and factual. `tests/test_refs.py` enforces the rule.
+- `refs/` is agent-facing: keep it frozen, short and factual. `tests/test_refs.py` checks it.
 - Reviews: prefer an independent read-only review before you merge anything that touches motion
   authority (the drive, the facade's token gate and guard, the supervisor's guarded unit).

@@ -17,20 +17,13 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backends" / "g1_mujoco"))
 
 
-# ── 1. the facade: three ports, three threads ──────────────────────────────
-
-
 def test_the_facade_serves_each_port_on_its_own_thread():
     src = (REPO / "backends/g1_mujoco/nav_facade.py").read_text()
     assert 'threading.Thread(target=_serve_nav, name="nav-write", daemon=True).start()' in src
     assert 'threading.Thread(target=_serve_rep, args=(probe, "probe", PROBE_OK),' in src
     assert '_serve_rep(sock, "action", None)' in src
-    # the deadman mark and the token check survive on every branch
     assert src.count("_mark_link(params)") == 2
     assert src.count("check_auth(action, params") >= 2
-
-
-# ── 2. the halt epoch ───────────────────────────────────────────────────────
 
 
 def test_a_halt_during_planning_drops_the_leg():
@@ -41,13 +34,10 @@ def test_a_halt_during_planning_drops_the_leg():
     f = nf.NavFacade.__new__(nf.NavFacade)
     f._pixel_proposal = {}
     submitted = []
-    # the leg executor is internal: _submit_leg calls it directly, no socket dispatches it
     f.vln_traj_execute = lambda p: submitted.append(p) or {"status": "ok"}
     seq0 = f._halt_seq
-    # no halt in between: the leg goes, whole, as the final chunk
     assert f._submit_leg([[0.5, 0.0]], seq0)["status"] == "ok"
     assert submitted == [{"waypoints": [[0.5, 0.0]], "final": True}]
-    # a halt landed while the leg was planned: the leg is dropped, not sent
     with f._go_lock:
         f._halt_seq += 1
     submitted.clear()
@@ -107,7 +97,6 @@ def test_a_halt_during_the_submission_itself_stops_the_drive_again():
     seq0 = f._halt_seq
 
     def submit():
-        # a halt lands WHILE the drive is being talked to
         with f._go_lock:
             f._halt_seq += 1
         calls.append("follow_path")
@@ -118,7 +107,6 @@ def test_a_halt_during_the_submission_itself_stops_the_drive_again():
     src = (REPO / "backends/g1_mujoco/nav_facade.py").read_text()
     i = src.index("def _submit_motion")
     body = src[i : src.index("def _submit_leg")]
-    # the lock is never held across the I/O: fn() sits between two lock blocks
     assert (
         body.index("with self._go_lock:")
         < body.index("r = fn()")

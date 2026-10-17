@@ -31,19 +31,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dmcan  # noqa: E402
 
-KP, KD = 6.0, 0.08               # softer than the package's 20 / 0.3, which limit-cycled
+KP, KD = 6.0, 0.08
 KP_MAX, KD_MAX = 20.0, 0.5
 LOOP_HZ = 200
 FEEDBACK_TIMEOUT_S = 0.05
 MAX_FEEDBACK_AGE_S = 0.05
 POS_GUARD_RAD = 11.0
 TRAVEL_MARGIN_RAD = 0.3
-TARGET_TOL_RAD = 0.15             # scaled down to 25 % of small moves
-SETTLE_S = 0.15                  # on target and nearly still for this long = reached
+TARGET_TOL_RAD = 0.15
+SETTLE_S = 0.15
 SETTLE_VEL_RAD_S = 1.0
-SETTLE_EXTRA_S = 1.5             # beyond --hold-s, before "did not settle"
+SETTLE_EXTRA_S = 1.5
 VEL_ABORT_RAD_S = 8.0
-# The comm-loss watchdog is the fallback for a hung or killed process (see _hard_exit).
 WATCHDOG_MAX = dmcan.WATCHDOG_MAX
 MAX_DELTA_RAD = 3.0
 MAX_SPEED_RAD_S = 2.0
@@ -94,7 +93,7 @@ class Controller:
         self.t_next = None
         self.settle_target = None
         self.last_violation = None
-        self.took_control = False  # set just before our first ENABLE; cleanup disables only then
+        self.took_control = False
 
     def pre_guard(self, fb) -> None:
         """Samples seen before our ENABLE (a disabled motor should be at rest)."""
@@ -153,8 +152,6 @@ class Controller:
             t = time.monotonic() - t0
             if t > duration:
                 if self.settle_target is None:
-                    # From here on every sample (replies and drained frames, via guard)
-                    # that is off target or moving restarts the settle interval.
                     self.settle_target = p_to
                     self.last_violation = time.monotonic()
                 if (time.monotonic() - self.last_violation >= SETTLE_S
@@ -227,7 +224,6 @@ class Controller:
         self.zero_torque(0.3, "zero torque")
 
 
-# shared with the gripper service
 disable_confirmed = dmcan.disable_confirmed
 
 
@@ -271,7 +267,7 @@ def main(argv=None, bus_factory=dmcan.SocketCanBus, find_iface=dmcan.named_iface
     controller = None
     try:
         try:
-            dmcan.side_lock(a.side)  # the lock fd stays open until os._exit
+            dmcan.side_lock(a.side)
         except dmcan.Busy as e:
             raise Abort(str(e))
         iface = find_iface(a.side)
@@ -297,7 +293,7 @@ def main(argv=None, bus_factory=dmcan.SocketCanBus, find_iface=dmcan.named_iface
             last_pos = controller.fb["pos"] if controller.fb else None
             confirmed = disable_confirmed(motor, last_pos)
         elif motor is not None:
-            confirmed = True  # never sent ENABLE: nothing of ours to disable, and another controller is not ours to stop
+            confirmed = True
         if bus is not None:
             try:
                 bus.close()

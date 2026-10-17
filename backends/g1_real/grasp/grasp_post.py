@@ -52,15 +52,10 @@ for _p in (str(HERE), str(REPO)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-#: the waist the plan was made at against the live one: past this the torso frame the targets
-#: live in has turned enough to say so (0.02 rad at 0.3 m is 6 mm)
 WAIST_WARN_RAD = 0.02
-#: ...and past this the chain is not posted: 0.05 rad at 0.3 m is 15 mm, more than the finger
-#: ends are kept short of the desk
 WAIST_REFUSE_RAD = 0.05
 
 
-#: the jaws' opening for the chain's first card (the service's travel is 3..91 mm)
 OPEN_MM = 90.0
 
 
@@ -152,10 +147,6 @@ def build(plan: dict, q_live: list[float], mode: str) -> tuple[dict, list[str]]:
         swing = -gs.LIFT_OFF_RAD if side == "right" else gs.LIFT_OFF_RAD
         lift_off[J.index(f"{side}_shoulder_roll_joint")] += swing
         via = ([lift_off] + [here(v) for v in plan["via"][1:]]) if plan.get("via") else None
-        # the chain's own PRE-GRASP path (checked above), out, held, and back the same way:
-        # 3 s and 2 s, as a reach test on the robot played them; where that asks a joint for too abrupt
-        # a change of speed, 3.5 s and 1 s (8 s is the platform's cap; 1 s held still reads a
-        # landing)
         tr = rep = last = None
         for dur, hold in ((3.0, 2.0), (3.5, 1.0)):
             try:
@@ -168,8 +159,6 @@ def build(plan: dict, q_live: list[float], mode: str) -> tuple[dict, list[str]]:
                 tr = rep = None
                 last = exc
                 continue
-            # the same path as the chain's PRE-GRASP at another pace is another set of poses:
-            # the planner's rooms and the object's cloud are read on THIS round trip
             faults = checked["planner"].check_reach(tr, dur)
             if faults:
                 raise ValueError("; ".join(faults))
@@ -186,9 +175,6 @@ def build(plan: dict, q_live: list[float], mode: str) -> tuple[dict, list[str]]:
         )
         return {"trajectory": tr, "scene": plan["scene"], "summary": summary}, lines
     close = plan.get("close") or {"name": "close", "gripper": side, "width_mm": 18}
-    # the jaws rest nearly closed and open only here, as the chain's own first card: opening at the
-    # rest pose, before the arm moves, keeps the swing of the
-    # pads away from the object
     stages = [
         {"name": "open", "gripper": side, "width_mm": OPEN_MM},
         {"name": "PRE-GRASP", "trajectory": rebuilt["PRE-GRASP"]["trajectory"]},
@@ -292,7 +278,7 @@ def main(argv=None) -> int:
         txt = d.get("text") or d.get("message") or json.dumps(d)
     except urllib.error.HTTPError as exc:
         txt = f"CALL REFUSED ({exc.code}): {exc.read().decode(errors='replace')[:2000]}"
-    except Exception as exc:  # noqa: BLE001 — whatever happened, it goes into the result file
+    except Exception as exc:  # noqa: BLE001
         txt = f"CALL FAILED: {exc!r}"
     print(f"[{a.mode}] answered after {time.time() - t0:.0f} s:\n{txt}", flush=True)
     out = Path(a.plan).with_name(f"{Path(a.plan).stem}_{a.mode}_result_{int(t0)}.txt")

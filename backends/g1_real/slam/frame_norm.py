@@ -15,17 +15,14 @@ the canonical frame and ~-0.5 when the init landed z-up) and, when flipped,
 applies the involution to every map-frame message BEFORE it reaches the wire.
 Consumers keep exactly one convention to reason about.
 
-No ROS imports — unit-tested from the repo (tests/test_frame_norm.py); the
-bridge imports it beside itself on the Thor.
+No ROS imports: the bridge imports it beside itself on the Thor.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-#: |median z| below this is too ambiguous to call — keep sampling.
 DECIDE_MIN_ABS = 0.2
-#: scans to sample before deciding (matches GlobalMap's floor lock).
 DECIDE_SAMPLES = 8
 
 
@@ -65,9 +62,6 @@ class FrameNorm:
             return None
         med = float(np.median(self._samples))
         if abs(med) < DECIDE_MIN_ABS:
-            # ambiguous (robot boxed in by tall structure?) — canonical
-            # assumption, said loudly: a wrong silent guess here inverts
-            # the world for every consumer.
             self.flip = False
             return (f"map-frame orientation AMBIGUOUS (median z {med:+.2f}) "
                     "— assuming canonical z-down; verify the deck")

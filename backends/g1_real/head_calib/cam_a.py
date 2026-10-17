@@ -24,20 +24,11 @@ import subprocess
 import time
 from pathlib import Path, PurePosixPath
 
-# Processes that hold the OAK (depthai access is exclusive), by the script or module a python
-# process runs: the gr00t server (oak_server.py), the head_oak_server.py units, gr00t's own
-# camera servers, and a calibration capture session (capture.py is a common name: head_calib's only).
 HOLDER_SCRIPTS = ("oak_server.py", "head_oak_server.py")
 HOLDER_PREFIXES = ("oak_snap_server", "composed_camera")
 CAPTURE = ("head_calib", "capture.py")
-#: modules that execute the script they are given (`python -m pdb capture.py` runs capture.py);
-#: every other -m module only reads its arguments (py_compile, ruff, a linter)
 RUNNERS = ("pdb", "cProfile", "profile", "trace")
-# The broad pgrep that lists the candidates: a command line naming any of them ("capture" also
-# catches `-m capture` and `-m head_calib.capture`); /proc then says what each one runs.
 CANDIDATES = "oak_server|composed_camera|oak_snap_server|capture"
-# Where there is no /proc (the Mac), this regex on the command line decides, as before: the
-# head_oak_server.py units match oak_server, a capture only by its head_calib/capture.py path.
 HOLDERS = "oak_server|composed_camera|oak_snap_server|head_calib/capture.py"
 PROC = Path("/proc")
 
@@ -159,16 +150,16 @@ def runs_holder(pid_dir: Path) -> bool:
     try:
         raw = (pid_dir / "cmdline").read_bytes()
     except OSError:
-        return False  # gone since the pgrep
+        return False
     argv = [os.fsdecode(t) for t in raw.rstrip(b"\0").split(b"\0")]
     if len(argv) == 1:
-        argv = argv[0].split()  # a rewritten process title: one space-joined string
+        argv = argv[0].split()
     if not argv or not PurePosixPath(argv[0]).name.startswith("python"):
-        return False  # an editor or a pager on capture.py holds nothing
+        return False
     try:
         cwd = os.readlink(pid_dir / "cwd")
     except OSError:
-        cwd = None  # another user's process: its relative paths cannot be resolved
+        cwd = None
     module, script, rest = python_target(argv)
     paths = [script] if script else []
     if module:

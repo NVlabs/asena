@@ -121,7 +121,6 @@ def main(argv=None) -> int:
 
     calib_path = Path(a.calib).expanduser().resolve()
     offer, seq, run = frames(a.look, json.loads(calib_path.read_text()))
-    # the wires are named but never started: the tap is fed by hand
     tap = WireTap(None, None, oak_wire="tcp://127.0.0.1:1", oak_depth_wire="tcp://127.0.0.1:2")
     box = build_toolbox(DeviceConfig(events_pub="", toolset="raw"))
     box.probe = box.main = box.events = _Silent()

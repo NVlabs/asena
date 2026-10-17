@@ -15,10 +15,7 @@ import subprocess
 import sys
 import time
 
-#: the same ssh alias the rest of the tooling uses (just/g1-real.just
-#: groot_host); a bare user@dns fails host-key verification
 HOST = os.environ.get("ASENA_THOR_HOST", "thor")
-#: the runtime venv's python ON THE THOR (ASENA_PY, as the recipes read it)
 THOR_PY = os.environ.get(
     "ASENA_PY", os.environ.get("ASENA_HOME", "/home/unitree/asena") + "/.venv/bin/python")
 PROBE = """
@@ -41,9 +38,6 @@ def main() -> int:
     deadline = time.time() + 40
     last = {}
     while time.time() < deadline:
-        # code over STDIN, never as a quoted argv string: nested quotes in
-        # the probe get mangled by the remote shell and the check then
-        # reports a camera failure that is really a quoting failure
         r = subprocess.run(["ssh", HOST, py, "-"], input=PROBE,
                            capture_output=True, text=True, timeout=30)
         try:
@@ -55,17 +49,10 @@ def main() -> int:
                   f"(age {last.get('age')}s)")
             return 0
         time.sleep(4)
-    # name WHICH failure it is: "no camera on USB" and "camera on USB but
-    # the wrong unit is running" need different hands-on actions, and a
-    # single message sends someone to restart a unit when the real answer
-    # is to wake the camera
     usb = subprocess.run(["ssh", HOST, "lsusb"], capture_output=True,
                          text=True, timeout=20).stdout
     x5, theta = "2e1a:0005" in usb, "05ca:2717" in usb
     if not x5 and "070a:4027" in usb:
-        # a THIRD state: the X5 present but enumerated as 070a:4027 —
-        # its file-transfer/U-disk mode. "No camera" advice would send the
-        # human to wake a camera that is already awake.
         print("[up] *** the X5 IS on USB but in FILE-TRANSFER mode "
               "(070a:4027), not webcam mode. On the camera's screen, "
               "choose 'Webcam' in the USB mode dialog, then re-run "
@@ -80,11 +67,6 @@ def main() -> int:
               "hold Mode until the screen says Webcam, then re-run "
               "`just groot-up`.", flush=True)
         return 1
-    # SELF-HEAL the one case that is unambiguous: a camera is on USB and
-    # the other unit is running. The X5 enumerates only in webcam mode, so
-    # groot-up's lsusb pick is a snapshot that goes stale the moment the
-    # camera sleeps — making a human retype the fix every time is how a
-    # session gets lost to a green light.
     want = "insta" if x5 else "theta"
     other = "theta" if x5 else "insta"
     print(f"[up] *** a camera IS on USB ({want}) but nothing is "

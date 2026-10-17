@@ -24,16 +24,9 @@ import math
 import threading
 import time
 
-# MODULE SCOPE, not inside build_app, and the reason is not style. This
-# module is `from __future__ import annotations`, so FastAPI resolves a
-# route's type hints against the MODULE globals — a Request imported
-# inside build_app is invisible there, and FastAPI silently reinterprets
-# `request: Request` as a query parameter, answering every /raw call with
-# 422. Kept optional so importing this module without fastapi installed
-# still works (build_app raises on its own import in that case).
 try:
     from fastapi import Request
-except ImportError:  # pragma: no cover — fastapi is a hard dep in practice
+except ImportError:  # pragma: no cover
     Request = None  # type: ignore[assignment,misc]
 
 from asena.device.config import DeviceConfig
@@ -53,7 +46,6 @@ log = logging.getLogger("asena.device")
 
 
 def build_toolbox(cfg: DeviceConfig) -> Toolbox:
-    # one toolset: a stale or mistyped label fails loudly here, before any socket is bound
     if cfg.toolset != "raw":
         raise ValueError(f"unknown toolset {cfg.toolset!r}: the device server serves 'raw' only")
     box = Toolbox(
@@ -61,30 +53,20 @@ def build_toolbox(cfg: DeviceConfig) -> Toolbox:
         main=Endpoint(cfg.facade_main, default_rcv_ms=15000),
         events=EventPublisher(cfg.events_pub),
     )
-    # the lanes (LANE_TOOLS) this server serves. The head tools ride
-    # only where an OAK wire is configured: listed while the camera unit is off (they refuse
-    # then), absent where no camera can ever answer. The gripper the same way, on either
-    # gripper's telemetry wire: listed while its service is down (it refuses then), absent
-    # where no gripper can ever answer
     wires = dict(cfg.gripper_wires or {})
-    any_grip = wires.get("right") or wires.get("left")  # either side serves the tool
+    any_grip = wires.get("right") or wires.get("left")
     box.lanes = (
         LANE_TOOLS
         - TWIN_TOOLS
         - (frozenset() if cfg.oak_wire else HEAD_TOOLS)
         - (frozenset() if any_grip else GRIP_TOOLS)
-        # the grasp lane needs the camera for the look and a gripper for the close
         - (frozenset() if (cfg.oak_wire and any_grip) else GRASP_TOOLS)
     )
-    # the head camera's calibration and the frames the agent looked at, shared by head_look,
-    # point_to_3d and /raw/oak?seq=
     from asena.device.head_view import PinStore
 
     box.head_calib_path = cfg.head_calib_path
     box.head_pins = PinStore()
     if cfg.twin_drive and cfg.twin_socket:
-        # the twin lane: an experiment room next to the real robot; its tools reach
-        # the twin drive and the sim loop only
         from asena.device.twin import TwinLane
 
         box.twin = TwinLane(cfg.twin_drive, cfg.twin_socket, cfg.twin_body_wire)
@@ -113,22 +95,16 @@ def tool_names(box: Toolbox) -> list[str]:
 
 
 try:
-    # module level ON PURPOSE: this file uses `from __future__ import
-    # annotations`, so endpoint annotations are strings and FastAPI resolves
-    # them from module globals — a function-local model silently degrades to
-    # a query parameter (tests/device/test_server.py catches it).
     from pydantic import BaseModel
 
     class ToolCall(BaseModel):
         params: dict = {}
-except ImportError:  # pydantic always present; belt only
+except ImportError:
     ToolCall = None  # type: ignore[assignment]
 
 
-#: a wire frame older than this is not served as "current" (the agent gets a
-#: 503 with the age instead of a stale frame dressed up as fresh)
 RAW_STALE_S = 2.0
-RAW_PANO_STALE_S = 3.0  # the camera publishes ~6 Hz; older than this and the facade copy is used
+RAW_PANO_STALE_S = 3.0
 
 
 def _npz_response(**arrays):
@@ -188,7 +164,6 @@ def _raw_from_tap(what: str, request, tap):
             meta, payload, t_rx = tap.latest("slam_scan")
             pts = _np.frombuffer(payload, dtype="<f4").reshape(-1, 3).copy()
             if frame == "flu":
-                # right-handed, z up — for geometry. NOT what goto() takes: y_map = -y_flu.
                 pts[:, 1] *= -1.0
                 pts[:, 2] *= -1.0
                 return _npz_response(
@@ -199,9 +174,6 @@ def _raw_from_tap(what: str, request, tap):
                     note="right-handed, z up, zero at the lidar's start height; a goto goal from "
                     "these numbers is (x, -y) — see refs/frames.md",
                 )
-            # the AGENT frame: the raw SLAM map exactly as goto() and state() speak it —
-            # x forward at boot, y to the RIGHT, z DOWN (a flipped copy served under this name
-            # would mirror every goal computed from it)
             return _npz_response(
                 pts=pts,
                 t=float(meta.get("t", 0.0)),
@@ -233,8 +205,6 @@ def _raw_from_tap(what: str, request, tap):
         pos = meta.get("position") or [0, 0, 0]
         q = meta.get("quat_xyzw") or [0, 0, 0, 1]
         fx, fy, fz, fyaw = flu_pose(pos, q)
-        # x, y, heading in the AGENT frame = the facade's map_pose (raw SLAM map); the flu block
-        # is the same pose right-handed and z up (fy = -y, fyaw = -heading)
         return JSONResponse(
             {
                 "status": "ok",
@@ -335,8 +305,6 @@ def _raw_oak(what: str, request, box):
     def refuse(code: int, message: str, **extra):
         return JSONResponse({"status": "error", "message": message, **extra}, status_code=code)
 
-    # the calibration's path is the Toolbox's (build_toolbox copies --head-calib); a box built
-    # any other way reads the default, and an empty path is "not installed", never a guess
     calib_path = getattr(box, "head_calib_path", DeviceConfig.head_calib_path)
     if what == "oak_calib":
         calib, why = load_head_calib(calib_path)
@@ -354,9 +322,9 @@ def _raw_oak(what: str, request, box):
     now = time.time()
     newest = tap.latest("oak_rgb")
     q = request.query_params
-    named = q.get("run") or None  # the caller's run: that frame exactly
+    named = q.get("run") or None
     current = newest[0].get("run") if newest else None
-    run = named or current  # the run a frame of the ring must be of
+    run = named or current
     pin = None
     if not q.get("seq"):
         frame = tap.latest(topic)
@@ -393,7 +361,7 @@ def _raw_oak(what: str, request, box):
                 unit=unit,
                 age_s=round(age, 2),
             )
-        if age < -hv.OAK_STALE_S:  # a capture time ahead of this clock is no age at all
+        if age < -hv.OAK_STALE_S:
             return refuse(
                 503,
                 f"the newest {kind} frame's capture time is {-age:.1f} s ahead of this "
@@ -407,11 +375,8 @@ def _raw_oak(what: str, request, box):
         except ValueError:
             return refuse(400, f"?seq= takes a frame number, not {q.get('seq')[:24]!r}")
         pins = getattr(box, "head_pins", None)
-        if pins is None:  # no looks: the ring alone can still hold one seq of two runs
+        if pins is None:
             pins = hv.PinStore()
-        # without run=, the ring's frames of this seq (of the topic served) count too: a look
-        # pinned (old run, 2) and the ring holds (new run, 2) is two pictures under one number,
-        # as two pins are
         ring = [] if named else tap.recent(topic)
         held = [f[0].get("run") for f in ring if f[0].get("seq") == seq]
         pin, fate, why = pins.lookup(seq, named, now, current=current, held=held)
@@ -428,7 +393,7 @@ def _raw_oak(what: str, request, box):
         never = fate == "never"
         if pin is not None:
             frame = pin.depth if depth else pin.rgb
-            if frame is None:  # pinned before its depth arrived: the ring may hold it since
+            if frame is None:
                 frame = tap.by_seq(topic, seq, run=pin.run)
         else:
             frame = tap.by_seq(topic, seq, run=run)
@@ -439,7 +404,6 @@ def _raw_oak(what: str, request, box):
                     "second frame, and the oak unit none"
                 )
             elif never:
-                # never pinned: the pin store's "look, then..." is for the look tool's callers
                 why = (
                     f"frame {seq} is not held: only the camera's newest {HISTORY[topic]} frames "
                     f"are kept, and the frames a look pinned (for {hv.PIN_TTL_S / 60.0:g} min)"
@@ -451,8 +415,6 @@ def _raw_oak(what: str, request, box):
     t_cap = hv.capture_time(meta)
     age = None if t_cap is None else now - t_cap
     if depth:
-        # the arrays a look's depth.npz holds, by the same code: an unknown lens is 'unknown'
-        # with NaN K and dist there and here, never guessed raw or pinhole
         arrays = _head_depth_arrays(meta, payload)
         if arrays is None:
             w, h = meta.get("w"), meta.get("h")
@@ -467,8 +429,6 @@ def _raw_oak(what: str, request, box):
             pinned=pin is not None,
             note=_OAK_DEPTH_NOTE,
         )
-        # uncompressed: 7 ms against savez_compressed's 132 ms for a 1280x800 frame (measured on
-        # a Mac), and the jailed agent reads over loopback
         buf = _io.BytesIO()
         _np.savez(buf, **arrays)
         return Response(buf.getvalue(), media_type="application/octet-stream")
@@ -499,7 +459,6 @@ def _raw_oak(what: str, request, box):
             "X-Oak-Height": str(meta.get("h", "")),
             "X-Oak-Device": str(meta.get("device_id") or ""),
             "X-Oak-Pinned": "true" if pin is not None else "false",
-            # ASCII JSON (json.dumps escapes the rest), so the header stays latin-1
             "X-Oak-Meta": _json.dumps(info, separators=(",", ":")),
         },
     )
@@ -518,7 +477,7 @@ def build_app(box: Toolbox):
             {
                 "tools": sorted(names),
                 "toolset": box.toolset_name,
-                "now": time.time(),  # the device clock
+                "now": time.time(),
                 "phase": getattr(box, "phase", "idle"),
             }
         )
@@ -532,14 +491,11 @@ def build_app(box: Toolbox):
             )
         try:
             out = await getattr(box, name)(**(c.params or {}))
-        except TypeError as exc:  # bad params: say which
+        except TypeError as exc:
             return JSONResponse({"status": "error", "message": f"{name}: {exc}"}, status_code=400)
-        except Exception as exc:  # noqa: BLE001 — a tool bug is a reply, not a crash
+        except Exception as exc:  # noqa: BLE001
             log.exception("tool %s failed", name)
             return JSONResponse({"status": "error", "message": f"{name}: {exc}"}, status_code=500)
-        # the SKILL path: a skill's calls come through HERE. The staged images are not popped
-        # and dropped: they stay staged (the HTTP reply carries their count, not their bytes),
-        # and the panel gets its thumbnails from the same choke point the MCP path uses.
         _publish_result(name, out, box, pop=False)
         return JSONResponse({"status": "ok", "text": out, "n_images": len(box._attach_slot())})
 
@@ -611,9 +567,6 @@ def build_app(box: Toolbox):
                 half_m=r["half_m"],
                 age_s=r.get("age_s", -1.0),
                 pose_xy=_np.asarray(mp.get("position") or [_np.nan] * 2, dtype=_np.float32)[:2],
-                # not `or`: it would publish a legitimate heading of 0.0
-                # as NaN, and a skill's arithmetic would silently produce
-                # NaN coordinates whenever the robot faced +x
                 heading_deg=float(
                     mp["heading_deg"] if mp.get("heading_deg") is not None else _np.nan
                 ),
@@ -621,9 +574,6 @@ def build_app(box: Toolbox):
             )
             return Response(buf.getvalue(), media_type="application/octet-stream")
         if what == "pano":
-            # The WIRE frame, untouched (2880x1440 when the X5 is up). The facade path below caps
-            # at 1600 px — fine for the pano TOOL the model looks at, wrong for an agent that
-            # measures (it would receive 1600x800).
             tap = getattr(box, "tap", None)
             got = tap.latest("rgb360") if tap is not None else None
             if got is not None and got[1] and (time.time() - got[2]) <= RAW_PANO_STALE_S:
@@ -662,10 +612,6 @@ def build_app(box: Toolbox):
             status_code=404,
         )
 
-    #: coding-agent harness annotations: accepted tokenless from
-    #: loopback. They carry NO authority — an artifact record, a task
-    #: boundary the agent declared, its own claim of completion. The
-    #: human's verdict is NOT here: it comes from the deck with the token.
     HARNESS_KINDS = (
         "artifact",
         "task_start",
@@ -700,11 +646,7 @@ def build_app(box: Toolbox):
             if not harness_ok:
                 return JSONResponse({"status": "error", "error": "auth"}, status_code=403)
         if kind == "task_start":
-            box._reset_image_budget()  # a new task gets a fresh image budget
-        # the kind passes THROUGH, stamped with who sent it: prefixing it
-        # would mean the bag carries `operator_llm_usage` while every
-        # extractor keys on `llm_usage`, i.e. a lane that records
-        # everything and matches nothing
+            box._reset_image_budget()
         box._emit(kind, src="watchdog", **p)
         return JSONResponse({"status": "ok", "kind": kind})
 
@@ -730,12 +672,6 @@ def build_app(box: Toolbox):
                 status_code=403,
             )
         phase = str((c.params or {}).get("phase", ""))
-        # Both phases are least-privileged, so a caller on the robot holding the token may set
-        # either: `idle` grants no motion of its own, and `just groot-mode` sets it to clear a
-        # stale reflection gate; `reflection` CLOSES motion — the Codex runner
-        # (scripts/coding_agent/run_agent_codex.py) runs on the Thor and has no client-side gate
-        # of its own, so a refused POST here would leave its reflection running with motion live.
-        # The token check above still stands: the jailed agent holds none.
         if phase not in ("idle", "reflection"):
             return JSONResponse(
                 {"status": "error", "message": f"unknown phase {phase!r}"}, status_code=400
@@ -772,9 +708,6 @@ def _publish_result(name, out, box, pop=True):
                     )
                 except Exception:  # noqa: BLE001
                     continue
-        # 1500, not 220: a reader of this lane (the bag replay's result
-        # rows) shows the full text — an event cap below the display cap
-        # shows a silent cut
         box._emit("tool_result", tool=name, result=str(out)[:1500], thumbs=thumbs)
         return imgs
     except Exception:  # noqa: BLE001
@@ -811,11 +744,6 @@ def _mount_mcp(app, box: Toolbox, names: set) -> None:
     except ImportError:
         log.info("mcp extra not installed — HTTP surface only")
         return
-    # Host-header checking OFF: MCP's DNS-rebinding guard defaults to
-    # localhost-only, and this server is also reached at the Thor's LAN
-    # address (a client on the Mac) — the guard would 421 such a client (it
-    # exists for browser-context servers; this is a LAN service reached by
-    # SDK, and everything dangerous is token-gated at the facade regardless).
     try:
         from mcp.server.transport_security import TransportSecuritySettings
 
@@ -828,17 +756,11 @@ def _mount_mcp(app, box: Toolbox, names: set) -> None:
     from mcp.server.fastmcp import Image as McpImage
 
     def _with_images(fn, n):
-        # the RAW EYES delivery: a tool that staged images returns
-        # [text, *images] so the agent sees the pixels the device saw,
-        # not a prose relay of them
         import functools
 
         @functools.wraps(fn)
         async def wrapped(*a, **k):
             out = await fn(*a, **k)
-            # the RESULT line on the event lane — the conversation is
-            # what makes the feed readable, not the counters. One choke
-            # point for every tool.
             imgs = _publish_result(n, out, box, pop=True)
             operator_imgs = [i for i in imgs if not i.get("panel_only")]
             if not operator_imgs:
@@ -849,16 +771,6 @@ def _mount_mcp(app, box: Toolbox, names: set) -> None:
 
     for n in sorted(names):
         fn = getattr(box, n)
-        # FastMCP reads the signature/docstring for the tool schema; bound
-        # methods carry both — functools.wraps preserves them through the
-        # image wrapper.
-        # structured_output=False: the tools are annotated `-> str`, and
-        # FastMCP otherwise builds an output SCHEMA from that — a
-        # [text, *images] return then fails pydantic validation ("Error
-        # executing tool") instead of becoming image content blocks.
-        # The in-process MCP test covers it (annotation surgery on the
-        # wrapper does not help: inspect.signature follows __wrapped__
-        # back to the original).
         srv.tool(name=n, structured_output=False)(_with_images(fn, n))
     sub = srv.streamable_http_app()
     app.mount("/mcp", sub)
@@ -890,7 +802,7 @@ def start_lane_beacon(box: Toolbox, lane: str, period_s: float = 30.0) -> thread
         while True:
             try:
                 box.probe.call("set_lane", {"lane": lane})
-            except Exception as exc:  # noqa: BLE001 — the facade may not be up yet
+            except Exception as exc:  # noqa: BLE001
                 log.warning("lane beacon: %s", exc)
             time.sleep(period_s)
 
@@ -981,12 +893,6 @@ def main() -> None:
     if any(wires) or "gripper" in getattr(box, "lanes", ()):
         from asena.device.tap import WireTap
 
-        # the gripper telemetry rides the same tap, keyed "gripper:<side>": the jaw width
-        # head_look draws, and the reading gripper() checks before its card and reads after it.
-        # A device that SERVES gripper starts the tap even with no sensor wire, or every call
-        # would refuse 'taps no sensor wires' behind a listed tool. The served lane decides, not
-        # the configured pair: the CLI sets no gripper wire, so the config's pair rides every
-        # unit, and gating on the pair would start a tap unconditionally
         box.tap = WireTap(*wires, gripper_wires=dict(cfg.gripper_wires)).start()
     start_lane_beacon(box, "coding_agent")
     logging.basicConfig(level=logging.INFO)

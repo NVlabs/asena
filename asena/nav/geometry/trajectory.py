@@ -46,7 +46,7 @@ class Pose2D:
 
     x: float = 0.0
     y: float = 0.0
-    yaw: float = 0.0  # radians, CCW-positive, 0 = reference heading
+    yaw: float = 0.0
 
     def as_tuple(self) -> tuple[float, float, float]:
         return (self.x, self.y, self.yaw)
@@ -61,9 +61,9 @@ class Delta:
     """One body-frame motion segment: translate (dx, dy) in the CURRENT heading,
     then turn by dyaw. See module docstring for the exact SE(2) convention."""
 
-    dx: float = 0.0  # forward (m), current body frame
-    dy: float = 0.0  # left (m), current body frame
-    dyaw: float = 0.0  # heading change (rad), CCW-positive
+    dx: float = 0.0
+    dy: float = 0.0
+    dyaw: float = 0.0
 
     def length(self) -> float:
         """Translational length of this segment (m); ignores rotation."""
@@ -127,7 +127,7 @@ def deltas_from_poses(
         c, s = math.cos(cur.yaw), math.sin(cur.yaw)
         ddx, ddy = nxt.x - cur.x, nxt.y - cur.y
         out.append(Delta(
-            dx=ddx * c + ddy * s,        # into cur's body frame (rotate by -cur.yaw)
+            dx=ddx * c + ddy * s,
             dy=-ddx * s + ddy * c,
             dyaw=wrap_angle(nxt.yaw - cur.yaw),
         ))

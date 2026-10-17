@@ -14,8 +14,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-#: Checked in order. ASENA_UNITREE_SDK wins if set. "~/asena" is the default ASENA_HOME of the
-#: robot's user; the second is the GR00T-WholeBodyControl clone that the twin installer makes.
 SDK_CANDIDATES = (
     "~/asena/unitree_sdk2_python",
     "~/asena/asena/backends/gear_sonic/GR00T-WholeBodyControl/external_dependencies/unitree_sdk2_python",
@@ -23,7 +21,6 @@ SDK_CANDIDATES = (
     "~/unitree_sdk2_python",
 )
 
-#: The G1's internal wired switch. deploy.sh resolves "real" the same way.
 ROBOT_SUBNET = "192.168.123."
 
 
@@ -61,7 +58,7 @@ def resolve_iface(explicit: str = "") -> str:
     try:
         out = subprocess.run(["ip", "-br", "addr"], capture_output=True,
                              text=True, timeout=5).stdout
-    except Exception:  # noqa: BLE001 — fall through to the error below
+    except Exception:  # noqa: BLE001
         out = ""
     for line in out.splitlines():
         parts = line.split()
@@ -73,8 +70,6 @@ def resolve_iface(explicit: str = "") -> str:
 
 
 if __name__ == "__main__":
-    # Self-test: run this ON a robot to confirm the DDS prerequisites resolve
-    # before drive_server tries to use them at startup.
     ok = True
     try:
         print("  sdk:  ", add_sdk_to_path())

@@ -40,9 +40,6 @@
   button.on { color:var(--grn); border-color:var(--grn); }
   .panes { display:grid; grid-template-columns:1fr 320px; gap:10px; align-items:start; }
   #map { width:100%; border:1px solid #26262b; background:#000; image-rendering:pixelated; }
-  /* The agent's lane, one row per /operator/events event — the kinds the
-     deck's timeline shows live (words, tool calls, results, artifacts, the
-     task's start, claim and verdict, notes, reflections, proposal outcomes). */
   #agentlog { height:420px; overflow:auto; border:1px solid #26262b;
               padding:6px; background:#0d0d10; display:flex;
               flex-direction:column; gap:4px; }
@@ -84,7 +81,6 @@
 <main>
   <aside id="bags"><div class="muted">loading…</div></aside>
   <section id="stage" style="display:none">
-    <!-- The flattened panorama IS the view. -->
     <div id="cameras">
       <img id="pano" alt="360 frame">
       <div id="oakpane" hidden>
@@ -128,7 +124,6 @@
       <div id="evalbody" class="muted">select a bag</div>
     </div>
     <div class="muted" id="lanes" style="margin-top:10px"></div>
-    <!-- WHICH SYSTEM produced this. Every other panel says what happened. -->
     <div id="prov" class="muted" style="margin-top:8px;font-size:11px"></div>
   </section>
 </main>
@@ -136,10 +131,6 @@
 const $ = id => document.getElementById(id);
 let BAG = null, T = 0, TEND = 0, EVENTS = [], playing = false, timer = null;
 
-// ABSOLUTE. The page is served at '/bags/' and at '/bags' (no slash), and a
-// relative 'api/list' under the second resolves to '/api/list' at the root,
-// which is the DECK's namespace, and 404s — a page stuck on "loading…" for
-// ever when nothing catches the failed fetch.
 const API = '/bags/api';
 
 async function jget(u) { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.json(); }
@@ -149,9 +140,6 @@ function fail(msg) {
 }
 
 async function loadList() {
-  // SAY SO WHEN IT FAILS. "loading…" that never changes is the least
-  // informative thing a page can do; it looks identical to a slow network,
-  // an empty directory, and a routing bug.
   let d;
   try {
     d = await jget(`${API}/list`);
@@ -175,8 +163,6 @@ async function loadList() {
       + ` download title="download the .mcap (Foxglove, flightbag)">\u2913 GET</a>`
       + `<button class="ba del" title="delete this recording — it cannot be re-made">`
       + `\u2716 DEL</button></div>`;
-    // Open on the CARD, act on the BUTTONS. Without stopPropagation a delete
-    // click also opens the bag it is about to remove.
     el.onclick = () => open_(b);
     el.querySelector('.ba[download]').onclick = e => e.stopPropagation();
     el.querySelector('.del').onclick = e => { e.stopPropagation(); del_(b); };
@@ -184,8 +170,6 @@ async function loadList() {
   }
 }
 
-// A recording cannot be re-made — the session it captured is over — so the
-// confirm names the file and its size rather than asking "are you sure?".
 async function del_(b) {
   if (!confirm(`Delete ${b.name}?\n\n${b.span_s}s · ${b.size_mb} MB\n\n`
              + `The session it recorded is over; this cannot be undone.`)) return;
@@ -196,7 +180,7 @@ async function del_(b) {
       signal: AbortSignal.timeout(15000)});
     const d = await r.json();
     if (!r.ok) { alert('not deleted — ' + (d.detail || d.message || r.status)); return; }
-    if (BAG && BAG.name === b.name) {   // the open bag just went away
+    if (BAG && BAG.name === b.name) {
       resetOak();
       BAG = null; $('stage').style.display = 'none'; $('what').textContent = '';
     }
@@ -235,9 +219,6 @@ async function open_(b) {
   seek(0);
 }
 
-// WHICH SYSTEM produced this: the mode, camera, commit and units from
-// /session/meta, and the model and effort each task ran with (its task_start).
-// Text only: every value here was written by a process, none is markup.
 function provenance(sm) {
   const bits = [];
   if (sm) {
@@ -311,8 +292,6 @@ async function evalLoad(name) {
 
 const fmtBytes = n => n == null ? '' : n > 1048576 ? (n / 1048576).toFixed(1) + ' MB'
   : n > 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
-// One /operator/events event -> {cls, tag, text}: the kinds the deck's
-// timeline renders live, the same words where it has them.
 function rowSpec(m) {
   const k = m.kind || '?';
   const tool = String(m.tool || m.name || '').replace('mcp__device__', 'device·');
@@ -339,8 +318,6 @@ function rowSpec(m) {
   return {cls: 'sys', tag: k, text: JSON.stringify(rest).slice(0, 160)};
 }
 
-// Every row: the tag column, the time and the text, set as TEXT (the agent
-// wrote most of it), and the event's pictures out of line from /api/img.
 function renderLog() {
   const log = $('agentlog'); log.innerHTML = '';
   if (!EVENTS.length) {
@@ -391,15 +368,7 @@ function markLog() {
   }
 }
 
-// One in-flight fetch per lane. Dragging the scrubber fires input events far
-// faster than a 47 MB camera lane can answer, and without this the browser
-// queues them all and the picture lags the handle by seconds.
 let frameBusy = false, mapBusy = false, wantMapT = null;
-// Fetch the saved head camera separately: it is a pinhole image, so the
-// panorama projection must never be applied to it.
-// Explicit seeks and bag changes invalidate old responses. Playback keeps one
-// fetch running and queues only the latest time: cancelling on every 250 ms
-// tick would starve a recording that takes longer than one tick to read.
 let oakRequest = null, oakObjectURL = null, oakFrameKey = '', oakPending = false, oakShownAt = null;
 function clearOakImage() {
   if (oakObjectURL) URL.revokeObjectURL(oakObjectURL);
@@ -483,9 +452,6 @@ function refresh(playback = false) {
     img.src = `${API}/pano?f=${f}&t=${T.toFixed(2)}&px=1400`
             + `&proj=${PROJ}&vfov=${VFOV}`;
   }
-  // One bucket per second. The recorder keeps every map frame the bridge
-  // publishes (~2 s apart); a coarser bucket throws frames away and makes
-  // PLAY step where the live deck flows.
   const bucket = Math.floor(T);
   if (bucket !== wantMapT && !mapBusy) {
     wantMapT = bucket; mapBusy = true;

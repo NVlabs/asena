@@ -1,27 +1,4 @@
 #!/bin/bash
-# One-time, as root: make the YAM gripper CAN dongles work across reboots.
-#   1. refuse if another udev rule would name these dongles (e.g. another
-#      service's can_gripper_l/r, which would wake its auto-sweeping server)
-#   2. install the generated bring-up helper and the udev rule that names the
-#      dongles can_right / can_left by USB serial and keeps their raw USB nodes
-#      root-only (the agent jail blocks CAN sockets; a 0666 usbfs node would be
-#      raw USB to the dongle — a stray 80-gs_usb.rules can do that),
-#      and reload udev; install the
-#      tmpfiles.d entry for the per-side locks' directory /run/asena-grippers
-#      (2770 root:unitree, recreated at every boot; never /run/lock)
-#   3. build gs_usb.ko from the vendored NVIDIA source against the running kernel
-#      (skipped when the kernel provides gs_usb), install under updates/asena, load
-#   4. apply to dongles already plugged in: leave correctly configured links alone,
-#      refuse a link with an open CAN socket, roll back a failed rename
-# Idempotent. `--uninstall` removes everything it installed, for every kernel.
-# After a kernel (JetPack) update, run it again.
-#
-# The two dongles' USB serials are this robot's: ASENA_GRIPPER_SERIAL_RIGHT and
-# ASENA_GRIPPER_SERIAL_LEFT, given on the sudo command line (sudo drops an exported
-# variable; dmcan.gripper_serial also reads ~/.asena/grippers.json, which is root's
-# under sudo). Without them it refuses before it changes anything.
-#
-#   just groot-grippers-install            (ssh -t; sudo asks for the password)
 set -euo pipefail
 
 KVER="$(uname -r)"
@@ -57,7 +34,6 @@ DMCAN="$HERE/dmcan.py"
 [ -f "$DMCAN" ] || die "no $DMCAN — sync the repo first (just groot-sync)"
 py() { python3 -c "import sys; sys.path.insert(0, '$HERE'); import dmcan; $1"; }
 
-# --- 1. conflicting naming rules ----------------------------------------------
 SERIALS="$(py "
 try:
     print(' '.join(dmcan.gripper_serial(s) for s in dmcan.GRIPPERS))
@@ -79,7 +55,6 @@ for f in /etc/udev/rules.d/*.rules /lib/udev/rules.d/*.rules; do
   done
 done
 
-# --- 2. helper + names --------------------------------------------------------
 python3 "$DMCAN" --can-up-helper > "$HELPER.tmp"
 chmod 0755 "$HELPER.tmp"
 mv "$HELPER.tmp" "$HELPER"
@@ -88,12 +63,10 @@ chmod 0644 "$RULES.tmp"
 mv "$RULES.tmp" "$RULES"
 udevadm control --reload-rules
 udevadm settle || true
-# the raw USB nodes of dongles already plugged in take the rule's MODE now (a replug would too)
 udevadm trigger --action=change --subsystem-match=usb --attr-match=idVendor=1d50 --attr-match=idProduct=606f 2>/dev/null || true
 udevadm settle || true
 log "installed $RULES and $HELPER"
 
-# --- 2b. the lock directory ------------------------------------------
 LOCK_DIR="$(py "print(dmcan.LOCK_DIR)")"
 LOCK_GROUP="$(py "print(dmcan.LOCK_GROUP)")"
 getent group "$LOCK_GROUP" >/dev/null || die "no group $LOCK_GROUP for $LOCK_DIR"
@@ -106,7 +79,6 @@ systemd-tmpfiles --create "$TMPFILES"
   || die "$LOCK_DIR is $(stat -c '%U:%G %a' "$LOCK_DIR"), want root:$LOCK_GROUP 2770"
 log "installed $TMPFILES ($LOCK_DIR 2770 root:$LOCK_GROUP, recreated at every boot)"
 
-# --- 3. driver ----------------------------------------------------------------
 existing="$(modinfo -n gs_usb 2>/dev/null || true)"
 if [ -n "$existing" ] && [ "$existing" != "$MOD_DIR/gs_usb.ko" ]; then
   log "kernel already provides gs_usb ($existing); not building our copy"
@@ -136,9 +108,7 @@ else
   log "gs_usb loaded"
 fi
 
-# --- 4. apply to dongles plugged in now ----------------------------------------
 for side in right left; do
-  # The probe and the motion test hold this lock while they use the gripper.
   exec {lockfd}>"$(py "print(dmcan.lock_path('$side'))")"
   flock -n "$lockfd" || die "$side: gripper in use (probe or motion test running); stop it and re-run"
   target="$(py "print(dmcan.GRIPPERS['$side']['iface'])")"
@@ -153,8 +123,6 @@ for side in right left; do
   fi
   if [ -d /proc/net/can ]; then
     rcv="$(cat /proc/net/can/rcvlist_*)" || die "$side: cannot read /proc/net/can receive lists"
-    # Data rows start with the device name, or "all" for a socket bound to every
-    # interface; empty lists print "(<dev>: no entry)" (net/can/proc.c).
     use="$(awk -v d="$cur" '$1 == d || $1 == "all" {f = 1} END {print f ? "busy" : "free"}' <<<"$rcv")"
     if [ "$use" != "free" ]; then
       die "$side: a CAN socket is open on $cur or on all interfaces (a controller, probe or candump); stop it and re-run"
@@ -177,7 +145,6 @@ for side in right left; do
   fi
   "$HELPER" "$target" || die "$side: bring-up of $target failed"
   log "$side: $(ip -details link show "$target" | grep -oE 'can (<[^>]*> )?state [A-Z-]+' || echo "$target up")"
-  # the dongle's raw USB node must be root-only (the jail blocks CAN sockets, not usbfs)
   node="$(python3 "$DMCAN" --usb-node "$side")"
   if [ -n "$node" ]; then
     perm="$(stat -c '%a %U:%G' "$node")"

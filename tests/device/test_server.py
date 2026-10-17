@@ -16,9 +16,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 
 def _client():
-    cfg = DeviceConfig(events_pub="")     # no PUB socket in tests
+    cfg = DeviceConfig(events_pub="")
     box = build_toolbox(cfg)
-    # a state() that answers so /tool/state returns ok
     box.probe.replies = {} if hasattr(box.probe, "replies") else None
     return TestClient(build_app(box)), box
 
@@ -29,7 +28,6 @@ def test_tools_endpoint_lists_every_public_async_method():
     listed = set(d["tools"])
     assert listed == set(tool_names(box))
     assert {"pano", "goto", "halt"} <= listed
-    # the listing, the toolset label, the device clock and the phase — nothing else
     assert set(d) == {"tools", "toolset", "now", "phase"}
     assert d["toolset"] == "raw" and d["phase"] == "idle"
 
@@ -72,13 +70,12 @@ def test_the_http_surface_is_the_documented_one():
         ("/phase", ("POST",)),
     }
     if any(getattr(r, "path", None) == "/mcp" for r in app.routes):
-        want.add(("/mcp", ()))  # the MCP mount, where the mcp extra is installed
+        want.add(("/mcp", ()))
     assert ours == want, ours
 
 
 def test_a_working_call_returns_ok_text():
     client, box = _client()
-    # state() reads the facade — point it at a scripted reply
     class E:
         def call(self, a, p=None, rcv_ms=None):
             return {"status": "ok", "map_pose": None, "path_length": 0.0,
@@ -102,7 +99,7 @@ def test_mcp_surface_actually_serves():
     pytest.importorskip("mcp")
     cfg = DeviceConfig(events_pub="")
     box = build_toolbox(cfg)
-    with TestClient(build_app(box)) as c:   # the context runs the lifespan
+    with TestClient(build_app(box)) as c:
         r = c.post("/mcp", json={
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": "2025-03-26",
@@ -127,10 +124,6 @@ def test_the_reflection_phase_gate_is_server_side():
     client = TestClient(build_app(box))
     assert "set_phase" not in tool_names(box), "/phase must not be a tool"
     assert "phase" not in tool_names(box)
-    # explicitly TOKENLESS: this test is about the gate's effect on
-    # motion, not about auth. Leaving it implicit made it pass or fail
-    # depending on whether the developer's machine happened to have a
-    # gate token — auth has its own test below.
     orig, srv._phase_token = srv._phase_token, lambda: ""
     try:
         r = client.post("/phase", json={"params": {"phase": "reflection"}})
@@ -146,7 +139,6 @@ def test_the_reflection_phase_gate_is_server_side():
     try:
         client.post("/phase", json={"params": {"phase": "idle"}})
         assert box.phase == "idle"
-        # idle and reflection are the phases; no mission window opens here
         for bad in ("party", "mission"):
             assert client.post(
                 "/phase", json={"params": {"phase": bad}}).status_code == 400, bad
@@ -189,9 +181,6 @@ def test_every_motion_door_is_closed_during_reflection():
     cfg = DeviceConfig(events_pub="")
     box = build_toolbox(cfg)
     box.phase = "reflection"
-    # re_anchor/checkpoint_begin left with the patrol lane
-    # the sidestep, the jaws and a stage chain join the loop:
-    # the gate runs before any argument, lane or model is looked at
     for call in (lambda: box.goto(1.0, 2.0),
                  lambda: box.walk([[0.0, 0.0], [1.0, 0.0]]),
                  lambda: box.nudge(10.0, 0.0),

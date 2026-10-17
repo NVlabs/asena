@@ -29,8 +29,6 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-#: the only program sudo runs as the jailed user: it installs the seccomp filter (no raw
-#: CAN, no packet sockets, no io_uring, no new namespaces) and execs bash with the same arguments
 JAIL_EXEC = os.environ.get("ASENA_JAIL_EXEC") or "/usr/local/libexec/asena/agent-exec"
 JAIL_SRC = Path(__file__).resolve().parents[2] / "scripts/g1/jail/asena_agent_exec.c"
 _JAIL_FIX = "re-run scripts/g1/thor_agent_jail.sh as root"
@@ -39,7 +37,6 @@ WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 READ_TOOLS = ("Read", "Grep", "Glob", "LS")
 SESSION_TOOLS = ("TodoWrite", "Task", "Agent", "TaskOutput", "TaskStop", "ToolSearch")
 
-#: command position: line start, after; & | ( or a sudo/exec/xargs prefix
 _CMD = r"(?:^|[;&|(]\s*|\bsudo\s+|\bexec\s+|\bxargs\s+(?:-\S+\s+)*)"
 BASH_DENY = re.compile(
     _CMD + r"git(?:\s+\S+){0,4}?\s+(?:commit|push|pull|fetch|reset|checkout|switch|rebase|merge|"
@@ -59,18 +56,13 @@ BASH_DENY = re.compile(
     r"subprocess)\b",
     re.I | re.S,
 )
-#: substrings no Bash command may mention — the same places Read/Grep/Glob are denied
 BASH_DENY_PATHS = (".asena/", ".ssh/", "gate_token", "/bags/", "id_rsa", "id_ed25519", "/.git/")
-#: the gripper CAN buses: the wrapper's filter is the barrier; this is the refusal the
-#: agent can read
 BASH_DENY_CAN = re.compile(
     r"\b(?:AF_CAN|PF_CAN|CAN_RAW|CAN_BCM|CAN_ISOTP|CAN_J1939|SocketCanBus|dmcan|can_right|can_left|"
     r"cansend|candump|cangen|cansniffer|canbusload|slcand)\b",
     re.I,
 )
 
-#: artifacts larger than this ride the lane as a hash + size only (the bag still gets the
-#: teardown tarball); images and text up to this size ride inline
 ARTIFACT_INLINE_MAX = 512 * 1024
 INLINE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".json", ".txt", ".md", ".csv", ".py", ".npz")
 
@@ -119,10 +111,7 @@ class Boundary:
 
     readable: list[Path]
     writable: list[Path]
-    denied_read: list[Path] = field(default_factory=list)  # carve-outs inside readable roots
-    # Roots the jail can replace (they live in its group-writable shared root) are pinned when the
-    # task starts: real path, device and inode. A root that later is a symlink or another directory
-    # is refused, so a swapped workspace/ cannot point the operator's Write/Edit elsewhere.
+    denied_read: list[Path] = field(default_factory=list)
     pinned: dict = field(default_factory=dict)
 
     @staticmethod
@@ -130,7 +119,6 @@ class Boundary:
         return Boundary(
             readable=[repo, layout.workspace, layout.scratch, *(extra_read or [])],
             writable=[layout.workspace, layout.scratch],
-            # the deployment's own secrets and the human's records never read
             denied_read=[
                 Path("~/.asena").expanduser(),
                 Path("~/.ssh").expanduser(),
@@ -202,7 +190,7 @@ def jail_command(cmd: str, user: str, group: str, cwd: Path, tmpdir: Path,
     if python_bin:
         pre.append(f"export PATH={shlex.quote(str(Path(python_bin).parent))}:$PATH")
     if repo is not None:
-        pre.append(f"export PYTHONPATH={shlex.quote(str(repo))}")  # import asena, no install
+        pre.append(f"export PYTHONPATH={shlex.quote(str(repo))}")
     inner = "; ".join(pre) + "; " + cmd
     return f"sudo -n -u {user} -g {group} {shlex.quote(JAIL_EXEC)} -lc {shlex.quote(inner)}"
 
@@ -211,7 +199,6 @@ _JAIL_RE = re.compile(
     r"^sudo -n -u \S+ -g \S+ (?:" + re.escape(JAIL_EXEC) + r"|/bin/bash) -lc (?P<q>'.*')$", re.S
 )
 
-#: run through the wrapper as the jailed user: the filter is attached, and it refuses AF_CAN
 _JAIL_SELF_CHECK = (
     "grep -E '^(Seccomp|NoNewPrivs):' /proc/self/status; "
     "python3 -c 'import socket\n"
@@ -241,7 +228,7 @@ def unfiltered_pids(uid: int, proc_root: str | Path = "/proc") -> list[str]:
         try:
             f = _status_fields((d / "status").read_text())
         except OSError:
-            continue  # gone, or hidden from this user
+            continue
         if f.get("Uid", "").split()[:1] != [str(uid)]:
             continue
         if f.get("Seccomp") != "2" or f.get("NoNewPrivs") != "1":
@@ -298,7 +285,7 @@ def jail_preflight(user: str, group: str, run=None, proc_root: str | Path = "/pr
             return f"no user {user} — {_JAIL_FIX}"
     stale = unfiltered_pids(uid, proc_root)
     if stale:
-        time.sleep(settle_s)  # a wrapper caught between sudo's setuid and its own prctl
+        time.sleep(settle_s)
         again = set(unfiltered_pids(uid, proc_root))
         stale = [s for s in stale if s in again]
     if stale:
@@ -339,7 +326,6 @@ def decide(tool_name: str, tool_input: dict, boundary: Boundary, cwd: Path) -> t
         if p is None:
             return False, "REFUSED: a write needs a path"
         if ".git" in Path(str(raw)).parts or ".git" in p.parts:
-            # the write runs as the operator: git state here is what the harness's git would run
             return False, (
                 "REFUSED: git internals are not yours to write (the harness keeps history)"
             )
@@ -361,7 +347,6 @@ def decide(tool_name: str, tool_input: dict, boundary: Boundary, cwd: Path) -> t
             if pat.startswith(("/", "~")) or ".." in pat:
                 return False, "REFUSED: use a relative pattern under a readable path"
         if not raw:
-            # a bare Grep/Glob defaults to the CWD (the scratch dir) — that is inside the boundary
             return True, "ok"
         p = _resolve(raw, cwd)
         if (p is None or not _under(p, boundary.readable, boundary.pinned)

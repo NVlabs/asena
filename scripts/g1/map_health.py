@@ -68,7 +68,7 @@ def main() -> int:
             if not track or math.hypot(xy[0] - track[-1][0], xy[1] - track[-1][1]) >= 0.1:
                 track.append(xy)
             continue
-        if topic != b"slam_map":            # slam_pose_fast rides the same prefix
+        if topic != b"slam_map":
             continue
         meta = json.loads(parts[1])
         n, res, half = int(meta["n"]), float(meta["res"]), float(meta["half"])

@@ -44,8 +44,6 @@ def _token() -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    # the NAV socket (the full-authority:5569 is loopback-only; reset_map
-    # is a token-gated nav-write, so it needs ~/.asena/gate_token)
     ap.add_argument("--facade-port", type=int, default=5568)
     a = ap.parse_args()
 
@@ -59,7 +57,7 @@ def main() -> int:
             status = r.get("status", "?")
             print(f"  {what}: {status} {r.get('cleared') or ''}".rstrip())
             ok = ok and status == "ok"
-        except Exception as e:  # noqa: BLE001 — report and keep going
+        except Exception as e:  # noqa: BLE001
             print(f"  {what}: FAILED ({type(e).__name__}: {e})")
             ok = False
     return 0 if ok else 1

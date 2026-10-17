@@ -44,8 +44,7 @@ class Robot:
         input. Returns {hits, seen, height_dm, base_dm (n x n uint8),
         res_m, half_m, pose_xy, heading_deg, age_s}.
 
-        FRAME, derived from the accumulator and pinned by a test
-        (tests/coding_agent/test_grid_frame_contract.py): global_map.add_scan
+        FRAME, derived from the accumulator: global_map.add_scan
         indexes i by x and j by y_raw, and the map frame negates y
         (y_map = -y_raw):
 
@@ -83,7 +82,6 @@ class Robot:
         with urllib.request.urlopen(req, timeout=self.timeout_s) as r:
             return r.read()
 
-    # ---- coding-agent raw reads: sensor data, no authority, no tool names
     def _raw_npz(self, path: str) -> dict:
         import io
 
@@ -125,7 +123,6 @@ class Robot:
         mode_machine, t, age_s} — joint order == the MuJoCo model's (refs/robot/)."""
         return self._raw_json("/raw/body")
 
-    # ---- the head camera: the raw frame, its depth, its calibration
     def _raw_get(self, path: str):
         """(body, headers) of one /raw read. A refusal (no frame, a stale one, a frame not held,
         no calibration) raises DeviceError with the server's own words."""
@@ -271,10 +268,3 @@ class Robot:
 
         _tool.__name__ = name
         return _tool
-
-    # NO NAMED TOOL WRAPPERS beyond the core above: an agent can dir() this
-    # class, and a method named for a tool the server does not serve would
-    # make the client an answer key of tool names. call(tool, **params) is
-    # the whole contract; GET /tools on the device is the live capability
-    # list. A capability the platform does not serve is one the agent
-    # INVENTS, and its name must be the agent's own.

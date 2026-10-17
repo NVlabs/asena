@@ -80,7 +80,7 @@ class CameraModel:
         az = np.radians(self.yaw_offset_deg - 360.0 * u / self.width)
         el = np.radians(90.0 - 180.0 * v / self.height)
         dc = np.stack([np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)], 1)
-        return dc @ self.R_cam_from_body()  # D_body = R^T · Dc
+        return dc @ self.R_cam_from_body()
 
     def uv_from_points(self, points_body: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Body-frame points (N,3) -> (u, v, range_m) in the pano."""
@@ -145,7 +145,7 @@ class View:
         w, h = self.size
         f = self.focal_px
         p = np.asarray(points_body, float).reshape(-1, 3) - self.camera.position
-        d = p @ self.R_body_from_view  # R^T · p
+        d = p @ self.R_body_from_view
         front = d[:, 0] > 1e-6
         x = np.where(front, d[:, 0], 1e-6)
         u = w / 2.0 - f * d[:, 1] / x
@@ -185,10 +185,9 @@ def cut_view(
     uu, vv = np.meshgrid(np.arange(w) + 0.5, np.arange(h) + 0.5)
     dirs = view.ray(uu.ravel(), vv.ravel())
     pu, pv = cam.uv_from_body_dirs(dirs)
-    # pixel centres: pano pixel k covers [k, k+1) -> sample at (pu - 0.5, pv - 0.5) in array indices
     src_u = (pu - 0.5) % cam.width
     src_v = np.clip(pv - 0.5, 0.0, cam.height - 1.0)
-    padded = np.concatenate([img, img[:, :2]], axis=1)  # two wrap columns keep the seam bilinear
+    padded = np.concatenate([img, img[:, :2]], axis=1)
     coords = np.stack([src_v, src_u])
     out = np.empty((h * w, 3), np.uint8)
     for c in range(3):

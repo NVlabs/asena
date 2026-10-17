@@ -33,39 +33,19 @@ S_REPLAN = "replan"
 S_EMERGENCY = "emergency"
 S_ARRIVED = "arrived"
 
-C_NONE = "none"          # keep doing what you are doing
-C_PLAN = "plan"          # produce and submit a path toward `goal`
-C_STOP = "stop"          # cancel motion
-C_ARRIVED = "arrived"    # goal reached; nothing more to do
+C_NONE = "none"
+C_PLAN = "plan"
+C_STOP = "stop"
+C_ARRIVED = "arrived"
 
-#: Within this of the goal, stop replanning. SCAN-Planner's `no_replan_thresh_`.
-#: Without it the machine re-plans continuously on arrival, because the
-#: remaining path is short enough that any noise looks like a deviation worth
-#: correcting — the robot shuffles at the goal instead of stopping at it.
 NO_REPLAN_THRESH_M = 0.5
 
-#: Goal reached.
 ARRIVE_THRESH_M = 0.25
 
-#: Consecutive planning failures before giving up on a goal. A goal that cannot
-#: be planned to now may be reachable in a second (a person is walking past);
-#: one that has failed repeatedly is a goal the robot should hand back rather
-#: than keep straining at.
 MAX_PLAN_FAILS = 5
 
-#: A chunk that completed while moving the robot less than this made NO
-#: progress. 0.08 m is below any real chunk (the planner's quantum is 0.25 m)
-#: and above odometry noise at rest.
 NO_PROGRESS_EPS_M = 0.08
 
-#: Consecutive no-progress chunks before the goal is handed back. THE STROKE
-#: BUG: near a wall, planning to a goal just beyond it SUCCEEDS every time —
-#: the route is truncated to a step or two, the robot walks ~0.05 m, the chunk
-#: completes, and the next tick plans the identical stub. plan_fails never
-#: fires because nothing failed; arrive never fires because the goal stays
-#: 1 m away; the robot twitches every couple of seconds until a human halts
-#: it. Read off a real recording: THIRTY-FIVE sub-3 s jobs, each
-#: walking 0.00-0.22 m, ended only by HALT.
 MAX_NO_PROGRESS = 3
 
 
@@ -75,10 +55,7 @@ class Situation:
 
     pose_xy: tuple[float, float] = (0.0, 0.0)
     job_active: bool = False
-    #: From asena.nav.inflight: "stop" after an imminent blockage, "replan"
-    #: after a distant one, None if the guard said nothing this tick.
     guard_action: str | None = None
-    #: Whether the last requested plan produced a usable path.
     plan_ok: bool | None = None
 
 
@@ -94,8 +71,6 @@ class NavState:
     state: str = S_WAIT_TARGET
     goal_xy: tuple[float, float] | None = None
     plan_fails: int = 0
-    #: Pose at the last chunk boundary, and how many consecutive boundaries
-    #: arrived with ~no motion between them — the stroke detector's memory.
     chunk_end_xy: tuple[float, float] | None = None
     no_progress: int = 0
     history: list[str] = field(default_factory=list)
@@ -112,7 +87,6 @@ class NavFSM:
         self.no_replan_m = float(no_replan_m)
         self.max_fails = int(max_fails)
 
-    # -- inputs -------------------------------------------------------------- #
     def set_goal(self, xy: tuple[float, float]) -> None:
         """A new target. Accepted from ANY state, including EMERGENCY — that is
         how the machine leaves emergency, and the only way."""
@@ -126,15 +100,10 @@ class NavFSM:
         self.s.goal_xy = None
         self._to(S_WAIT_TARGET, reason)
 
-    # -- the machine --------------------------------------------------------- #
     def step(self, sit: Situation) -> Command:
         st = self.s
         goal = st.goal_xy
 
-        # EMERGENCY is sticky BY DESIGN. SCAN-Planner exits EMERGENCY_STOP to
-        # WAIT_TARGET and requires a new target; copied exactly, because the
-        # alternative is a robot that stopped hard for a human and then decided
-        # by itself to carry on toward them.
         if st.state == S_EMERGENCY:
             return Command(C_NONE, "emergency — needs a new goal")
 
@@ -169,24 +138,12 @@ class NavFSM:
 
         if st.state == S_EXEC:
             if sit.guard_action == "replan":
-                # The guard's bounded reroute handles a small detour itself;
-                # reaching here means it could not, so re-plan from scratch.
                 self._to(S_REPLAN, "guard: blocked")
                 return Command(C_PLAN, "path blocked, replanning", goal)
             if not sit.job_active:
-                # A chunk finished. Near the goal, stop rather than re-plan a
-                # sliver — that is what NO_REPLAN_THRESH_M prevents.
                 if dist <= self.no_replan_m:
                     self._to(S_ARRIVED, "close enough")
                     return Command(C_ARRIVED, f"within {dist:.2f} m of goal", goal)
-                # DID THAT CHUNK MOVE THE ROBOT? Planning near a wall succeeds
-                # every time — the route truncates to a stub, walks ~0.05 m,
-                # completes, and the next tick plans the identical stub.
-                # Nothing in plan_fails or arrive can end that loop, so it
-                # twitched until a human halted it. Three boundaries with no
-                # motion between them means the goal is unreachable FROM HERE
-                # in a way the planner cannot see, and the honest move is to
-                # hand it back.
                 prev = self.s.chunk_end_xy
                 self.s.chunk_end_xy = sit.pose_xy
                 if prev is not None and math.hypot(
@@ -208,7 +165,6 @@ class NavFSM:
 
         return Command(C_PLAN, "resume", goal)
 
-    # -- bookkeeping --------------------------------------------------------- #
     def _to(self, state: str, why: str) -> None:
         if state != self.s.state:
             self.s.history.append(f"{self.s.state}->{state} ({why})")

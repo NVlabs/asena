@@ -46,8 +46,6 @@ __all__ = ["OccupancyGrid", "GridVerdict", "build_occupancy", "check_path",
 
 FREE, OCCUPIED, UNKNOWN = 0, 1, 2
 
-#: Fallback pitch for the uniform-sampling path, kept only for callers that ask
-#: for one explicitly. The default is exact — see `segment_cell_points`.
 SAMPLES_PER_CELL = 4
 
 
@@ -55,10 +53,9 @@ SAMPLES_PER_CELL = 4
 class OccupancyGrid:
     """Occupancy + distance field over a square window centred on the robot."""
 
-    state: np.ndarray          # uint8 (N,N) of FREE / OCCUPIED / UNKNOWN
-    res: float                 # metres per cell
-    half: float                # half-extent in metres; window is 2*half square
-    #: Backing store for `dist`. Never read directly — see the property.
+    state: np.ndarray
+    res: float
+    half: float
     _dist: np.ndarray | None = None
 
     @property
@@ -79,11 +76,6 @@ class OccupancyGrid:
         way to observe `dist` is to get the real one.
         """
         if self._dist is None:
-            # The grid is frozen, which is worth keeping — callers pass it
-            # around and a mutable map would be a fine way to desynchronise a
-            # verdict from the field it was made on. Caching through
-            # object.__setattr__ keeps the value semantics and pays the
-            # transform once.
             object.__setattr__(self, "_dist",
                                _edt(self.state == OCCUPIED, self.res))
         return self._dist
@@ -164,7 +156,6 @@ def build_occupancy(obstacle_xy: np.ndarray, *, res: float = 0.05,
     pts = (np.asarray(obstacle_xy, dtype=np.float64).reshape(-1, 2)
            if obstacle_xy is not None and len(obstacle_xy) else np.empty((0, 2)))
 
-    # Cell centres, once.
     ax = (np.arange(n) + 0.5) * res - half
     gx, gy = np.meshgrid(ax, ax, indexing="ij")
     grng = np.hypot(gx, gy)
@@ -173,7 +164,6 @@ def build_occupancy(obstacle_xy: np.ndarray, *, res: float = 0.05,
     if len(pts):
         prng = np.hypot(pts[:, 0], pts[:, 1])
         pbear = np.arctan2(pts[:, 1], pts[:, 0])
-        # Nearest return per bearing bin: the polar shadow map.
         bi = np.clip(((pbear + math.pi) / (2 * math.pi) * bearing_bins
                       ).astype(np.int64), 0, bearing_bins - 1)
         first = np.full(bearing_bins, np.inf)
@@ -183,45 +173,16 @@ def build_occupancy(obstacle_xy: np.ndarray, *, res: float = 0.05,
 
     gbi = np.clip(((gbear + math.pi) / (2 * math.pi) * bearing_bins
                    ).astype(np.int64), 0, bearing_bins - 1)
-    # KNOWN HAZARD, measured — see docs/G1_PLANNER.md §6a.
-    #
-    # An EMPTY bearing bin has horizon inf, so `grng < inf` declares every cell
-    # on it clear to the window edge. That is sound while a bin holds ~13
-    # returns (9700 points / 720 bins, the 10 Hz sweep) and an empty one really
-    # means the beam came back with nothing. It is false when the bin is empty
-    # only because nothing SAMPLED that bearing.
-    #
-    # Raising the sensor to 50 Hz gives 1976 points per sweep, 2.7 per bin, and
-    # the map empties: mean 470 obstacles at 10 Hz became 46, min 0, because
-    # the terrain map clears remembered obstacles it believes contradicted.
-    # Subsampling a 360-degree scene 5x carves MORE free space than the dense
-    # sweep (6757 cells vs 4906) — less evidence, more claimed knowledge.
-    #
-    # TWO FIXES TRIED AND REVERTED, both worse than the disease:
-    #   * carve only where the bin has a return (isfinite): correct in
-    #     principle, but a sparse synthetic scene then has no free space at
-    #     all and every path reads blocked.
-    #   * scale bin count to the point density: buys bin population by
-    #     spending angular resolution (720 bins is 0.5 deg, 50 is 7.2), which
-    #     smears obstacle shadows. Broke 8 tests.
-    #
-    # A real fix needs to separate "sampled, no return" from "not sampled",
-    # which means knowing the beam pattern — information this function is not
-    # given. Until then the sensor stays at 10 Hz, where it is verified good.
     horizon = first[gbi]
     state[grng < horizon - shadow_slack] = FREE
-    state[grng > half] = UNKNOWN          # corners of the square window
+    state[grng > half] = UNKNOWN
 
-    # Mark the cells the returns actually landed in. Done AFTER the free sweep
-    # so a hit always wins over its own bin's free region.
     if len(pts):
         i = np.clip(((pts[:, 0] + half) / res).astype(np.int64), 0, n - 1)
         j = np.clip(((pts[:, 1] + half) / res).astype(np.int64), 0, n - 1)
         inside = (np.abs(pts[:, 0]) < half) & (np.abs(pts[:, 1]) < half)
         state[i[inside], j[inside]] = OCCUPIED
 
-    # NB no _edt here: OccupancyGrid.dist computes it on first access. The
-    # callers that need clearance pay for it; the ones that only draw do not.
     return OccupancyGrid(state=state, res=res, half=half)
 
 
@@ -237,14 +198,12 @@ def _edt(occ: np.ndarray, res: float) -> np.ndarray:
     absence degrades into a hang.
 
     Exact, O(n) per scanline. Measured 2.8-6.0 ms on the 140x140 grid this uses
-    (16.9 ms on the Thor, recorded in test_occupancy.py). NOT the "~1 ms" this
+    (16.9 ms on the Thor). NOT the "~1 ms" this
     claimed for a long time — the real figure was 5-38 ms before the pass-1 fix
     below, and a latency claim an order of magnitude low is how TRIP_TICKS came
     to promise 200 ms and deliver 344.
     """
     if not occ.any():
-        # No obstacles anywhere: finite, not inf — callers do arithmetic on
-        # this and inf poisons the comparisons downstream.
         return np.full(occ.shape, 1e3, dtype=np.float32)
     big = float(occ.size) ** 2
     d2 = _dt2_binary_axis0(occ, big)
@@ -285,11 +244,10 @@ def _dt2_binary_axis0(occ: np.ndarray, big: float) -> np.ndarray:
     """
     n = occ.shape[0]
     idx = np.arange(n, dtype=np.int64)[:, None]
-    # Sentinels far enough outside [0, n) that a real index always wins the min.
     prev = np.where(occ, idx, -(n + 1))
-    np.maximum.accumulate(prev, axis=0, out=prev)      # nearest True at or above
+    np.maximum.accumulate(prev, axis=0, out=prev)
     nxt = np.where(occ, idx, 2 * n + 1)
-    nxt = np.minimum.accumulate(nxt[::-1], axis=0)[::-1]   # ... at or below
+    nxt = np.minimum.accumulate(nxt[::-1], axis=0)[::-1]
     d = np.minimum(idx - prev, nxt - idx)
     out = (d * d).astype(np.float64)
     out[:, ~occ.any(axis=0)] = big
@@ -315,8 +273,8 @@ def _dt2_axis(f: np.ndarray, axis: int) -> np.ndarray:
     r, n = rows.shape
     ar = np.arange(r)
 
-    v = np.zeros((r, n), dtype=np.int64)          # parabola roots
-    z = np.empty((r, n + 1), dtype=np.float64)    # envelope boundaries
+    v = np.zeros((r, n), dtype=np.int64)
+    z = np.empty((r, n + 1), dtype=np.float64)
     z[:, 0], z[:, 1] = -np.inf, np.inf
     k = np.zeros(r, dtype=np.int64)
 
@@ -348,12 +306,8 @@ def _dt2_axis(f: np.ndarray, axis: int) -> np.ndarray:
     return np.moveaxis(out.reshape(shape), -1, axis)
 
 
-#: Clearance regained per metre of travel when annealing from a tight start —
-#: see ``here_clearance_m`` on check_path. 0.4 means a robot with 0.10 m of
-#: clearance is back to the full margin within ~0.7 m of walking.
 CLEARANCE_RAMP = 0.4
 
-#: Below this, the sweep says the robot is inside an obstacle — no anneal.
 HERE_CLEAR_FLOOR = 0.05
 
 
@@ -418,26 +372,8 @@ def check_path(grid: OccupancyGrid, poses, *, agent_radius: float = AGENT_RADIUS
     for k, wp in enumerate(pts):
         samples = (segment_cell_points(grid, prev, wp) if step is None
                    else _densify(prev, wp, float(step)))
-        # The requirement THIS segment must meet, from the segment's START —
-        # the lenient end, because the anneal exists to let the robot leave a
-        # tight spot. EUCLIDEAN distance from the start, not arc length: the
-        # A* mask can only price cells by straight-line distance, and the two
-        # sides of the contract must use the same measure or the planner
-        # produces curvy escape paths the checker then refuses — the exact
-        # planner-vs-executor split this anneal exists to close.
         if here_clearance_m is not None:
             d0 = math.hypot(prev[0] - s[0], prev[1] - s[1])
-            # ONE CELL OF NOISE TOLERANCE on `here`. Without it the anneal
-            # was a hair-trigger: "never below the robot's own clearance"
-            # judged EXACTLY, per tick, against a 5 cm grid built from a
-            # moving sweep — so a 1-2 cm dip three centimetres ahead (grid
-            # noise, or the robot's own arm swinging through the band)
-            # tripped an immediate emergency stop on a leg the planner had
-            # passed as CLEAR ("guard: imminent (0.03 m, 0.15 m clear)",
-            # seen live). The robot demonstrably fits where it stands;
-            # a requirement within one resolution cell of that is asking the
-            # map for precision it does not have. The floor and the full
-            # margin are untouched — this only softens the marginal band.
             req = min(agent_radius,
                       max(float(here_clearance_m) - grid.res,
                           HERE_CLEAR_FLOOR)
@@ -449,7 +385,7 @@ def check_path(grid: OccupancyGrid, poses, *, agent_radius: float = AGENT_RADIUS
         seg_clear = float(c.min()) if len(c) else 0.0
         min_clear = min(min_clear, seg_clear)
         clearances.append(seg_clear)
-        states.append(int(st.max()))          # UNKNOWN(2) > OCCUPIED(1) > FREE
+        states.append(int(st.max()))
 
         hit = seg_clear < req
         unk = bool((st == UNKNOWN).any()) and unknown_is_blocked
@@ -507,7 +443,6 @@ def segment_cell_points(grid: OccupancyGrid, a: tuple[float, float],
     (including axis-aligned, exact-diagonal and zero-length): zero cells missed.
     """
     ax, ay, bx, by = float(a[0]), float(a[1]), float(b[0]), float(b[1])
-    # Continuous cell coordinates: cell (i, j) spans [i, i+1) x [j, j+1).
     u0, v0 = (ax + grid.half) / grid.res, (ay + grid.half) / grid.res
     u1, v1 = (bx + grid.half) / grid.res, (by + grid.half) / grid.res
 
@@ -520,7 +455,7 @@ def segment_cell_points(grid: OccupancyGrid, a: tuple[float, float],
         if k.size:
             ts.append((k - c0) / (c1 - c0))
     t = np.unique(np.concatenate(ts))
-    if t.size < 2:                       # degenerate: a and b share a cell
+    if t.size < 2:
         return np.array([[ax, ay]], dtype=float)
     mid = 0.5 * (t[:-1] + t[1:])
     return np.stack([ax + mid * (bx - ax), ay + mid * (by - ay)], axis=1)

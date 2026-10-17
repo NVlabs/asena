@@ -245,7 +245,6 @@ def main(argv=None) -> int:
             for w in info["warnings"]:
                 print(f"*** {w}", file=sys.stderr)
         look = pt.load_look(prefix)
-        # the desk's tilt is the body sample's: one of another moment than the frame is refused
         stale = grab_look.body_gap_fault(look["body_gap_s"])
         if stale and not a.stale_body_ok:
             print(
@@ -272,7 +271,7 @@ def main(argv=None) -> int:
             height_m=a.height,
             n_points=a.points,
         )
-    except (ValueError, OSError, ImportError, zipfile.BadZipFile) as exc:  # a grab cut short too
+    except (ValueError, OSError, ImportError, zipfile.BadZipFile) as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 1
     r, obj = found["sam"], found["object"]

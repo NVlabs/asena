@@ -2,8 +2,7 @@
 
 This document is the reference for the wire protocol of the robot (a Unitree G1 EDU). It lists the
 ports, the ZMQ topics and the message fields. **Change a format in this document first. Then change
-the writer and the parser.** Some tests compare this document with the code
-(`tests/test_head_oak_units.py`, `tests/test_refs_grasp.py`).
+the writer and the parser.**
 
 All PUB messages are multipart: `[topic: bytes, meta: json, payload: bytes]`. The one exception is
 the gripper telemetry on :5576/:5578: it is two-part `[topic, json]` with no payload part.

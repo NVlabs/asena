@@ -70,10 +70,6 @@ from pathlib import Path
 
 import zmq
 
-# ---------------------------------------------------------------------------
-# Minimal-but-valid Foxglove jsonschemas. Only fields Studio needs to render;
-# extra keys in messages are allowed and preserved.
-# ---------------------------------------------------------------------------
 _TIME = {"type": "object", "properties": {
     "sec": {"type": "integer"}, "nsec": {"type": "integer"}}}
 SCHEMAS = {
@@ -93,7 +89,7 @@ SCHEMAS = {
 }
 _IDENTITY_POSE = {"position": {"x": 0, "y": 0, "z": 0},
                   "orientation": {"x": 0, "y": 0, "z": 0, "w": 1}}
-_XYZI_FIELDS = [{"name": n, "offset": i * 4, "type": 7}  # 7 = FLOAT32
+_XYZI_FIELDS = [{"name": n, "offset": i * 4, "type": 7}
                 for i, n in enumerate(("x", "y", "z", "intensity"))]
 
 
@@ -136,15 +132,11 @@ class Mcap:
             self._f.close()
 
 
-# ---------------------------------------------------------------------------
-# Lanes. Each is a daemon thread: subscribe, route, write, tolerate silence.
-# ---------------------------------------------------------------------------
-
 def _sub_lane(mc: Mcap, stop: threading.Event, endpoint: str,
               route, name: str, hwm: int = 20) -> None:
     ctx = zmq.Context.instance()
     sock = ctx.socket(zmq.SUB)
-    sock.setsockopt(zmq.SUBSCRIBE, b"")     # all topics; route() dispatches
+    sock.setsockopt(zmq.SUBSCRIBE, b"")
     sock.setsockopt(zmq.RCVTIMEO, 1000)
     sock.setsockopt(zmq.RCVHWM, hwm)
     sock.connect(endpoint)
@@ -156,7 +148,7 @@ def _sub_lane(mc: Mcap, stop: threading.Event, endpoint: str,
                 continue
             try:
                 route(parts, time.time_ns())
-            except Exception as exc:  # noqa: BLE001 — a bad frame must not end the log
+            except Exception as exc:  # noqa: BLE001
                 mc.write("/recorder/errors", "json",
                          {"lane": name, "error": str(exc)}, time.time_ns())
     finally:
@@ -175,8 +167,6 @@ def _nth(meta: dict, state: dict, key: str, every: int, stride: int = 1) -> bool
     return (state[key] - 1) % every == 0
 
 
-#: depth frames waiting for their colour frame (the two lanes are two SUB sockets
-#: on two threads: either may arrive first), and colour frames already recorded
 OAK_PENDING_MAX = 8
 OAK_RECORDED_MAX = 64
 
@@ -195,11 +185,10 @@ class _OakPairing:
         self.every = max(int(every), 1)
         self.depth_every = max(int(depth_every), 1)
         self.lock = threading.Lock()
-        # (run, seq) -> wants depth; and (run, seq) -> a depth frame waiting for its colour
         self.recorded: collections.OrderedDict = collections.OrderedDict()
         self.pending: collections.OrderedDict = collections.OrderedDict()
-        self.last_seq: dict = {}    # run -> newest colour seq seen
-        self.n_depth = 0            # recorded colour frames that carried depth
+        self.last_seq: dict = {}
+        self.n_depth = 0
 
     @staticmethod
     def key(meta: dict):
@@ -241,7 +230,7 @@ class _OakPairing:
             if k in self.recorded:
                 return (meta, payload, t_ns) if self.recorded.pop(k) else None
             if k[1] <= self.last_seq.get(k[0], -1) or k[1] % self.every != 0:
-                return None     # the colour lane passed it, or never keeps it
+                return None
             self.pending[k] = (meta, payload, t_ns)
             while len(self.pending) > OAK_PENDING_MAX:
                 self.pending.popitem(last=False)
@@ -258,15 +247,6 @@ def _route_stream(mc: Mcap, camera_every: int,
     pairing = _OakPairing(oak_every, oak_depth_every)
 
     def write_depth(dmeta: dict, dpayload: bytes, dt_ns: int) -> None:
-        # uint16 mm, h x w little-endian (2 MB at 1280x800). Recorded as
-        # zlib of the RAW WIRE BYTES, the slam_map precedent, not as PNG16:
-        # nothing is re-encoded, and it was the smaller of the two on the
-        # investigators' synthetic scene (586 vs 794 KB a frame). Level 1:
-        # on the fake scene with 0.2 px stereo noise and 5 % holes it was
-        # 653 KB in 12 ms against level 3's 617 KB in 27 ms (on a Mac),
-        # and the Thor's CPU is shared with the stack.
-        # Foxglove does not draw it; asena.nav.offline.flightbag.iter_depth
-        # reads it back as the array the device published.
         import zlib
         mc.write("/camera/oak_depth", "json", {
             "meta": dmeta, "encoding": "zlib", "dtype": "u16",
@@ -305,7 +285,7 @@ def _route_stream(mc: Mcap, camera_every: int,
         elif topic == "slam_pose":
             mc.write("/slam/pose", "json", meta, t_ns)
         elif topic == "slam_pose_fast":
-            pass    # diagnostics stream, 50 Hz of known-oscillating data
+            pass
         elif topic == "slam_scan":
             mc.write("/slam/scan", "foxglove.PointCloud", {
                 "timestamp": _ts(t_ns), "frame_id": "slam_raw",
@@ -314,18 +294,6 @@ def _route_stream(mc: Mcap, camera_every: int,
                 "data": base64.b64encode(payload).decode(),
                 "meta": meta}, t_ns)
         elif topic == "slam_map":
-            # 4 uint8 planes (hits/seen/height/base), mostly zeros:
-            # zlib shrinks ~2.5 MB to tens of KB. Recorded as RAW BYTES with
-            # the meta beside them, so a plane count change needs no edit here.
-            #
-            # KEEP EVERY ONE THE BRIDGE PUBLISHES. This was throttled to one
-            # per 10 s on the theory that the map only changes on motion, and
-            # the cost of that theory was a replay whose raster jumped a
-            # tenth as often as the heading turned — it did not look like the
-            # live map, because it wasn't. Measured on a real bag: 48.5 KB per
-            # message against the camera's 622 KB per FRAME, so recording the
-            # map at the bridge's full 2 s cadence costs about 2 % of what the
-            # camera already costs. The throttle was saving nothing.
             nonlocal_t = state.setdefault("t_map", 0.0)
             if t_ns / 1e9 - nonlocal_t < map_period_s:
                 return
@@ -338,12 +306,6 @@ def _route_stream(mc: Mcap, camera_every: int,
         elif topic == "status":
             mc.write("/stack/status", "json", meta, t_ns)
         elif topic == "oak_rgb":
-            # the head OAK, byte-exact like rgb360. The payload is the
-            # device's JPEG of the RAW (distorted) CAM_A frame, the image the
-            # calibration was solved in, and meta carries seq, run, t_cap, K,
-            # all 14 dist and device_id: a replay projects through the lens
-            # the agent's tools used. Without this branch every 10 Hz frame
-            # fell through to /stream/oak_rgb below as base64.
             keep, waiting = pairing.colour(meta, state)
             if not keep:
                 return
@@ -351,7 +313,7 @@ def _route_stream(mc: Mcap, camera_every: int,
                 "timestamp": _ts(t_ns), "frame_id": "oak_cam_a_optical",
                 "data": base64.b64encode(payload).decode(),
                 "format": "jpeg", "meta": meta}, t_ns)
-            if waiting is not None:    # its depth frame arrived first
+            if waiting is not None:
                 write_depth(*waiting)
         elif topic == "oak_depth":
             got = pairing.depth(meta, payload, t_ns, state)
@@ -407,7 +369,6 @@ def _redact(v):
     return v
 
 
-#: the device server's default (asena/device/config.py head_calib_path)
 HEAD_CALIB = "~/.asena/head_oak_calib.json"
 
 
@@ -492,21 +453,15 @@ def _session_meta(host: str, lidar_cal: str = "",
                            capture_output=True, text=True, timeout=10)
         out["git"] = {"commit": g.stdout.strip()[:40],
                       "dirty": bool(d.stdout.strip())}
-    except Exception as e:  # noqa: BLE001 — provenance must never stop a record
+    except Exception as e:  # noqa: BLE001
         out["git"] = {"error": str(e)}
     if not (out.get("git") or {}).get("commit"):
-        # THE ROBOT'S TREE IS RSYNCED, NOT CLONED, so there is no.git here to
-        # ask and `git rev-parse` returns nothing. The sync writes what the
-        # Mac was at when it pushed, and that is the only place the answer
-        # exists — without it the provenance says "unknown commit" for every
-        # session ever recorded on the robot.
         try:
             out["git"] = json.loads((repo / ".sync-stamp.json").read_text())
             out["git"]["source"] = "sync-stamp"
         except Exception as e:  # noqa: BLE001
             out["git"] = {"error": f"no git and no sync stamp: {e}"}
     if (out.get("git") or {}).get("commit") and "tag" not in out["git"]:
-        # a real.git (the Mac): name the version like the stamp does
         try:
             tag = subprocess.run(["git", "-C", str(repo), "describe", "--tags",
                                   "--exact-match", "HEAD"],
@@ -523,8 +478,6 @@ def _session_meta(host: str, lidar_cal: str = "",
         out["config"] = _redact(cfg)
     except Exception as e:  # noqa: BLE001
         out["config"] = {"error": str(e)}
-    # THE MODE, derived not assumed: which operator held the robot
-    # when the tape started, and what arm was served
     try:
         out["mode"] = _read_mode(host)
     except Exception as e:  # noqa: BLE001
@@ -545,17 +498,13 @@ def _session_meta(host: str, lidar_cal: str = "",
     except Exception as e:  # noqa: BLE001
         out["units"] = {"error": str(e)}
     if lidar_cal:
-        # The deck's live lidar<->camera extrinsic. It is EDITABLE at runtime
-        # (/api/lidarcal), so it is a property of the session and not of the
-        # code — a replay that redrew the overlay with today's numbers would
-        # be drawing a calibration the operator never had.
         try:
             out["lidar_cal"] = json.loads(lidar_cal)
         except Exception:  # noqa: BLE001
             out["lidar_cal"] = {"raw": lidar_cal[:400]}
     try:
         out.update(_head_calib_meta(head_calib, host))
-    except Exception as e:  # noqa: BLE001 — provenance must never stop a record
+    except Exception as e:  # noqa: BLE001
         out["head_calib"] = None
         out["head_calib_why"] = f"{type(e).__name__}: {e}"
     return out
@@ -590,8 +539,6 @@ def _mode_lane(mc: Mcap, stop: threading.Event, host: str,
         key = json.dumps({k: d.get(k) for k in ("mode", "arm", "units",
                                                  "device_toolset")},
                          sort_keys=True, default=str)
-        # debounce: a change is written when seen on two consecutive polls
-        # (a single 'down' from a 3 s timeout is not an operator swap)
         if key != last:
             if key == pending:
                 last = key
@@ -635,7 +582,7 @@ def _proposal_lane(mc: Mcap, stop: threading.Event, host: str,
         if r and r.get("status") != "error":
             r.pop("status", None)
             blob = json.dumps(r, sort_keys=True)
-            if blob != last:      # log on change, not on poll
+            if blob != last:
                 last = blob
                 mc.write("/nav/proposal", "json", r, t_ns)
         stop.wait(period_s)
@@ -777,14 +724,10 @@ def main(argv: list[str] | None = None) -> int:
     if not a.no_body:
         spawn(_sub_lane, mc, stop, ep(a.body_port), stream_route, "body")
     if not a.no_oak:
-        # the head OAK is on demand (just groot-oak-up), so these
-        # are usually quiet lanes. Depth has its own port and its own SUB with
-        # a queue of 2: each frame is ~2 MB, and a backlog is memory, not data.
         spawn(_sub_lane, mc, stop, oak_pub, stream_route, "oak")
         if not a.no_oak_depth:
             spawn(_sub_lane, mc, stop, oak_depth_pub, stream_route,
                   "oak_depth", 2)
-    # the agent's goto and chain cards: kept in every recording (no flag)
     spawn(_proposal_lane, mc, stop, a.host, 2.0, a.probe_port)
     if not getattr(a, "no_mode", False):
         spawn(_mode_lane, mc, stop, a.host, 10.0)
@@ -815,7 +758,6 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[flight] wrote {path} ({path.stat().st_size / 1e6:.1f} MB)")
     for k, v in sorted(mc.counts.items()):
         print(f"  {k:20s} {v}")
-    # Empty flight = every lane silent = probably wrong --host. Say so loudly.
     return 0 if mc.counts else 1
 
 

@@ -66,26 +66,18 @@ class RepairWeights:
     w_ref: float = 1.0
     w_smooth: float = 0.4
     w_obs: float = 12.0
-    #: Where the obstacle penalty starts. Should exceed the footprint radius so
-    #: the gradient exists BEFORE the trajectory is in collision.
     d_safe: float = 0.55
-    #: Hard cap on how far any waypoint may move. Past this the repair is no
-    #: longer "the model's plan, nudged" — it is a different plan the model did
-    #: not author, and truncation is the more honest answer.
     max_shift: float = 0.35
     iters: int = 40
     step: float = 0.35
-    #: Covariant (M^-1) update. Off = raw euclidean gradient, which is
-    #: what produces per-waypoint dents; exposed so the difference is
-    #: measurable in a test rather than asserted in a comment.
     precondition: bool = True
-    ridge: float = 1e-3          # keeps M invertible for short chunks
+    ridge: float = 1e-3
 
 
 @dataclass(frozen=True)
 class RepairResult:
-    poses: np.ndarray            # (N,3) repaired, theta untouched
-    ok: bool                     # verified collision-free AND inside max_shift
+    poses: np.ndarray
+    ok: bool
     max_shift_m: float
     min_clearance_m: float
     iters_run: int
@@ -127,22 +119,19 @@ def _normals(xy0: np.ndarray) -> np.ndarray:
     The path starts at the robot, so q_0 is the origin and the tangent at
     waypoint t uses its neighbours through that.
     """
-    q = np.vstack([[0.0, 0.0], xy0])                 # (n+1, 2)
+    q = np.vstack([[0.0, 0.0], xy0])
     tang = np.empty_like(xy0)
     for t in range(len(xy0)):
         nxt = q[t + 2] if t + 2 < len(q) else q[t + 1]
         tang[t] = nxt - q[t]
     mag = np.linalg.norm(tang, axis=1)
-    # A repeated waypoint has no tangent of its own; inherit the last real one
-    # rather than emitting a zero normal, which would silently pin that
-    # waypoint and make the repair quietly weaker than it reports.
     last = np.array([1.0, 0.0])
     for t in range(len(tang)):
         if mag[t] < 1e-9:
             tang[t] = last
         else:
             tang[t] = last = tang[t] / mag[t]
-    return np.stack([-tang[:, 1], tang[:, 0]], axis=1)   # rot +90 deg
+    return np.stack([-tang[:, 1], tang[:, 0]], axis=1)
 
 
 def _grid_gradient(grid: OccupancyGrid, xy: np.ndarray) -> np.ndarray:
@@ -178,33 +167,9 @@ def repair_trajectory(poses, grid: OccupancyGrid, *,
     xy0 = p0[:, :2].copy()
     xy = xy0.copy()
 
-    # LATERAL-ONLY. Each waypoint may slide along its own normal and nowhere
-    # else, so the optimiser has ONE scalar per waypoint instead of two.
-    #
-    # This is a constraint, not an approximation, and it is what makes the
-    # result safe to hand a path follower. Free 2-D descent has no notion of
-    # progress: with an obstacle dead ahead, the cheapest way down J is to pull
-    # waypoints BACKWARD, and on the real robot it did exactly that — a 1.2 m
-    # straight chunk came back as 0.383, 0.625, 0.553, 0.853, which reverses
-    # between the second and third waypoint and loses a third of its reach. A
-    # pure-pursuit follower reads that fold as a spin, and "shorten the path" is
-    # truncation's job, done properly, with a guarantee attached.
-    #
-    # Freezing the along-track coordinate makes both impossible by
-    # construction: order cannot invert, reach cannot shrink, and the deviation
-    # budget now means one legible thing — how far sideways the chunk may be
-    # nudged. When sideways is not enough, the repair fails and truncation
-    # takes over, which is the honest answer rather than a shorter collision.
     nrm = _normals(xy0)
     a = np.zeros(n)
 
-    # The metric is the Hessian of the QUADRATIC part of J (smoothness + ref),
-    # not the smoothness term alone. Second differences annihilate linear ramps,
-    # so D^T D has a null space; preconditioning by its pseudo-inverse amplified
-    # exactly the directions w_ref exists to restrain, and a 1e-3 ridge turned
-    # that into a x1000 gain. Including w_ref * I makes the update a Newton step
-    # on the part of J that is genuinely quadratic, with the obstacle hinge
-    # riding along as a gradient.
     d2 = _second_difference(n)
     m = w.w_smooth * (d2.T @ d2) + (w.w_ref + w.ridge) * np.eye(n)
     m_inv = np.linalg.inv(m)
@@ -214,8 +179,6 @@ def repair_trajectory(poses, grid: OccupancyGrid, *,
         d = grid.clearance(xy)
         grad_d = _grid_gradient(grid, xy)
 
-        # Hinge: only cells nearer than d_safe contribute, and the gradient
-        # points AWAY from the obstacle (d increases away from it).
         viol = np.maximum(0.0, w.d_safe - d)
         g_obs = (-2.0 * viol)[:, None] * grad_d
 
@@ -223,19 +186,11 @@ def repair_trajectory(poses, grid: OccupancyGrid, *,
         g_smooth = 2.0 * (d2.T @ (d2 @ xy))
         grad = w.w_ref * g_ref + w.w_smooth * g_smooth + w.w_obs * g_obs
 
-        # Project the 2-D gradient onto each waypoint's normal: dJ/da_t is
-        # exactly grad_t. n_t, so the descent is in the scalar offsets.
         g_a = np.einsum("ij,ij->i", grad, nrm)
 
-        # Covariant update: M^-1 spreads each obstacle push over the whole
-        # trajectory instead of denting one waypoint.
         upd = (m_inv @ g_a) if w.precondition else g_a
         a = a - w.step * upd
 
-        # Clip inside the deviation budget every iteration rather than at the
-        # end — an unconstrained descent can wander far and then be clipped into
-        # something neither smooth nor close. In one dimension this is just a
-        # clamp, with no direction to distort.
         np.clip(a, -w.max_shift, w.max_shift, out=a)
         xy = xy0 + a[:, None] * nrm
 
@@ -243,10 +198,8 @@ def repair_trajectory(poses, grid: OccupancyGrid, *,
             break
 
     out = p0.copy()
-    out[:, :2] = xy                       # theta deliberately untouched
+    out[:, :2] = xy
 
-    # VERIFY. Descent can stop in collision, and an unverified repair is worse
-    # than no repair — it looks authoritative.
     v = check_path(grid, [(float(a), float(b)) for a, b in xy],
                    agent_radius=agent_radius)
     max_shift = float(np.linalg.norm(xy - xy0, axis=1).max()) if n else 0.0

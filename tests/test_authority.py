@@ -125,8 +125,6 @@ def test_campaign_loop_halts_on_deadman_without_commanding():
     assert "stop" in f.drive.calls, "the deadman halt must cut the drive"
 
 
-# ---- the capability-token boundary (the critical-finding fix) -------------
-
 from nav_facade import TOKEN_REQUIRED, DriveMotion, check_auth  # noqa: E402
 
 _SONIC = os.path.abspath(os.path.join(
@@ -174,7 +172,7 @@ def test_token_is_popped_before_dispatch():
     assert check_auth("nav_set_goal", p, TOK) is None
     assert "token" not in p
     p2 = {"token": TOK}
-    check_auth("get_state", p2, TOK)     # popped even on open verbs
+    check_auth("get_state", p2, TOK)
     assert "token" not in p2
 
 
@@ -185,7 +183,7 @@ def test_drive_boundary_mirrors_the_rule():
     for a in ("stop", "halt", "estop", "kill", "disarm", "get_state",
               "say", "listen", "sonic_stop"):
         assert check_drive_auth(a, {}, TOK) is None, f"{a} must stay open"
-    assert check_drive_auth("arm", {}, None) is None   # no token = dev mode
+    assert check_drive_auth("arm", {}, None) is None
 
 
 def test_drive_client_attaches_the_token():
@@ -241,9 +239,6 @@ def test_the_leg_executor_is_not_a_verb():
     assert "vln_traj_execute" not in PROBE_OK | NAV_WRITE | TOKEN_REQUIRED
 
 
-# ---- the tape is not the agent's to end -------------------------
-
-
 def test_rec_stop_is_an_escalation_verb_but_rec_start_is_not(monkeypatch,
                                                              tmp_path):
     """Stopping the recorder is the one unauthenticated HTTP call that can
@@ -257,7 +252,6 @@ def test_rec_stop_is_an_escalation_verb_but_rec_start_is_not(monkeypatch,
     assert v._record_auth({"cmd": "stop", "token": "wrong"})["error"] == "auth"
     assert v._record_auth({"cmd": "stop", "token": TOK}) is None
 
-    # a host with no token file gates nothing (dev/sim unchanged)
     monkeypatch.setattr(v, "_gate_token", lambda: None)
     assert v._record_auth({"cmd": "stop"}) is None
 
@@ -300,15 +294,12 @@ def test_turn_by_and_move_forward_survive_their_own_token_check():
         srv._path_len = 0.0
         srv.job = None
         srv.odom = _Odom()
-        # stop the request at the motion guard: reaching it PROVES the auth
-        # boundary let the re-entered move_delta through
         srv._guard_motion = lambda splice=False: "not armed"
         r = srv.handle(verb, {**params, "token": TOK})
         assert r.get("error") != "auth", \
             f"{verb} refused its own re-entered move_delta: {r}"
         assert "not armed" in str(r.get("message")), r
 
-        # and without a token it must still be refused at the OUTER boundary
         srv2 = ds.DriveServer.__new__(ds.DriveServer)
         srv2._auth_token = TOK
         srv2.last_request_t = 0.0
@@ -333,7 +324,6 @@ def test_a_configured_but_missing_token_fails_closed(tmp_path, monkeypatch):
     dbody = dsrc[dsrc.index('if getattr(args, "auth_token_file", "")'):][:1000]
     assert "REFUSING" in dbody and "SystemExit" in dbody
 
-    # ...and NO flag still means an ungated dev/sim run
     for text in (body, dbody):
         assert "drop the flag" in text, "the escape hatch must be documented"
 
@@ -353,17 +343,12 @@ def test_the_deadman_is_fed_only_by_mac_side_requests():
     import nav_facade as nf
 
     src = inspect.getsource(nf.main)
-    # 2 = the seed during setup (unconditional on purpose) + the one stamp
-    # inside _mark_link. A stamp anywhere else is a second, unguarded path.
     assert src.count("facade._ext_last_req = time.monotonic()") == 2
     i = src.rindex("facade._ext_last_req = time.monotonic()")
     guard = src[max(0, i - 300): i]
     assert "params.pop(LINK_MARK" in guard, \
         "the stamp must be conditional on the Mac-side marker"
 
-    # ...AND IT MUST ACTUALLY RUN, on BOTH branches, after `params` exists.
-    # (The first version of the fix read `params` before binding it and the
-    # facade raised UnboundLocalError on its first request — deployed.)
     for fn in ("def _serve_nav", "def _serve_rep"):
         body = src[src.index(fn):]
         body = body[:body.index("def ", 10) if "def " in body[10:] else len(body)]
@@ -371,11 +356,9 @@ def test_the_deadman_is_fed_only_by_mac_side_requests():
         i_mark = body.index("_mark_link(params)")
         assert i_params < i_mark, f"{fn}: the mark reads params before it is assigned"
 
-    # the ROUTER path strips the marker (via the helper) before the allowlist
     r = src.index('if action not in NAV_WRITE:')
     assert "_mark_link(params)" in src[max(0, r - 400):r]
 
-    # and the viewer must mark ONLY its browser-driven relays
     from pathlib import Path
     v = (Path(__file__).resolve().parents[1]
          / "asena/web/g1_real_viewer.py").read_text()
@@ -400,10 +383,7 @@ def test_the_router_branch_feeds_the_deadman_on_marked_traffic():
     helper = src[src.index("def _mark_link"):src.index("def _dispatch")]
     assert "if params.pop(LINK_MARK, None):" in helper
     assert "facade._ext_last_req = time.monotonic()" in helper
-    # the campaign's own loopback REQs carry no mark, so a walk cannot feed
-    # its own deadman: nothing in the facade adds the mark
     assert "LINK_MARK: 1" not in src and '"_link": 1' not in src
-    # three ports, three threads
     assert 'threading.Thread(target=_serve_nav, name="nav-write", daemon=True).start()' in src
 
 

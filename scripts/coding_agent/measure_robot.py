@@ -30,7 +30,7 @@ names = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j) for j in range(m.njn
 def set_pose(pose: dict):
     mujoco.mj_resetData(m, d)
     if m.nkey:
-        d.qpos[:] = m.key_qpos[0]  # the model's standing keyframe if it has one
+        d.qpos[:] = m.key_qpos[0]
     for n, v in pose.items():
         j = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)
         if j >= 0:
@@ -44,7 +44,7 @@ def extents(body_filter=None, pose=None):
         b = m.geom_bodyid[g]
         bn = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, b) or ""
         if m.geom_contype[g] == 0 and m.geom_conaffinity[g] == 0 and m.geom_group[g] >= 3:
-            continue  # visual-only groups still count for envelope; keep all
+            continue
         if body_filter and not body_filter(bn):
             continue
         P.append(ub.geom_points(m, d, g))
@@ -58,7 +58,6 @@ def body_pos(name):
 
 
 out = {"model": xml, "njnt": m.njnt, "joints": names}
-# --- standing, arms down: the keyframe's legs, the arms (and waist) where SONIC holds them at rest
 STANDING = dict(zip(ub.UPPER_BODY_JOINTS, ub.SONIC_IDLE))
 set_pose(STANDING)
 lo, hi = extents()
@@ -108,7 +107,6 @@ def head(bn):
 
 out["standing"]["floor_z_m"] = round(floor, 3)
 out["standing"]["head_top_z_m"] = round(float(hi[2]), 3)
-# --- arms tucked: elbows bent, upper arms slightly forward, hands in front of the belly
 tucked = {
     "left_shoulder_pitch_joint": 0.35,
     "right_shoulder_pitch_joint": 0.35,
@@ -129,7 +127,6 @@ out["arms_tucked_candidate"] = {
     "full_depth_x_m": round(float(hi2[0] - lo2[0]), 3),
     "hands_forward_x_m": round(float(hi2a[0]), 3),
 }
-# --- arms raised forward (wave-like), to know the reach envelope
 raised = {"left_shoulder_pitch_joint": -1.2, "left_elbow_joint": 0.3}
 set_pose(raised)
 lo3, hi3 = extents(arm)

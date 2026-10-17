@@ -131,7 +131,7 @@ plausible height. The fit must check horizontality against the IMU before it tru
 `backends/g1_real/sensor_tests/test_lidar_extrinsic.py` (`just groot-lidar-extrinsic`) measures the
 mount live on the robot. Its inputs are the DDS cloud that Unitree republishes, and the body attitude
 in lowstate. The test applies its correction and then *measures again*. So a sign error shows as a
-doubled residual, not as a plausible number. `tests/test_lidar_overlay.py` imports this test.
+doubled residual, not as a plausible number.
 
 The lidar extrinsic that the facade applies at runtime lives in `asena/nav/map/lidar_obstacles.py`.
 The floor fit below corrects it in each session.
@@ -227,16 +227,8 @@ the downward FOV edge (−52.4°). This keeps the previous navigation assumption
 measurement of ground that the robot physically inspected. A new calibration of the mount, or a
 larger blind zone, does not enlarge this clearance radius.
 
-The offline regression command, with no robot connection:
-
-```bash
-ASENA_VIEWER_TAPS=0 uv run --extra dev --extra web --extra viz --with httpx \
-  python -m pytest tests/test_floor_alignment.py tests/test_lidar_floor_facade.py \
-  tests/test_lidar_alignment_app.py tests/test_lidar_obstacles.py tests/test_terrain_map.py
-```
-
-These tests use synthetic clouds and mocked servers. They do not establish the real sensor accuracy.
-The first hardware session must still test these items:
+The checks so far are offline, with synthetic clouds and mocked servers. They do not establish the
+real sensor accuracy. The first hardware session must still test these items:
 
 - The normal standing pose.
 - Several different neck angles.

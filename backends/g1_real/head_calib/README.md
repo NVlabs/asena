@@ -208,10 +208,9 @@ can tell that the camera moved. The check:
   refinement over every corner. It also does the consistency checks, the
   leave-one-out and the overlays. It uses every lens coefficient that the
   capture recorded. A synthetic solve under the 14-coefficient model of the
-  head camera recovers the camera within 1 mm and 0.05°
-  (`tests/test_head_calib.py`).
+  head camera recovers the camera within 1 mm and 0.05°.
 - `install.py` (Mac, the `.venv` of the repo): the gates, the merge and the
-  install above. Its test is `tests/test_head_calib_install.py`.
+  install above.
 - `fk.py` + `g1_arm_chain.json`: numpy FK from `torso_link` to the wrist. The
   source is the G1 URDF, or the vendored extract if the gitignored URDF is
   absent, for example on the Thor. The FK agrees with the solver's MuJoCo
@@ -227,8 +226,7 @@ can tell that the camera moved. The check:
   measured on the robot. The solve above does not measure it. **If the grip
   in the spec changes**, re-run
   `uv run --no-sync python backends/g1_real/head_calib/fk.py --export-chain`
-  and commit the regenerated chain. `tests/test_torso_frame_and_landing.py` pins
-  the copy to the spec and fails until you do. The old rail-mount frame
+  and commit the regenerated chain. The old rail-mount frame
   `gripper_mount()` no longer exists. It sat 0.092 m out, with its z axis
   back toward the wrist. `mount_xyz` stays documented in the spec.
 

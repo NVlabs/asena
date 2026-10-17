@@ -14,9 +14,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-F = np.diag([1.0, -1.0, -1.0])  # RAW SLAM map (z down, y right) -> levelled FLU map
-STILL_SPEED = 0.05  # m/s
-STILL_YAWRATE = 0.05  # rad/s
+F = np.diag([1.0, -1.0, -1.0])
+STILL_SPEED = 0.05
+STILL_YAWRATE = 0.05
 R_MIN, R_MAX = 0.55, 10.0
 OBSTACLE_Z = 0.3
 
@@ -58,8 +58,8 @@ def is_standing(speed_mps: float, yawrate_rps: float) -> bool:
 @dataclass
 class FloorFit:
     ok: bool
-    R_level: np.ndarray  # rotates the input frame so the floor normal is +z
-    z_floor: float  # floor height in the LEVELLED input frame (subtract it)
+    R_level: np.ndarray
+    z_floor: float
     tilt_deg: float
     n_points: int
     reason: str = ""
@@ -120,10 +120,10 @@ class ColumnMap:
 
     origin_xy: tuple[float, float]
     res: float
-    count: np.ndarray  # (nx, ny) int32, returns above OBSTACLE_Z
-    zmax: np.ndarray  # (nx, ny) float32, -inf where empty
-    zmin: np.ndarray  # (nx, ny) float32, +inf where empty
-    floor_hits: np.ndarray  # (nx, ny) int32, returns below OBSTACLE_Z (seen floor)
+    count: np.ndarray
+    zmax: np.ndarray
+    zmin: np.ndarray
+    floor_hits: np.ndarray
 
     def cell(self, x: float, y: float) -> tuple[int, int]:
         return (
@@ -206,7 +206,7 @@ def ray_hit_boxes(
     for i, b in enumerate(boxes):
         yaw = math.radians(b["yaw_deg"])
         c, s = math.cos(yaw), math.sin(yaw)
-        R = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])  # box -> world
+        R = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
         ob = R.T @ (o - np.array([b["cx"], b["cy"], 0.0]))
         db = R.T @ d
         lo = np.array([-b["length"] / 2, -b["width"] / 2, b["z_bot"]])

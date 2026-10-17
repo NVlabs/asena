@@ -50,7 +50,6 @@ G1 = ROOT / "backends/g1_real"
 PY = os.environ.get("ASENA_PY") or str(HOME / ".venv/bin/python")
 SONIC = ROOT / "backends/g1_real/sonic"
 DDS_PY = os.environ.get("ASENA_DDS_PY") or str(HOME / ".venv_dds/bin/python")
-# the physics twin: upstream's checkout inside the mirror + its sim venv
 GEAR = ROOT / "backends/gear_sonic/GR00T-WholeBodyControl"
 SIM_PY = str(GEAR / ".venv_sim/bin/python")
 TWIN_SCENE = str(GEAR / "gear_sonic/data/robot_model/model_data/g1/asena_twin_box.xml")
@@ -61,19 +60,13 @@ DECK_ARGV = [PY, "-u", "-m", "asena.web.g1_real_viewer",
                      "--theta-pub", "127.0.0.1:5571",
                      "--lidar-pub", "127.0.0.1:5561",
                      "--plan-pub", "127.0.0.1:5565",
-                     # the head OAK's colour: the HEAD CAM pane on a grasp
-                     # card. Nothing arrives until the oak or oak_stereo unit is up.
                      "--oak-pub", "127.0.0.1:5583",
-                     # the body wire (the frame's pose under a grasp card's jaws) and the
-                     # OAK unit's REP (the robot's clock for the frame's age)
                      "--body-pub", "127.0.0.1:5573",
                      "--oak-rep", "127.0.0.1:5584",
                      "--drive", "tcp://127.0.0.1:5562",
                      "--stack", "tcp://127.0.0.1:5564",
                      "--probe", "tcp://127.0.0.1:5566",
                      "--nav", "tcp://127.0.0.1:5568",
-                     # every interface: the operator's laptop reaches the deck over
-                     # the robot network (the viewer itself defaults to 127.0.0.1)
                      "--port", "8092", "--host", "0.0.0.0"]
 
 
@@ -102,15 +95,6 @@ def dds_env() -> dict:
 def _units() -> dict[str, dict]:
     """name -> {argv, cwd, env, about}. Fixed argv, never wire-supplied."""
     return {
-        # theta and lidar are INDEPENDENT processes on independent port pairs
-        # (camera:5570/:5571, lidar:5560/:5561) — restarting one must not
-        # blink the other. One stream_server on one port pair couples them
-        # (handovers reading as units killing each other, exit badges, BEV
-        # gaps on camera restarts). The one true exclusivity is per SENSOR:
-        # two processes may not claim the same Mid-360 or the same camera,
-        # which unit identity expresses directly — theta is theta, lidar is
-        # lidar. Match disambiguation is by flag, not excludes: a camera-only
-        # cmdline has no "--lidar", and vice versa.
         "theta": {
             "argv": [str(G1 / "venv/bin/python"), "-u",
                      str(G1 / "stream/stream_server.py"),
@@ -123,16 +107,9 @@ def _units() -> dict[str, dict]:
             "excludes": ["insta"],
             "about": "camera — Theta X 2K → :5571",
         },
-        # The OTHER 360 camera. Mutually exclusive with "theta": both publish
-        # 'rgb360' on:5571, and two writers on one topic is a silent
-        # interleave, not an error. Swap by hardware — start whichever is on
-        # the mast and the excludes stop the other.
         "insta": {
             "argv": [str(G1 / "venv/bin/python"), "-u",
                      str(G1 / "stream/stream_server.py"),
-                     # 180: the X5 is clamped to the mast facing BACKWARDS
-                     # (measured). Explicit here rather than left to
-                     # the flag's default so `stack status` shows the mount.
                      "--insta", "--insta-size", "2880x1440",
                      "--insta-lon-deg", "180",
                      "--no-realsense", "--no-depth", "--no-state",
@@ -143,17 +120,6 @@ def _units() -> dict[str, dict]:
             "excludes": ["theta"],
             "about": "camera — Insta360 X5 webcam mode, 2880x1440 equirect → :5571",
         },
-        # The head OAK, ON DEMAND: neither unit is named by groot-up or
-        # groot-mode — `just groot-oak-up [stereo]` starts
-        # one, `just groot-oak-stop` stops both. Both serve CAM_A at its native
-        # 1280x800, raw: the image the head calibration (head_calib/) is solved in. They
-        # exclude each other because depthai access is exclusive (one process per
-        # OAK). Told apart by flag: every depth flag lives ONLY in oak_stereo's
-        # argv, because match_not is a substring test and a "--depth..." flag in
-        # `oak` would hide it from its own pgrep. 8 s grace, not 5: the unit
-        # closes the device on SIGINT, and a SIGKILL mid-close is what knocks the
-        # Myriad X off the USB bus (head_oak_server._install_sigterm). No env: the
-        # server imports no asena, like theta/insta.
         "oak": {
             "argv": [str(G1 / "venv/bin/python"), "-u",
                      str(G1 / "stream/head_oak_server.py"),
@@ -167,17 +133,12 @@ def _units() -> dict[str, dict]:
             "about": "head OAK — CAM_A 1280x800 raw (the calibration's image) → :5583 · "
                      "REP :5584 — on demand, not in groot-up",
         },
-        # The same image plus stereo depth aligned to it: 640x400 monos,
-        # subpixel, ImageAlign to the one CAM_A output the encoder encodes; the
-        # host publishes every 2nd depth frame, u16 mm on its own port.
         "oak_stereo": {
             "argv": [str(G1 / "venv/bin/python"), "-u",
                      str(G1 / "stream/head_oak_server.py"),
                      "--fps", "10", "--jpeg-quality", "90",
                      "--port", "5583", "--rep-port", "5584",
                      "--depth", "--depth-port", "5585", "--depth-every", "2",
-                     # 1280x800 monos (a depth check vs the calibration board): the desk's
-                     # median +27 mm -> +2..+4 mm, 28 % -> 55-58 % within 2 cm; 10 fps over USB 2.0
                      "--mono-size", "1280", "800", "--subpixel",
                      "--align", "imagealign"],
             "cwd": str(G1 / "stream"),
@@ -189,9 +150,6 @@ def _units() -> dict[str, dict]:
                      "→ :5585 · REP :5584 — on demand, not in groot-up",
         },
         "lidar": {
-            # THE ONLY lidar argv: nothing else launches stream_server.py
-            # with --lidar (unit drift is the failure class that keeps
-            # biting: probe ports, the dead:5563 feed).
             "argv": [str(G1 / "venv/bin/python"), "-u",
                      str(G1 / "stream/stream_server.py"),
                      "--lidar", "--lidar-force",
@@ -203,10 +161,6 @@ def _units() -> dict[str, dict]:
             "about": "lidar driver — Mid-360 raw points → :5561 (the BEV draws this)",
             "excludes": ["slamlane"],
         },
-        # SLAM lane: livox_ros_driver2 + arise_slam + ROS->ZMQ bridge. Owns
-        # the Mid-360 INSTEAD of the lidar unit (per-point timestamps only
-        # the ROS driver produces); the bridge keeps:5561 byte-compatible and
-        # adds slam_pose/slam_map. Zero motion authority.
         "slamlane": {
             "argv": ["bash", str(ROOT / "backends/g1_real/slam/slam_lane.sh")],
             "cwd": str(ROOT / "backends/g1_real/slam"),
@@ -222,27 +176,15 @@ def _units() -> dict[str, dict]:
                      "--lidar-pub", "127.0.0.1:5561",
                      "--plan-pub", "5565",
                      "--probe-port", "5566", "--nav-port", "5568",
-                     # Thor-side ext-deadman: a real campaign
-                     # halts ≤5 s after the last external caller goes silent
-                     # (Mac sleep, Wi-Fi drop) — the Thor stops itself.
                      "--ext-deadman-s", "5",
-                     # Capability token: escalation verbs need
-                     # it on every socket; groot-up generates the file.
                      "--auth-token-file", "~/.asena/gate_token",
                      "--stream-host", "127.0.0.1",
                      "--stream-port", "5571"],
             "cwd": str(ROOT / "backends/g1_mujoco"),
             "env": {"PYTHONPATH": str(ROOT)},
-            "match": "nav_facade.py",  # basename, NOT argv[2]: that is an ABSOLUTE
-            # path and a relative launch — launched relative ("nav_facade.py") by just groot-nav-facade — never matches it,
-            # so an already-running service would report as stopped and
-            # invite a second start on a bound port.
+            "match": "nav_facade.py",
             "about": "nav core — terrain map · A* · guard · safety ladder (reads :5561 + :5571, drives :5562)",
         },
-        # Speech-to-text: Parakeet behind HTTP on the Thor, fed by
-        # the THETA X's built-in mic (its USB audio interface registers an
-        # ALSA capture card). This is the ON-DEMAND path — the `listen` tool.
-        # Perception only.
         "stt": {
             "argv": [PY, "-u", str(ROOT / "scripts/g1/stt_service.py"),
                      "--port", "8095"],
@@ -251,10 +193,6 @@ def _units() -> dict[str, dict]:
             "match": "stt_service.py",
             "about": "speech-to-text — Parakeet on :8095 (the listen tool)",
         },
-        # the coding agent's device server: raw sensors in, proposals out; the server
-        # beacons its lane to the facade, which refuses arm and jaw cards while it is stale.
-        # GUARDED: a stop or restart of the RUNNING unit is refused while a proposal is
-        # APPROVED (the robot may be walking), unless forced (Supervisor._operator_guard).
         "device": {
             "argv": [PY, "-u", "-m", "asena.device.server",
                      "--toolset", "raw",
@@ -269,10 +207,6 @@ def _units() -> dict[str, dict]:
             "about": "device toolbox — the coding agent's tools (raw sensors, legs, upper "
                      "body, grippers, grasp lane, the twin) — :5580",
         },
-        # The deck, Thor-resident: asena.web.g1_real_viewer against localhost
-        # wires, on:8092 over the robot network. Started by groot-up (or the
-        # STACK panel row this entry adds). The deck grants nothing by itself
-        # — GO flows through the armed drive + guard chain.
         "deck": {
             "argv": DECK_ARGV,
             "cwd": str(ROOT),
@@ -280,20 +214,6 @@ def _units() -> dict[str, dict]:
             "match": "asena.web.g1_real_viewer",
             "about": "the deck — :8092 on the robot network",
         },
-        # --- the drive link -------------------------------------------------
-        #
-        # A web page must not become a route to motion authority, so the rule
-        # is "no unit may GRANT motion implicitly" (not "no motion units").
-        # The drive server does not move anything by itself: it is a CLIENT of
-        # SONIC, and SONIC is launched by a human in their own terminal
-        # precisely so its keyboard 'O' e-stop stays under a hand. Without SONIC
-        # up, this process is a pose/telemetry server with a motion API that
-        # returns errors.
-        # Hence two units instead of one flag: the deck shows which one is
-        # running, and choosing motion is a click on a differently-named button
-        # rather than an argv detail nobody re-reads. Both still come up
-        # DISARMED, arming is a further explicit step, and neither can start
-        # while the other (or a hand-launched one) holds:5562.
         "drive": {
             "argv": [DDS_PY, "-u", str(SONIC / "drive_server.py"),
                      "--wire", "legacy", "--keep-external-sonic",
@@ -320,15 +240,6 @@ def _units() -> dict[str, dict]:
             "match_not": "--profile twin",
             "excludes": ["drive"],
         },
-        # --- the YAM grippers: one service per side, the drive their gateway ---------------
-        # One process per side owns the CAN bus (the side lock) at 200 Hz; the drive's
-        # --grippers link carries every stop tier to it. The same two-unit rule as the
-        # drive: `grippers` never enables the motor (telemetry and register reads only);
-        # `grippers_motion` accepts token-gated motion (home, close, open), still one card or
-        # one recipe at a time. The left side has the same two units, `grippers_left` /
-        # `grippers_left_motion`, and
-        # the drive links both sides (--grippers right,left: a side whose server is down just
-        # reads absent — the link is a socket, not a precondition).
         "grippers": {
             "argv": [DDS_PY, "-u", str(G1 / "grippers/gripper_server.py"), "right",
                      "--auth-token-file", "~/.asena/gate_token"],
@@ -369,23 +280,12 @@ def _units() -> dict[str, dict]:
             "match_extra": "--allow-motion",
             "excludes": ["grippers_left"],
         },
-        # --- the physics twin -------------------------------------------------
-        # The robot's own SONIC, launched by a human in SIM mode (loopback),
-        # drives upstream's MuJoCo sim loop on this very computer — BESIDE the
-        # real world: the twin drive has ports of its own (REP:5662, planner
-        # PUB:5656, SONIC state:5657, body PUB:5673) and the sim SONIC is
-        # launched with --zmq-port 5656 --zmq-out-port 5657. Isolation is by
-        # interface: the twin binds loopback, the real robot's DDS is on the
-        # wire. The one hazard — a REAL-interface SONIC pointed at the twin's
-        # port — is refused by the sim loop at start and by the twin drive at
-        # arm and before every motion (twin_guard.py). SONIC itself stays
-        # human-launched; the twin drive comes up DISARMED.
         "sim_loop": {
             "argv": [SIM_PY, "-u", str(SONIC / "sim_loop.py"),
                      "--socket", SIMLOOP_SOCK, "--robot-scene", TWIN_SCENE,
                      "--twin-sonic-port", "5656"],
             "cwd": str(GEAR),
-            "env": {**dds_env(), "MUJOCO_GL": "egl"},  # offscreen renders for twin_view
+            "env": {**dds_env(), "MUJOCO_GL": "egl"},
             "match": "sim_loop.py",
             "about": "physics twin — upstream MuJoCo world on loopback DDS, the agent-editable "
                      "scene pool; SONIC in sim mode is yours to launch",
@@ -471,7 +371,7 @@ class Supervisor:
         because their owner may be watching a terminal.
         """
         u = self.units[name]
-        pat = u.get("match") or u["argv"][2]        # the script path
+        pat = u.get("match") or u["argv"][2]
         extra = u.get("match_extra", "")
         try:
             out = subprocess.run(["pgrep", "-af", pat], capture_output=True,
@@ -482,9 +382,7 @@ class Supervisor:
             if extra and extra not in line:
                 continue
             if u.get("match_not") and u["match_not"] in line:
-                continue          # the twin's sibling: same script, other flags
-            # Skip the sibling unit: drive / drive_motion (and each gripper
-            # pair) share a script and differ only by a flag (match_extra).
+                continue
             if not extra and any(
                     self.units[o].get("match_extra", "") in line and
                     self.units[o].get("match_extra") for o in u.get("excludes", [])):
@@ -509,18 +407,8 @@ class Supervisor:
                          "exit": (p.poll() if p is not None and not alive else None)}
         return out
 
-    #: How long a fresh child must survive before "start" is allowed to claim
-    #: success. A process that dies inside this window died of its ARGV or its
-    #: environment — a bound port, a wedged sensor claim, a missing model — and
-    #: reporting "ok, pid N" for it makes the stack look haunted: the
-    #: unit silently reads "stopped" at some later poll, so the casualty is
-    #: blamed on whatever the operator clicks next ("starting the facade shut
-    #: down the theta") while the theta has been dead since its own
-    #: phantom-success start.
     _SURVIVE_S = 1.5
 
-    #: The facade's read-only probe, Thor-local — what the guard reads before a
-    #: guarded unit may be stopped.
     FACADE_PROBE = "tcp://127.0.0.1:5566"
 
     def _facade_proposal(self) -> dict | None:
@@ -581,17 +469,6 @@ class Supervisor:
         u = self.units[name]
         stopped = []
         for other in u.get("excludes", []):
-            # Exclusion must see ALL THREE ownership states, not just this
-            # process's live children. Excluding units share a resource: lidar
-            # and slamlane both claim the Mid-360 and:5561, theta and insta
-            # both publish on:5571, the two drive units both bind:5562. A
-            # sibling running from a PREVIOUS supervisor life (pidfile-owned)
-            # or launched by hand must be visible here — otherwise the new unit
-            # spawns onto bound ports and dies instantly, and its --lidar-force
-            # claim can wedge the very sibling it lost to. Owned siblings are
-            # stopped like our own; an EXTERNAL sibling is refused by name,
-            # because its owner may be watching a terminal (same rule as
-            # stopping it directly).
             alive = self.procs.get(other) and self.procs[other].poll() is None
             owned = None if alive else self._owned_pid(other)
             if alive or owned:
@@ -625,7 +502,6 @@ class Supervisor:
                              start_new_session=True)
         self.procs[name] = p
         self._pidfile(name).write_text(str(p.pid))
-        # A start that died is an ERROR with the evidence attached, not an ok.
         deadline = time.monotonic() + self._SURVIVE_S
         while time.monotonic() < deadline:
             if p.poll() is not None:
@@ -639,9 +515,6 @@ class Supervisor:
             time.sleep(0.1)
         out = {"status": "ok", "pid": p.pid}
         if stopped:
-            # Tell the operator WHY the sibling went down — a lidar row going
-            # dark the moment slamlane starts must read as the designed handover,
-            # not as the units fighting.
             out["stopped"] = stopped
             out["note"] = f"stopped {', '.join(stopped)} first (shared port)"
         return out
@@ -651,50 +524,19 @@ class Supervisor:
         pid = p.pid if (p is not None and p.poll() is None) else self._owned_pid(name)
         if (pid is not None and self.units[name].get("guarded")
                 and not force and not _swap):
-            # a stop/restart of a GUARDED unit (the device) is refused while the
-            # robot may be walking: a STACK-row click never tears it down under
-            # a walk. Only a RUNNING unit is asked about, so a stopped device
-            # restarts without asking the facade. `force` is the human saying
-            # otherwise.
             refused = self._operator_guard(name, "stop")
             if refused:
                 return refused
         external = False
         if pid is None and force:
-            # Explicit opt-in to stopping a process we did NOT start. The
-            # default stays "refuse", because the owner may be watching a
-            # terminal — but refusing unconditionally leaves hand-launched and
-            # pre-pidfile processes permanently unmanageable, which is how the
-            # deck ends up showing a running unit it cannot touch. Forcing is a
-            # decision, so it is a parameter, not a fallback.
             pid = self._external_pid(name)
             external = True
         if pid is None:
-            # Drop any dead Popen too: a unit stopped on purpose (a button, or
-            # a lidar<->slamlane handover) would otherwise keep its corpse in
-            # self.procs, and status() would wear its exit code as a red
-            # "exit 0" badge forever — a designed handover displayed as a crash. The exit
-            # badge is reserved for children that died WITHOUT being asked.
             self.procs.pop(name, None)
             self._pidfile(name).unlink(missing_ok=True)
             return {"status": "ok", "note": "not running"}
 
         def _signal(sig: int) -> None:
-            # THE KILL SCOPE IS THE WHOLE HAZARD. Group-kill is
-            # right for OUR children: start_new_session gives each its own
-            # session, so the group is exactly the unit and its pipeline. It
-            # is WRONG for an adopted external pid: its group belongs to
-            # whatever launched it — an orphaned tmux-pane group, a shell, a
-            # RECYCLED pgid now led by someone else entirely. killpg on an
-            # adopted stream orphan can take down the Thor's whole tmux server,
-            # and with it the human-launched SONIC session — the one process
-            # this file's own docstring promises never to touch. The robot
-            # then loses its whole-body controller while standing.
-            #
-            # So: externals get exactly ONE process signalled, and no group is
-            # ever signalled that this supervisor is itself a member of — that
-            # second rule is cheap and absolute, and it holds even if the
-            # ownership bookkeeping above is ever wrong.
             if external:
                 os.kill(pid, sig)
                 return
@@ -705,9 +547,6 @@ class Supervisor:
                     f"process group — refusing to signal it")
             os.killpg(pgid, sig)
 
-        # SIGINT first: these are Python servers with cleanup to do (the facade
-        # unlinks its ipc socket, the model frees the GPU). SIGKILL only if it
-        # will not go, and never as the first move.
         try:
             _signal(signal.SIGINT)
         except ProcessLookupError:
@@ -716,11 +555,6 @@ class Supervisor:
             return {"status": "ok", "note": "gone"}
         except RuntimeError as e:
             return {"status": "error", "message": str(e)}
-        # Per-unit grace, because 5 s is wrong for the drive link. Its SIGINT
-        # handler cancels the job, tells SONIC to stop, sleeps 0.5 s, then
-        # unloads SONIC with a 5 s timeout — so the clean path can need ~5.5 s
-        # and a flat 5 s deadline SIGKILLs it mid-unload, which is the single
-        # worst moment to lose the process that is telling the robot to stop.
         grace = float(self.units[name].get("stop_grace_s", 5.0))
         for _ in range(int(grace / 0.1)):
             try:
@@ -741,10 +575,6 @@ class Supervisor:
     def tail(self, name: str, n: int = 40) -> dict:
         f = self.log_dir / f"{name}.log"
         if not f.exists():
-            # An EXTERNAL process has no log here and never will: its output
-            # goes to whichever terminal launched it. An empty list is
-            # indistinguishable from "running quietly", so a healthy green
-            # unit would look like it had lost its logs. Say which it is.
             st = self.status().get(name) or {}
             if st.get("external"):
                 note = ("started outside the supervisor, so its output goes to "
@@ -758,11 +588,6 @@ class Supervisor:
         data = f.read_bytes()[-20000:].decode(errors="replace").splitlines()
         return {"status": "ok", "lines": data[-n:]}
 
-    #: Host load, sampled cheaply. CPU comes from /proc/stat deltas between
-    #: status polls; RAM from /proc/meminfo (unified memory on the Jetson, so
-    #: it covers the GPU too); GPU utilization from nvidia-smi ON A
-    #: BACKGROUND THREAD — it takes ~1 s, and this REP loop is single
-    #: threaded, so calling it inline would stall every deck poll.
     _LOAD: dict = {"prev": None, "gpu": None}
 
     @classmethod
@@ -801,7 +626,6 @@ class Supervisor:
     def host_info() -> dict:
         """Thor-host facts the deck surfaces: temperature, CPU, GPU and memory,
         read from /sys and /proc — no shelling out on a status poll."""
-        # Thor thermals: hottest zone + name (tegra zones: cpu/gpu/tj/...)
         hot, hot_zone = None, None
         try:
             for z in Path("/sys/class/thermal").glob("thermal_zone*"):
@@ -820,7 +644,7 @@ class Supervisor:
             with open("/proc/meminfo") as f:
                 for line in f:
                     k, _, v = line.partition(":")
-                    info[k] = float(v.split()[0]) / 1048576.0     # kB -> GiB
+                    info[k] = float(v.split()[0]) / 1048576.0
             mem_total = round(info.get("MemTotal", 0), 1)
             mem_used = round(mem_total - info.get("MemAvailable", 0), 1)
         except (OSError, ValueError, IndexError):
@@ -837,7 +661,6 @@ class Supervisor:
                     "host": self.host_info()}
         name = str(req.get("unit", ""))
         if name not in self.units:
-            # The allowlist IS the security model; say so rather than hinting.
             return {"status": "error",
                     "message": f"unknown unit {name!r}; allowed: "
                                f"{sorted(self.units)}"}
@@ -863,7 +686,7 @@ def main() -> int:
     a = ap.parse_args()
 
     sup = Supervisor(Path(a.log_dir))
-    Supervisor._start_gpu_poll()   # noqa: SLF001 — own class, own thread
+    Supervisor._start_gpu_poll()  # noqa: SLF001
     sock = zmq.Context.instance().socket(zmq.REP)
     sock.bind(f"tcp://0.0.0.0:{a.port}")
     print(f"[stack] REP :{a.port}  units: {sorted(sup.units)}", flush=True)
@@ -874,11 +697,11 @@ def main() -> int:
     while True:
         try:
             req = sock.recv_json()
-        except Exception:                       # noqa: BLE001 — bad frame
+        except Exception:  # noqa: BLE001
             continue
         try:
             rep = sup.handle(req if isinstance(req, dict) else {})
-        except Exception as e:                  # noqa: BLE001 — never die
+        except Exception as e:  # noqa: BLE001
             rep = {"status": "error", "message": repr(e)}
         sock.send_json(json.loads(json.dumps(rep, default=str)))
 

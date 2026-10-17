@@ -471,13 +471,12 @@ third-party dependency**. To lift the directory out as a `g1_planner` distributi
 pyproject, not a refactor.
 
 One careless import can end this property, and the failure is silent: the code still works here,
-but it is no longer liftable. So `tests/test_nav_boundary.py` enforces the property:
+but it is no longer liftable. Keep these rules:
 
 - No foreign imports, and no `from asena.<anything-but-nav>`.
 - The mcap import is lazy, so that an extracted package installs without the dependencies of the
   bag reader.
-- The test pins the third-party set to exactly `{numpy}`, so that growth of the set is a decision
-  and not a side effect.
+- The third-party set is exactly `{numpy}`. Growth of the set is a decision, not a side effect.
 
 The public API is in `asena/nav/__init__.py`. The two entry points are
 `plan_to_goal(grid, (x, y))` and `repair_trajectory(poses, grid)`. Both return body-frame

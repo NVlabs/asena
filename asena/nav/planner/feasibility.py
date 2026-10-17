@@ -43,10 +43,10 @@ class SegmentVerdict:
     at the robot origin)."""
 
     index: int
-    status: str  # "clear" | "blocked" | "unverified"
+    status: str
     n_blocking: int = 0
     collision_xy: tuple[float, float] | None = None
-    collision_dist_m: float | None = None  # along-path distance to first hit
+    collision_dist_m: float | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -64,7 +64,7 @@ class TrajectoryVerdict:
     """Per-segment verdicts + the longest collision-free leading prefix."""
 
     segments: list[SegmentVerdict] = field(default_factory=list)
-    safe_prefix_len: int = 0          # # leading CLEAR segments (= reachable waypoints)
+    safe_prefix_len: int = 0
     total_len_m: float = 0.0
     first_block_index: int | None = None
     first_collision_xy: tuple[float, float] | None = None
@@ -103,7 +103,7 @@ def _segment_covered(a: Pose2D, b: Pose2D, covered_headings: list[float],
     half = hfov_rad / 2.0
     for pt, dist in ((a, da), (b, db)):
         if dist < 1e-6:
-            continue  # the origin itself is trivially within every view
+            continue
         bearing = math.atan2(pt.y, pt.x)
         if not any(abs(wrap_angle(bearing - h)) <= half for h in covered_headings):
             return False
@@ -118,9 +118,6 @@ def check_trajectory(
     start: Pose2D | None = None,
     agent_radius: float = AGENT_RADIUS_M,
     max_range: float = 9.5,
-    # Matches the ONE rig in habitat_backend.py (120 deg, 720x720). A stale
-    # default here would not follow the sensor and would silently mis-aim
-    # every veto -- the caller passes the live value, this is the fallback.
     hfov_rad: float = math.radians(120.0),
     block_min: int = 3,
 ) -> TrajectoryVerdict:
@@ -157,14 +154,12 @@ def check_trajectory(
 
         covered = _segment_covered(a, b, covered_headings, max_range, hfov_rad)
 
-        # Distance from every cloud point to this segment (clamped to the extent).
         n_block = 0
         hit_xy: tuple[float, float] | None = None
         hit_dist: float | None = None
         if len(cloud):
             ap = cloud - np.array([ax, ay])
             if seg_len < 1e-6:
-                # Pure in-place rotation: block on points within ra of the point.
                 d = np.hypot(ap[:, 0], ap[:, 1])
                 t = np.zeros(len(cloud))
             else:
@@ -174,7 +169,6 @@ def check_trajectory(
             blocking = d < ra
             n_block = int(blocking.sum())
             if n_block >= block_min:
-                # First hit = blocking point nearest along the path.
                 along = cum_len + t * seg_len
                 along_block = np.where(blocking, along, np.inf)
                 j = int(np.argmin(along_block))

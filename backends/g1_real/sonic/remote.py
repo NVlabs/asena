@@ -21,7 +21,6 @@ import struct
 import threading
 import time
 
-# Resolved per machine (SDK checkouts differ between robots) — see sdk_path.py.
 from sdk_path import add_sdk_to_path, resolve_iface
 
 BTN = {"R1": 0, "L1": 1, "start": 2, "select": 3, "R2": 4, "L2": 5, "F1": 6,
@@ -29,10 +28,7 @@ BTN = {"R1": 0, "L1": 1, "start": 2, "select": 3, "R2": 4, "L2": 5, "F1": 6,
        "down": 14, "left": 15}
 ESTOP_MASK = (1 << BTN["X"]) | (1 << BTN["select"])
 
-#: keep every Nth lowstate as the body sample: 1 kHz / 10 = 100 Hz, plenty
-#: for a 20-30 Hz replay and cheap enough for a DDS callback
 BODY_EVERY = 10
-#: the G1's actuated joints in `motor_state` (35 slots on the wire; 29 real)
 N_JOINTS = 29
 
 
@@ -66,7 +62,7 @@ class RemoteMonitor:
         )
         from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowState_
 
-        if init_factory:  # empty iface = the NIC on the robot's switch
+        if init_factory:
             ChannelFactoryInitialize(0, resolve_iface(iface))
         self.on_estop = on_estop
         self.keys = 0
@@ -76,7 +72,6 @@ class RemoteMonitor:
         self._n = 0
 
         def on_msg(msg):
-            # the e-stop first, every message, before anything else can fail
             buf = bytes(msg.wireless_remote)
             if len(buf) >= 4:
                 keys = struct.unpack_from("<H", buf, 2)[0]
@@ -93,13 +88,13 @@ class RemoteMonitor:
                 return
             try:
                 body = body_from_lowstate(msg)
-            except Exception:  # noqa: BLE001 — a body glitch never touches the e-stop
+            except Exception:  # noqa: BLE001
                 return
             with self._lock:
                 self._body = body
 
         self._sub = ChannelSubscriber("rt/lowstate", LowState_)
-        self._sub.Init(on_msg, 10)  # keep ref — GC tears down the subscription
+        self._sub.Init(on_msg, 10)
 
     def snapshot(self) -> dict | None:
         """The latest body sample (a copy), or None before the first message."""
@@ -116,4 +111,4 @@ class NullRemote:
     keys = 0
 
     def snapshot(self) -> dict | None:
-        return None                     # the twin's body lives in MuJoCo
+        return None

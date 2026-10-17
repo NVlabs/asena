@@ -34,7 +34,6 @@ import zmq
 from asena.nav.slam_frame import flu_pose as _flu_pose
 from asena.nav.slam_frame import flu_pts as _flu_pts
 
-#: the four cardinal crops: pano longitude (deg, + = right), and the crop's lens
 VIEWS = ((0.0, "front"), (90.0, "right"), (180.0, "back"), (270.0, "left"))
 VIEW_HFOV_DEG = 100.0
 
@@ -67,14 +66,9 @@ def main() -> int:
     import rerun as rr
     import rerun.blueprint as rrb
     rr.init("asena-g1")
-    # HARD memory cap on the viewer (the default lets it grow toward most of
-    # the machine's RAM before GC).
     rr.spawn(memory_limit=a.memory_limit,
              server_memory_limit="256MB")
     rr.log("/", rr.ViewCoordinates.FLU, static=True)
-    # Explicit layout: the 3D scene owns /map, each camera crop gets its own
-    # 2D panel. Without this, the viewer tries to place the flat images in
-    # the 3D view and warns "2D visualizers require a pinhole ancestor".
     rr.send_blueprint(rrb.Blueprint(
         rrb.Horizontal(
             rrb.Spatial3DView(origin="/map", name="SLAM world"),
@@ -115,15 +109,13 @@ def main() -> int:
             pts = _flu_pts(np.frombuffer(payload, np.float32).reshape(-1, 3))
             acc.append(pts)
             n_acc += len(pts)
-            if n_acc > a.max_scan_pts:      # halve by decimation, keep shape
+            if n_acc > a.max_scan_pts:
                 merged = np.vstack(acc)[::2]
                 acc, n_acc = [merged], len(merged)
             merged = np.vstack(acc)
             z = merged[:, 2]
             if floor_z is None and len(z) > 2000:
                 floor_z = float(np.percentile(z, 5))
-                # one-time floor grid: 1 m lines over +-15 m — the spatial
-                # ruler that makes distances readable at a glance
                 lines = []
                 for i in range(-15, 16):
                     lines.append([[i, -15, floor_z], [i, 15, floor_z]])
@@ -131,17 +123,9 @@ def main() -> int:
                 rr.log("map/grid", rr.LineStrips3D(
                     lines, colors=[[55, 55, 60]] * len(lines), radii=0.004),
                     static=True)
-            # LOG DISCIPLINE (or a 1 GiB gRPC blowup): the full accumulated
-            # cloud is logged STATIC (latest-only — Rerun keeps per-entity
-            # history for scrubbing, and re-logging 400k points at 10 Hz
-            # fills the proxy in minutes) and THROTTLED to 2.5 s.
-            # Small things (pose, trail) stay on the timeline.
             if now - t_cloud < 2.5:
                 continue
             t_cloud = now
-            # height-colored (turbo): floor band muted gray, structure vivid.
-            # Ceiling clutter above 2.2 m is culled from the RENDER (still in
-            # every map/planner) — it only occludes the readable part.
             fz = floor_z if floor_z is not None else float(np.percentile(z, 5))
             keep = z < fz + 2.2
             vis, zv = merged[keep], z[keep]
@@ -178,7 +162,6 @@ def main() -> int:
             from asena.nav.geometry.equirect import equirect_to_pinhole
             eq = np.asarray(Image.open(io.BytesIO(payload)).convert("RGB"))
             for lon, name in VIEWS:
-                # +lon is image right; equirect_to_pinhole's +yaw looks left
                 crop = equirect_to_pinhole(eq, yaw_rad=-math.radians(lon), out_w=384,
                                            out_h=288, hfov_deg=VIEW_HFOV_DEG)
                 rr.log(f"views/{name}", rr.Image(crop).compress(jpeg_quality=70),

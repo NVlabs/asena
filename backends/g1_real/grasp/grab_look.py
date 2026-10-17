@@ -42,9 +42,6 @@ refused, so a grab cut short cannot leave a new picture beside an old depth and 
     python grab_look.py /tmp/looks/a1                       # on the Thor (127.0.0.1:5580)
     python grab_look.py data/looks/a1 --base http://192.168.123.166:5580
     python grab_look.py data/looks/a2 --base ... --seq 35512 --stale-body-ok
-
-The file formats are tested against recorded looks with a stand-in client (tests/test_grasp_segment.py), the refusals against the
-real device server app fed by hand (tests/device/test_grasp_live_look.py).
 """
 
 from __future__ import annotations
@@ -75,11 +72,7 @@ DEPTH_KEYS = (
     "pinned",
     "note",
 )
-#: the files of one look, after its prefix
 LOOK_ENDS = ("_rgb.jpg", "_frame.json", "_depth.zip", "_body.json", "_calib.json", "_rulers.png")
-#: a look's body sample and its frame may be this far apart. Recorded looks are 0.34 to 0.57 s
-#: apart (a frame is that old when the device serves it); the waist yaws 2-4 degrees over the
-#: 3-4 s of a reach, so one second is at most a degree of it
 MAX_BODY_GAP_S = 1.0
 
 
@@ -162,7 +155,7 @@ def write_rulers(jpeg: bytes, path, title: str = "") -> str | None:
         from asena.device import head_view as hv
 
         Path(path).write_bytes(hv.render(jpeg, hv.window(), title=title))
-    except Exception as exc:  # noqa: BLE001 — a picture for the eye, never the look itself
+    except Exception as exc:  # noqa: BLE001
         return f"{type(exc).__name__}: {exc}"
     return None
 
@@ -191,10 +184,10 @@ def grab(robot, prefix, seq: int | None = None, run: str | None = None, *, stale
             f"a look named {prefix.name} exists ({', '.join(there)} in {prefix.parent}): name a "
             "new one (a look is never written over)"
         )
-    try:  # an early sample too: the frame the device is about to serve is already in the past
+    try:
         before = _read("the body sample", robot.raw_body)
     except LookError:
-        before = None  # the read after the frame says what is wrong with the body wire
+        before = None
     depth = _read("the depth frame", lambda: robot.raw_oak_depth(seq=seq, run=run))
     frame = _read(
         "the colour frame", lambda: robot.raw_oak(seq=int(depth["seq"]), run=str(depth["run"]))
@@ -219,7 +212,7 @@ def grab(robot, prefix, seq: int | None = None, run: str | None = None, *, stale
         )
     t_cap = _time(frame.get("t_cap"))
     if t_cap is None:
-        t_cap = _time(depth.get("t_cap"))  # the same frame (run, seq)
+        t_cap = _time(depth.get("t_cap"))
     gap = body_gap(body, t_cap)
     early = body_gap(before, t_cap)
     if early is not None and (gap is None or abs(early) < abs(gap)):
@@ -256,12 +249,12 @@ def grab(robot, prefix, seq: int | None = None, run: str | None = None, *, stale
     }
     Path(files["rgb"]).write_bytes(frame["jpeg"])
     meta = {k: v for k, v in frame.items() if k != "jpeg"}
-    for k in ("K", "dist"):  # the COLOUR frame's lens: the depth image may have its own
+    for k in ("K", "dist"):
         meta[k] = None if meta.get(k) is None else np.asarray(meta[k]).tolist()
     meta["body_gap_s"] = gap
     meta["stale_body_ok"] = bool(fault)
     Path(files["frame"]).write_text(json.dumps(meta))
-    with open(files["depth"], "wb") as f:  # a file object: np.savez would append ".npz" to a name
+    with open(files["depth"], "wb") as f:
         np.savez(f, **{k: np.asarray(depth[k]) for k in DEPTH_KEYS if k in depth})
     Path(files["body"]).write_text(json.dumps(body))
     Path(files["calib"]).write_text(json.dumps(calib))

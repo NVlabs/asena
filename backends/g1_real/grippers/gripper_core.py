@@ -29,27 +29,20 @@ import dmcan
 
 LOOP_HZ = 200
 PERIOD_S = 1.0 / LOOP_HZ
-OPEN_SIGN = -1  # negative torque / negative theta = opening
-P_WRAP = 2 * dmcan.P_MAX  # the wire position's period
+OPEN_SIGN = -1
+P_WRAP = 2 * dmcan.P_MAX
 
-KP, KD = 6.0, 0.08  # the gentle_move gains that tracked on both grippers
-KD_IDLE = 0.02  # damping while idle or frozen (host-side torque, -KD_IDLE * vel)
+KP, KD = 6.0, 0.08
+KD_IDLE = 0.02
 KD_HOLD = 0.05
 CEILING_NM = dmcan.TORQUE_CEILING_NM
-#: the end-stop sweep's torque: enough to beat friction (0.2-0.4 Nm expected, bench-measured before
-#: first use), low enough that the stop, not the mechanism, ends the travel
 SWEEP_TORQUE_NM = 0.3
 MOVE_TORQUE_NM = CEILING_NM
-HOLD_TORQUE_NM = CEILING_NM  # the default squeeze; a request may ask for less, never more
-LIGHT_HOLD_NM = 0.1  # EMPTY / LOST: keeps closed jaws closed, below friction on anything held
-SPEED_RAD_S = 1.0  # sweep and moves: ~14 mm/s at the jaws
+HOLD_TORQUE_NM = CEILING_NM
+LIGHT_HOLD_NM = 0.1
+SPEED_RAD_S = 1.0
 CLOSE_SPEED_RAD_S = 1.0
-LEAD_MAX_RAD = 0.3  # a setpoint never runs further ahead of the jaws than this
-#: Catching up after an obstruction must not run away. Two
-#: rules: once the jaws move faster than commanded, the setpoint keeps at most CATCHUP_LEAD_RAD of
-#: lead (a stall needs the full lead to saturate the torque; a moving jaw needs none); and above
-#: GOV_START x the commanded speed nothing pushes in the direction of motion (the jaws coast —
-#: never a reverse brake, which chattered at +-3 rad/s against a one-tick-late measurement)
+LEAD_MAX_RAD = 0.3
 CATCHUP_LEAD_RAD = 0.02
 GOV_START = 1.2
 
@@ -57,12 +50,12 @@ FEEDBACK_MAX_AGE_S = 0.05
 VEL_ABORT_RAD_S = 8.0
 T_ROTOR_MAX_C = 80
 STALL_VEL_RAD_S = 0.2
-STALL_WINDOW_S = 0.3  # < STALL_DPOS_RAD over this = under ~0.07 rad/s: a creep is not a stop
+STALL_WINDOW_S = 0.3
 STALL_DPOS_RAD = 0.02
-STALL_TORQUE_FRAC = 0.9  # a stall counts only while the command pushes at >= 90 % of its limit
-TRAVEL_CAP_RAD = 7.5  # no single sweep direction travels further
-SWEEP_MARGIN_S = 2.0  # per-direction deadline = travel cap / speed + this
-STROKE_MARGIN_RAD = 0.5  # homed: theta must stay within [open - m, open + span + m]
+STALL_TORQUE_FRAC = 0.9
+TRAVEL_CAP_RAD = 7.5
+SWEEP_MARGIN_S = 2.0
+STROKE_MARGIN_RAD = 0.5
 SETTLE_S = 0.15
 SETTLE_TOL_RAD = 0.05
 SETTLE_EXTRA_S = 1.5
@@ -70,15 +63,15 @@ BLOCKED_S = 0.5
 
 SPAN_MIN_RAD, SPAN_MAX_RAD = 5.5, 7.2
 SPAN_REPEAT_FRAC = 0.03
-SPAN_PRIOR_RAD = 6.57  # I2RT linear_4310 (utils.py): the stroke in motor radians
-W_STROKE_PRIOR_MM = 92.5  # the rail's travel (the YAM model: 2 x 46.25 mm)
+SPAN_PRIOR_RAD = 6.57
+W_STROKE_PRIOR_MM = 92.5
 W_CLOSED_PRIOR_MM = 2.0
 EMPTY_MARGIN_MM = 4.0
 LOST_DROP_MM = 5.0
 FRICTION_PRIOR_NM = 0.25
-SQUEEZE_S = 0.5  # calibration: close on nothing at the hold torque this long
-DEADMAN_S = 3.0  # a motion (not a hold) freezes after this much client silence
-REG_POLL_S = 0.2  # OFF: register telemetry rate
+SQUEEZE_S = 0.5
+DEADMAN_S = 3.0
+REG_POLL_S = 0.2
 
 MOTION_STATES = ("HOMING", "CALIBRATING", "MOVING", "GRASPING", "RELEASING")
 ENABLED_STATES = MOTION_STATES + ("READY", "HOLDING", "EMPTY", "FROZEN")
@@ -150,7 +143,7 @@ class Stall:
             return False
         recent = [(t, th) for t, th in self.win if now - t <= STALL_WINDOW_S]
         if not recent or now - recent[0][0] < STALL_WINDOW_S * 0.9:
-            return False  # not a full window of samples yet
+            return False
         ths = [th for _, th in recent]
         return max(ths) - min(ths) < STALL_DPOS_RAD
 
@@ -250,7 +243,7 @@ class Ramp(Drive):
             self.blocked_since = None
         tau = self.drive_torque(c, now, stop_at=self.target)
         if self.open_only:
-            tau = min(tau, 0.0)  # opening (negative) or nothing — a release never squeezes
+            tau = min(tau, 0.0)
         return tau
 
 
@@ -326,7 +319,6 @@ class GripperCore:
                  on_calibrated=None):
         self.side = side
         self.allow_motion = bool(allow_motion)
-        # the stored calibration is only a candidate until the motor's serial confirms it
         self.cal = Calibration()
         self.stored_cal = calibration
         self.on_calibrated = on_calibrated
@@ -337,12 +329,11 @@ class GripperCore:
         self.theta_open = None
         self.frozen = False
         self.job: Job | None = None
-        self.pending: str | None = None  # "enable" | "disable"
-        self.after_enable = None  # the job factory to start once enabled
+        self.pending: str | None = None
+        self.after_enable = None
         self.after_disable_state = "OFF"
         self.fault_reason = None
         self.sn = None
-        # feedback
         self.fb = None
         self.theta = None
         self.vel = 0.0
@@ -361,18 +352,10 @@ class GripperCore:
         self.held_width_mm = None
         self.expect_mm = None
         self.calibrating: dict | None = None
-        #: ordering across sockets: the drive stamps every stop tier and
-        #: release (`seq`) and every motion it authorizes (`epoch`) on the Thor's monotonic clock,
-        #: strictly ordered under its lock — so a restarted drive's stamps still come later. A
-        #: motion authorized before the latest stop that has arrived is refused; a release that a
-        #: newer stop superseded, or that already ran (a retry), is acknowledged, not re-run
         self.stop_seq = 0
         self._released: deque = deque(maxlen=64)
-        #: this service's run: a motion authorized against an earlier run (it restarted since, and
-        #: forgot its stops) is refused
         self.instance = time.monotonic_ns()
 
-    # ---------------------------------------------------------------- feedback and guards
     def on_feedback(self, fb: dict) -> None:
         """Every MIT sample the motor sends. Unwraps the position; runs the guards while enabled.
         Never raises: a violation latches a FAULT that the next tick acts on."""
@@ -415,7 +398,6 @@ class GripperCore:
         uncalibrated the largest span a calibration would accept."""
         return self.cal.span_rad if self.cal.measured else SPAN_MAX_RAD
 
-    # ---------------------------------------------------------------- the width
     def width_mm(self):
         if not self.homed or self.theta is None:
             return None
@@ -438,7 +420,6 @@ class GripperCore:
             return None
         return round(max(0.0, self.hold_nm - FRICTION_PRIOR_NM) * 1000.0 / self.cal.mm_per_rad, 1)
 
-    # ---------------------------------------------------------------- transitions
     def _event(self, now: float, event: str, **detail) -> None:
         self.events.append({"t": round(now, 3), "side": self.side, "event": event, **detail})
 
@@ -493,9 +474,8 @@ class GripperCore:
                                    "object slipped or was pulled out; holding the jaws closed", now)
                 return LIGHT_HOLD_NM - KD_HOLD * self.vel
             return self.hold_nm - KD_HOLD * self.vel
-        return LIGHT_HOLD_NM - KD_HOLD * self.vel  # EMPTY
+        return LIGHT_HOLD_NM - KD_HOLD * self.vel
 
-    # ---------------------------------------------------------------- the service's side
     def tick(self, now: float):
         """What the service does this tick: ("torque", tau, limit) | ("enable",) | ("disable",) |
         ("read_registers",) | ("none",)."""
@@ -521,7 +501,7 @@ class GripperCore:
         if job is not None:
             tau = job.torque(self, now)
             limit = job.limit
-            if self.pending == "disable":  # the job faulted: nothing more goes out as torque
+            if self.pending == "disable":
                 return ("disable",)
         if self.state in ("HOLDING", "EMPTY") and self.job is None:
             tau = self._hold_torque(now)
@@ -575,7 +555,7 @@ class GripperCore:
         self.pending = None
         self.enabled = False
         self.job = None
-        self.homed = False  # the angle is only tracked while enabled: re-home after any disable
+        self.homed = False
         self.frozen = False
         self.hold_nm = 0.0
         target = self.after_disable_state
@@ -589,7 +569,6 @@ class GripperCore:
     def registers(self, p_m, now: float) -> None:
         self.p_m = p_m if _fin(p_m) else None
 
-    # ---------------------------------------------------------------- requests
     def request(self, action: str, p: dict, now: float) -> dict:
         self._now = now
         self.last_client_t = now
@@ -645,7 +624,6 @@ class GripperCore:
             return {"superseded": True,
                     "note": "a newer stop or command came after this release, or it already ran"}
         if action in ("stop", "halt", "kill", "release") and isinstance(seq, int):
-            # halt, stop and kill always act (they only ever take motion away)
             self.stop_seq = max(self.stop_seq, seq)
             if action == "release":
                 self._released.append(seq)
@@ -653,7 +631,7 @@ class GripperCore:
             if self.state in MOTION_STATES:
                 self._freeze(f"{action}: the motion was stopped; jaws damped, not holding")
             elif self.state == "HOLDING":
-                self.frozen = True  # keeps holding; never tighter
+                self.frozen = True
             if self.pending == "enable":
                 self.pending, self.after_enable = None, None
                 self._set("OFF", f"{action} before the motor was enabled", now)
@@ -671,7 +649,7 @@ class GripperCore:
                 self.reason = "kill"
             return {"tier": "limp"}
         if action == "release":
-            if self.pending == "enable":  # a close waiting on the enable never starts
+            if self.pending == "enable":
                 self.pending, self.after_enable = None, None
                 self._set("OFF", "release before the motor was enabled", now)
             if self.state == "FAULT" or not self.enabled:
@@ -682,7 +660,6 @@ class GripperCore:
             if self.homed:
                 target = self.theta_at(self.cal.w_stroke_mm - 1.0)
                 if self.theta <= target + SETTLE_TOL_RAD:
-                    # already at least that open: nothing to do — never a closing correction
                     self.job = None
                     self._set("READY", "released: the jaws are open", now)
                     return {}
@@ -699,7 +676,6 @@ class GripperCore:
             self.fault_reason = None
             self._set("OFF", "reset by a person", now)
             return {}
-        # ---- motion
         inst = p.get("instance")
         if inst is not None and inst != self.instance:
             raise Refused("the gripper service restarted after this motion was authorized: ask "
@@ -761,7 +737,6 @@ class GripperCore:
             return {}
         raise Refused(f"unknown action {action!r}")
 
-    # ---------------------------------------------------------------- calibration
     def _calibrate(self, now: float, w_stroke) -> None:
         self.calibrating = {"w_stroke_mm": w_stroke, "t0": now}
 
@@ -777,8 +752,6 @@ class GripperCore:
             c._event(t, "calibration_closed", theta=round(th, 4))
             why, fatal = c._calibration_problem()
             if why is not None:
-                # checked BEFORE any squeeze: something between the jaws is not clamped harder.
-                # The open reference is not trusted either (friction may have faked it).
                 c.calibrating["refused"] = why
                 c._event(t, "calibration_refused", reason=why)
                 c.homed = False
@@ -814,7 +787,7 @@ class GripperCore:
                     "other way — wrong direction"), True
         if span > SPAN_MAX_RAD:
             return f"span {span:.3f} rad is longer than {SPAN_MAX_RAD}: a stop was missed", False
-        base = self.cal  # only this motor's validated calibration is a baseline
+        base = self.cal
         if base.measured and base.sn is not None and base.sn == self.sn \
                 and abs(span - base.span_rad) > SPAN_REPEAT_FRAC * base.span_rad:
             return (f"span {span:.3f} rad differs from the stored {base.span_rad:.3f} "
@@ -831,14 +804,12 @@ class GripperCore:
                                stroke_measured=k["w_stroke_mm"] is not None)
         self._event(now, "calibrated", **self.cal.as_dict())
         if self.sn is None:
-            # no serial, no key: it serves this session and is never stored for another motor
             self._event(now, "calibration_not_saved", reason="the motor serial was unreadable")
             return
         self.stored_cal = self.cal
         if self.on_calibrated is not None:
             self.on_calibrated(self.cal)
 
-    # ---------------------------------------------------------------- telemetry
     def snapshot(self, now: float) -> dict:
         w = self.width_mm()
         fb = self.fb or {}

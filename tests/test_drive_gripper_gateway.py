@@ -171,7 +171,7 @@ def test_release_is_one_tokenless_tap_even_disarmed_or_below_the_floor(ds):
     s.armed, s._battery_floor = False, True
     r = s.handle("gripper_release", {"side": "right"})
     assert r["status"] == "ok" and link.calls == [] and link.fired == ["release"]
-    assert link.seqs == [r["seq"]] and r["seq"] >= 1  # a release invalidates older motions
+    assert link.seqs == [r["seq"]] and r["seq"] >= 1
 
 
 def test_stop_and_halt_freeze_the_jaws(ds):
@@ -239,9 +239,6 @@ def test_the_grippers_flag_builds_started_links_and_refuses_unknown_sides(ds):
     assert ds.gripper_links("", None) == {}
 
 
-# ---- the supervisor units and the operator CLI
-
-
 def _units():
     import importlib.util
 
@@ -255,7 +252,6 @@ def _units():
 
 def test_the_gripper_units_mirror_the_drive_pair():
     u = _units()
-    # both sides: the same two units per side, each pair excluding each other
     for side, tele_name, motion_name in (("right", "grippers", "grippers_motion"),
                                          ("left", "grippers_left", "grippers_left_motion")):
         tele, motion = u[tele_name], u[motion_name]
@@ -263,7 +259,7 @@ def test_the_gripper_units_mirror_the_drive_pair():
         for unit in (tele, motion):
             assert unit["argv"][2].endswith("grippers/gripper_server.py")
             assert unit["argv"][3] == side
-            assert "~/.asena/gate_token" in unit["argv"]  # token-gated even when permitted
+            assert "~/.asena/gate_token" in unit["argv"]
             assert unit["match"] == f"gripper_server.py {side}"
         assert tele["excludes"] == [motion_name] and motion["excludes"] == [tele_name]
     for name in ("drive", "drive_motion"):
@@ -290,9 +286,6 @@ def test_the_operator_cli_needs_the_token_file_for_motion(tmp_path):
     )
 
 
-# ---- ordering across sockets
-
-
 def test_every_stop_tier_carries_a_new_sequence_and_motions_carry_the_epoch_they_saw(ds):
     link = FakeLink()
     s = _server(ds, link)
@@ -302,7 +295,7 @@ def test_every_stop_tier_carries_a_new_sequence_and_motions_carry_the_epoch_they
     s.armed = True
     s.handle("gripper", {"verb": "open"})
     first, second = (c[1]["epoch"] for c in link.calls)
-    assert first < link.seqs[0] < link.seqs[1] < second  # one strict order on the Thor's clock
+    assert first < link.seqs[0] < link.seqs[1] < second
 
 
 def test_a_halt_landing_between_the_guard_and_the_dispatch_leaves_the_motion_stale(ds):
@@ -316,7 +309,7 @@ def test_a_halt_landing_between_the_guard_and_the_dispatch_leaves_the_motion_sta
     real_submit = link.submit
 
     def submit_after_a_halt(action, params=None, token=False):
-        s._remote_estop("X")  # lands after the guard, before the send
+        s._remote_estop("X")
         real_submit(action, params, token)
 
     link.submit = submit_after_a_halt
@@ -356,7 +349,7 @@ def test_disarming_and_the_halt_stamp_are_one_step(ds):
 
     s._grip_stamp_locked = stamp
     s._halt("deck")
-    assert seen == [False]  # the stamp is taken already disarmed, inside the same lock
+    assert seen == [False]
     assert s.handle("gripper", {"verb": "home"})["message"] == "not armed"
 
 
@@ -378,7 +371,7 @@ def test_a_restarted_drive_can_still_command_a_service_that_remembers_old_stops(
     before._halt("deck")
     for seq in old.seqs:
         core.request("halt", {"seq": seq}, 0.0)
-    after = _server(ds, new)  # a new drive process: its own stamps, the same clock
+    after = _server(ds, new)
     after.handle("gripper", {"verb": "home"})
     params = dict(new.calls[0][1], instance=core.instance)
     assert core.request("home", params, 0.1)["status"] == "ok"

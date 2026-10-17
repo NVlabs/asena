@@ -36,35 +36,12 @@ from asena.nav.map.occupancy import (
 __all__ = ["PlanResult", "astar_grid", "plan_to_goal", "shortcut", "resample",
            "STEP_M", "MAX_WP", "HORIZON_M"]
 
-#: THE TRAJECTORY CONTRACT: 8 cumulative body-frame waypoints at a 0.25 m
-#: quantum. Everything downstream — the guard, the splice trigger, the drive
-#: server's progress accounting, the deck — is built against that shape.
-#:
-#: Waypoints spaced wherever the shortcutter happened to place them would be,
-#: for an open run, ONE hop of 3 m. Same consumers, two contracts: `travelled_fraction` and the splice threshold both mean something
-#: different when a "waypoint" can be 3 m or 0.2 m, and a guard that re-checks
-#: the REMAINING waypoints has a much coarser handle on a path made of three
-#: long segments than on one made of eight short ones.
-#:
-#: So every producer emits this shape. This is a substitution property:
-#: whichever produced the chunk, the rest of the stack cannot tell.
 STEP_M = 0.25
 MAX_WP = 8
-#: 2.0 m — the open-loop commitment per chunk, about 5.7 s at NOMINAL_SPEED_MS.
-#: A goal further than this is not refused, it is APPROACHED: the plan is
-#: truncated to the horizon and the caller re-plans, which is the receding
-#: horizon this planner has always assumed (§6c) and now actually enforces.
 HORIZON_M = STEP_M * MAX_WP
 
-#: Cost multiplier for crossing UNKNOWN. Traversable, never blocked: check_path
-#: treats UNKNOWN as blocked, which is right for VERIFYING a proposed path and
-#: fatal for GENERATING one — in fog-of-war the search would fail before the
-#: robot left its own footprint.
 UNKNOWN_COST = 3.0
 
-#: How far beyond the robot's radius the search tries to stay. Without it A*
-#: returns the shortest path, which shaves every corner at exactly
-#: AGENT_RADIUS_M and leaves repair nothing to work with.
 COMFORT_M = 0.25
 
 _NEIGHBOURS = [(-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0),
@@ -77,23 +54,15 @@ class PlanResult:
     """Cumulative body-frame waypoints, in the trajectory contract (STEP_M, MAX_WP)."""
 
     waypoints: list[tuple[float, float]]
-    status: str          # planned | clamped | snapped | blocked | goal_unreachable
+    status: str
     length_m: float = 0.0
     min_clearance_m: float = 0.0
     nodes_expanded: int = 0
     goal_xy: tuple[float, float] = (0.0, 0.0)
-    #: Terminal heading, from the direction of travel into the last waypoint.
-    #: Only the final one — intermediate headings are the executor's business.
     goal_yaw: float | None = None
     smoothed: bool = False
     repair: dict | None = None
-    #: The route reached the goal but was CUT at the horizon, so the last
-    #: waypoint is a staging post rather than the destination. The caller
-    #: re-plans from there; the FSM keeps the goal (nav_fsm.py).
     truncated: bool = False
-    #: Length of the full route to the goal, which exceeds `length_m` exactly
-    #: when `truncated`. Kept so a caller can report distance-to-go without
-    #: re-planning, and so the deck can say "2.0 of 4.3 m".
     full_length_m: float = 0.0
 
     @property
@@ -112,16 +81,12 @@ def narrate(status: str, *, length_m: float = 0.0, full_length_m: float = 0.0,
     visibly open floor" changes the next goal. Pure function
     of the plan-result fields so it is unit-testable without a robot.
     """
-    base = status.split(" (aim", 1)[0]   # nav_plan_goal suffixes the pull-in
+    base = status.split(" (aim", 1)[0]
     if base == "goal_unreachable":
         return (f"REJECTED: the target and everything within {snap_within_m} m "
                 "of it is occupied or inside an obstacle's safety margin — "
                 "that point is ON an obstacle. Pick visibly open floor.")
     if base == "start_blocked":
-        # A TRUE STATEMENT INSTEAD OF A USEFUL-SOUNDING ONE. This used to
-        # narrate as "blocked" below, telling the model to pick a different
-        # target — advice that cannot work, because no target can, and which
-        # it therefore repeated indefinitely.
         return ("REJECTED: the ROBOT is standing on an obstacle cell, so no "
                 "route can start from here. This is not about the target — "
                 "every target fails identically. Back the robot out first "
@@ -178,51 +143,23 @@ def astar_grid(grid: OccupancyGrid, start_ij: tuple[int, int],
     n = grid.n
     free = _traversable(grid, agent_radius)
     if not free[start_ij]:
-        # THE ROBOT IS ALREADY STANDING HERE, so "here is impassable" cannot be
-        # true — it is the margin talking, not the map. Parked 0.30 m from a
-        # desk, every cell within agent_radius of an obstacle is banned, the
-        # START is one of them, and this returned [] with ZERO nodes expanded.
-        # The caller reported "blocked", which narrates as "remembered
-        # obstacles wall off every route" — blaming the map and the route for
-        # a fact about where the robot is standing, and advising a different
-        # target, which cannot possibly help. Observed repeating live.
-        #
-        # The FIRST version of this relaxed the WHOLE GRID to the start's
-        # clearance, which authorised wall-hugging routes end to end — and the
-        # chunk checker and the 20 Hz guard, still demanding the full margin,
-        # vetoed every one: four consecutive planned->blocked pairs and ten of
-        # twelve legs guard-killed in one recorded session. An escape hatch that
-        # exists in one layer and is refused by the next two is a stuck robot
-        # with extra steps.
-        #
-        # So the relaxation ANNEALS, with exactly check_path's rule: a cell at
-        # straight-line distance d from the start is passable if its clearance
-        # is at least min(radius, max(here, FLOOR) + RAMP * d). Tight cells
-        # are usable only near the spot the robot already occupies; a metre
-        # out, the full margin applies. The planner can no longer promise
-        # anything the executors will not honour. OCCUPIED stays banned
-        # outright at any distance.
         from asena.nav.map.occupancy import (  # noqa: PLC0415
             CLEARANCE_RAMP,
             HERE_CLEAR_FLOOR,
         )
         here = float(grid.dist[start_ij])
         if here <= 0.0:
-            return [], 0        # standing ON an obstacle: genuinely stuck
+            return [], 0
         ii, jj = np.ogrid[:n, :n]
         d_cells = np.hypot(ii - start_ij[0], jj - start_ij[1]) * grid.res
-        # max(here - res,...) mirrors check_path's noise tolerance — the two
-        # sides of the contract must stay identical or the planner promises
-        # what the checker refuses (the original stuck bug, in miniature).
         req = np.minimum(agent_radius,
                          max(here - grid.res, HERE_CLEAR_FLOOR)
                          + CLEARANCE_RAMP * d_cells)
         free = (grid.state != OCCUPIED) & (grid.dist >= req)
         if not free[start_ij]:
-            return [], 0        # start refused even at its own clearance
+            return [], 0
 
     res = grid.res
-    # Penalty grows as clearance falls below (radius + comfort); zero beyond.
     slack = np.maximum(0.0, (agent_radius + comfort_m) - grid.dist) / max(comfort_m, 1e-6)
     unk = (grid.state == UNKNOWN)
 
@@ -343,8 +280,6 @@ def resample(path_xy: list, step: float = STEP_M,
     pts = np.asarray(path_xy, dtype=float)
     if pts.ndim != 2 or len(pts) < 2:
         return [], False
-    # Drop repeated vertices: np.interp needs a strictly increasing xp, and a
-    # zero-length segment is what a shortcut through a single cell leaves.
     seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
     keep = np.concatenate([[True], seg > 1e-9])
     pts, seg = pts[keep], seg[seg > 1e-9]
@@ -428,8 +363,6 @@ def plan_to_goal(grid: OccupancyGrid, goal_xy: tuple[float, float], *,
     gx, gy = float(goal_xy[0]), float(goal_xy[1])
     status = "planned"
 
-    # Clamp to just inside the window; the boundary itself is UNKNOWN by
-    # construction in build_occupancy (grng > half), so aiming AT it never works.
     lim = grid.half - 2 * grid.res
     d = math.hypot(gx, gy)
     if d > lim:
@@ -450,10 +383,6 @@ def plan_to_goal(grid: OccupancyGrid, goal_xy: tuple[float, float], *,
     path_ij, expanded = astar_grid(grid, start_ij, goal_ij,
                                    agent_radius=agent_radius)
     if not path_ij:
-        # ZERO EXPANSIONS MEANS THE SEARCH NEVER STARTED — the start cell was
-        # refused even after the clearance relaxation, i.e. the robot is on an
-        # OCCUPIED cell. Distinguishing that from a genuinely walled-off route
-        # is the difference between advice that can work and advice that cannot.
         if expanded == 0:
             return PlanResult([], "start_blocked", nodes_expanded=0,
                               goal_xy=(gx, gy))
@@ -465,12 +394,6 @@ def plan_to_goal(grid: OccupancyGrid, goal_xy: tuple[float, float], *,
     xy = shortcut(grid, list(zip(ax.tolist(), ay.tolist())),
                   agent_radius=agent_radius)
 
-    # Measure arclength from where the ROBOT is, not from the centre of the
-    # cell it occupies. Waypoints are cumulative offsets from the robot, and
-    # the two differ by up to half a cell diagonal — 3.5 cm at res 0.05, which
-    # is 14% of the 0.25 m quantum and lands entirely in the FIRST hop. The
-    # prepended segment is inside the robot's own footprint, so it adds no
-    # collision risk; it just stops that error being charged to step one.
     if math.hypot(xy[0][0] - start_xy[0], xy[0][1] - start_xy[1]) > 1e-9:
         xy = [(float(start_xy[0]), float(start_xy[1]))] + xy
 
@@ -478,55 +401,18 @@ def plan_to_goal(grid: OccupancyGrid, goal_xy: tuple[float, float], *,
     full_len = (float(np.linalg.norm(np.diff(full, axis=0), axis=1).sum())
                 if len(full) > 1 else 0.0)
 
-    # Re-space onto the model's quantum. The shortcut above removed the
-    # staircase; this puts back a REGULAR one, which is a different thing —
-    # evenly spaced samples of a straight line, not discretisation artefacts.
     wp_xy, truncated = resample(xy, step=step_m, max_wp=max_wp)
     if not wp_xy:
-        # Start and goal are within one cell of each other: no motion to plan.
         return PlanResult([], status, goal_xy=(gx, gy), nodes_expanded=expanded,
                           full_length_m=full_len)
     arr = np.vstack([full[:1], np.array(wp_xy)])
 
-    # NO REPAIR HOP HERE, and `smooth` is retained only so callers do not have
-    # to change. §6c proposed goal -> A* -> shortcut -> repair; measured across
-    # five scenes (gap, slalom, U-trap, clutter, open) the repair NEVER applied:
-    #
-    #   slalom, U-trap   ok=False  "repaired into unknown space"
-    #   clutter          ok=False  "still blocked after descent"
-    #   gap, open        skipped, fewer than 3 waypoints
-    #
-    # A* and repair_trajectory DISAGREE ABOUT UNKNOWN, and irreconcilably for
-    # this use: A* must treat it as traversable-at-cost or the search fails
-    # before the robot leaves its own footprint, while repair treats it as
-    # blocked — correct for its own job, which is rescuing a proposed path that
-    # is already colliding. In a partly-explored map most generated paths cross
-    # unknown space, so repair rejects them all.
-    #
-    # Nothing is lost. The A* path is collision-free by construction, prefers
-    # clearance via the comfort term (measured 0.70 m through clutter where the
-    # shortest line gives 0.35), and the shortcut already removes the staircase
-    # repair would otherwise have been smoothing. Repair keeps its real job on
-    # the refine_trajectory path, where the input can actually be blocked.
     rep_d = None
     smoothed = False
 
     wps = [(float(x), float(y)) for x, y in arr[1:]]
     length = (float(np.linalg.norm(np.diff(arr, axis=0), axis=1).sum())
               if len(arr) > 1 else 0.0)
-    # MEASURE THE PATH, NOT ITS CORNERS. This was `grid.clearance(arr).min()` —
-    # a bare lookup at the emitted vertices, spaced STEP_M (0.25 m) apart on a
-    # 0.05 m grid, so four of every five cells the robot crosses were never
-    # looked at. Reproduced over 4000 random pillar scenes: the reported figure
-    # overstated the true minimum by up to 0.0707 m, which is res*sqrt(2), the
-    # signature of vertex sampling on a cell-quantised field. footprint.py
-    # budgets 3-5 cm a side at a doorway, so the error exceeded the whole
-    # budget — and this number is what the deck and the agent read.
-    #
-    # UNKNOWN stays permissive, matching the asymmetry this module already
-    # documents: A* prices unknown as traversable on purpose, so measuring what
-    # it planned must not treat unknown as an obstacle. The caller's own
-    # check_path, which does block on unknown, remains the gate.
     v = check_path(grid, [(float(x), float(y)) for x, y in arr[1:]],
                    agent_radius=agent_radius,
                    start=(float(arr[0][0]), float(arr[0][1])),

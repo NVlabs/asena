@@ -29,24 +29,19 @@ import json
 import os
 
 MODEL_DIR = "gear_sonic/data/robot_model/model_data/g1"
-BASE_SCENE = "scene_43dof.xml"  # upstream: robot + floor + light
+BASE_SCENE = "scene_43dof.xml"
 OUT_NAME = "asena_twin_box.xml"
 N_STATIC = 8
 N_FREE = 8
-PARK_X = 30.0  # keep in sync with backends/g1_real/sonic/twin_scene.py
+PARK_X = 30.0
 
-# the recorded table (full sizes; centre), one step back from the hug spot
 TABLE_CENTER = (0.94, -0.075, 0.403)
 TABLE_SIZE = (0.60, 0.80, 0.805)
-TABLE_TOP = TABLE_CENTER[2] + TABLE_SIZE[2] / 2  # 0.8055
-# the carton upright: 0.14 deep (x), 0.27 wide (y, the face toward the robot), 0.67 tall;
-# resting on the table top with a 1 cm settle gap
+TABLE_TOP = TABLE_CENTER[2] + TABLE_SIZE[2] / 2
 CARTON_SIZE = (0.14, 0.27, 0.67)
 CARTON_CENTER = (0.7105, -0.075, TABLE_TOP + CARTON_SIZE[2] / 2 + 0.01)
 CARTON_MASS_KG = 1.0
-CARTON_FRICTION = (0.8, 0.005, 0.0001)  # slide, torsion, roll — cardboard on a laminate
-# scene statics collide with the robot and free bodies but not with each other (contype 2 /
-# conaffinity 1); geom group 1 so the twin's renders SHOW them (group 3 is hidden by default)
+CARTON_FRICTION = (0.8, 0.005, 0.0001)
 STATIC_COLL = 'contype="2" conaffinity="1" group="1"'
 PARKED_COLL = 'contype="0" conaffinity="0" group="1"'
 FREE_COLL = 'contype="1" conaffinity="1" group="1"'

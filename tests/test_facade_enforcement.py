@@ -44,7 +44,7 @@ class _FakeDrive:
         self.calls = []
 
     def guard(self, st=None):
-        return None                      # armed and ready
+        return None
 
     def state(self):
         return {"odom": {"position": [0.0, 0.0, 0.79], "rpy": [0.0, 0.0, 0.0]}}
@@ -61,8 +61,6 @@ class _FakeLidar:
     """Returns a wall of points at `wall_x` metres ahead."""
 
     def __init__(self, wall_x: float = 1.2, n: int = 1400):
-        # Lidar frame: body z = lidar z + tz(1.265), so -0.5 lands at 0.765 m —
-        # inside the 0.30-1.70 m obstacle band.
         ys = np.linspace(-1.0, 1.0, n)
         pts = np.stack([np.full(n, wall_x), ys, np.full(n, -0.5),
                         np.zeros(n)], axis=1)
@@ -78,8 +76,6 @@ def _facade(lidar=None):
     f.drive = _FakeDrive()
     f._path_total = 0.0
     f.lidar = lidar
-    # __new__ skips __init__, so without this every facade in the suite shares
-    # the class-level deque and one test's guard event leaks into the next.
     f._guard_events = collections.deque(maxlen=16)
     return f
 
@@ -101,7 +97,6 @@ def test_blocked_chunk_reaches_the_drive_server_shortened():
     assert out["status"] == "ok"
     sent = _sent(f)
     assert len(sent) < 4, f"full chunk was forwarded unmodified: {sent}"
-    # Nothing sent may sit past the wall.
     assert max(w[0] for w in sent) < 1.2
 
 
@@ -167,13 +162,10 @@ def test_a_chunk_that_only_SHORTENS_still_executes() -> None:
     r = f.vln_traj_execute({"waypoints": _fwd_path(), "wait": False})
     assert r["status"] == "ok", r
     sent = f.drive.calls[-1][1]["waypoints"]
-    assert len(sent) < len(_fwd_path())          # truncated at the wall
-    assert all(abs(w[1]) < 1e-6 for w in sent)   # ...and not moved sideways
+    assert len(sent) < len(_fwd_path())
+    assert all(abs(w[1]) < 1e-6 for w in sent)
 
 
-# --------------------------------------------------------------------------- #
-# the remembered map in the DECISION path (not just the display)
-# --------------------------------------------------------------------------- #
 def _tmap_with_wall(wall_x: float, *, pose=(0.0, 0.0, 0.0), n: int = 900):
     """A terrain map holding a wall at `wall_x` in WORLD coordinates."""
     import threading
@@ -194,8 +186,8 @@ def test_the_checker_uses_the_remembered_map_when_it_has_one():
     """The point of the whole exercise: until this, LocalTerrainMap fed only
     the panel, and the grid that GATES MOTION was built from the latest sweep —
     inheriting exactly the blindness the map exists to remove."""
-    f = _facade(_FakeLidar(wall_x=3.2))          # sweep says the lane is clear
-    f._tmap, f._tmap_lock = _tmap_with_wall(1.2)  # memory says there is a wall
+    f = _facade(_FakeLidar(wall_x=3.2))
+    f._tmap, f._tmap_lock = _tmap_with_wall(1.2)
     f._tmap_t = time.time()
     wps, info = f._plan_chunk(_straight(2.0), agent_radius=0.35)
     assert info["grid_source"] == "memory"
@@ -245,7 +237,6 @@ def test_the_map_grid_is_rendered_into_the_ANCHOR_frame():
     """The frame seam, on the memory path. Cells are world-anchored, so the
     grid must be rendered at the ANCHOR pose — render at the wrong pose and the
     obstacles sit metres from where the waypoints think they are, silently."""
-    # Robot has walked 1.0 m past the anchor; wall is 2.2 m from the ANCHOR.
     anchor = {"x": 0.0, "y": 0.0, "yaw": 0.0}
     f = _facade(_FakeLidar(wall_x=3.2))
     f._tmap, f._tmap_lock = _tmap_with_wall(2.2)
@@ -261,9 +252,6 @@ def test_the_map_grid_is_rendered_into_the_ANCHOR_frame():
     assert g.state_at(np.array([[1.0, 0.0]]))[0] != 1, "phantom wall at the robot"
 
 
-# --------------------------------------------------------------------------- #
-# the in-flight guard must not break the thing it guards
-# --------------------------------------------------------------------------- #
 def test_a_chunk_still_executes_when_the_guard_cannot_start():
     """No map, no pose, no drive state: the chunk has ALREADY passed its
     pre-submit check, so refusing all motion whenever the watcher hiccups
@@ -284,9 +272,6 @@ def test_an_unwatched_chunk_says_so_in_the_reply():
     assert out["guard"] and out["guard"] != "started"
 
 
-# --------------------------------------------------------------------------- #
-# the FSM on the facade
-# --------------------------------------------------------------------------- #
 def test_the_goal_is_held_across_calls():
     f = _facade(_FakeLidar(wall_x=3.2))
     assert f.dispatch("nav_set_goal", {"x": 2.0, "y": 0.5})["status"] == "ok"
@@ -384,7 +369,7 @@ def test_a_blocked_endpoint_is_reported_as_such_not_as_a_narrow_bound():
     from asena.nav.map.occupancy import build_occupancy
 
     grid = build_occupancy(_person(1.0, 0.0), res=0.05, half=3.5)
-    chunk = [[0.25, 0.0], [0.5, 0.0], [0.75, 0.0], [1.0, 0.0]]   # ends ON them
+    chunk = [[0.25, 0.0], [0.5, 0.0], [0.75, 0.0], [1.0, 0.0]]
     out, why = _facade()._reroute_why(grid, chunk, AGENT_RADIUS_M, None)
     assert out is None
     assert "endpoint" in why, f"reason blames the wrong thing: {why!r}"
@@ -398,7 +383,7 @@ def test_a_detour_appears_once_the_chunk_ends_past_the_obstacle():
     from asena.nav.map.occupancy import build_occupancy
 
     grid = build_occupancy(_person(1.0, 0.0), res=0.05, half=3.5)
-    chunk = [[0.25 * k, 0.0] for k in range(1, 9)]               # ends at 2.0 m
+    chunk = [[0.25 * k, 0.0] for k in range(1, 9)]
     out, why = _facade()._reroute_why(grid, chunk, AGENT_RADIUS_M, None)
     assert out, f"no detour around a person at 1.0 m with a 2.0 m chunk: {why}"
     assert max(abs(p[1]) for p in out) > 0.3, "detour never left the line"
@@ -423,9 +408,8 @@ def test_a_reroute_may_exceed_the_eight_waypoint_horizon():
     src = inspect.getsource(NavFacade._reroute_why)
     assert "max_wp" in src, "reroute inherits the 2 m horizon and cannot arrive"
 
-    # A clear field: the detour is not the point here, arriving is.
     grid = build_occupancy(np.zeros((0, 2), np.float32), res=0.05, half=3.5)
-    chunk = [[1.0, 0.0], [2.0, 0.0], [3.0, 0.0]]      # 3.0 m > HORIZON_M
+    chunk = [[1.0, 0.0], [2.0, 0.0], [3.0, 0.0]]
     assert math.hypot(*chunk[-1]) > HORIZON_M
     out = _facade()._reroute(grid, chunk, AGENT_RADIUS_M, None)
     assert out, "no detour produced for a clear 3 m chunk"
@@ -452,10 +436,6 @@ def test_the_live_guard_only_speaks_about_a_current_chunk():
     assert bound > travel_s, (
         f"{bound} s would blank the verdict on a chunk still under the robot "
         f"({travel_s:.1f} s of travel)")
-    # The window has to cover the OPERATOR, not just the robot: press a probe,
-    # stand up, walk into the path, look at the screen. At 20 s the verdict —
-    # and with it the block ring and the detour — had always expired by the
-    # time there was anything to see, which read as a rendering bug.
     assert bound >= 60.0, (
         f"{bound} s expires before an operator can walk into the path")
     assert bound <= 180.0, f"{bound} s is long enough to describe a dead chunk"
@@ -482,7 +462,6 @@ def test_every_published_decision_carries_a_timestamp():
     assert out.get("t"), "a published decision has no timestamp"
     assert abs(out["t"] - time.time()) < 5.0
 
-    # An explicit t is not overwritten — the goal path sets its own.
     keep = time.time() - 42.0
     out2 = f._publish_plan({"kind": "goal", "t": keep}, [[0.25, 0.0]])
     assert out2["t"] == keep
@@ -509,7 +488,7 @@ def test_a_distant_block_is_not_reported_as_imminent():
     a, rad = rng.uniform(0, 2 * np.pi, 1200), 0.28 * np.sqrt(rng.uniform(0, 1, 1200))
     at_end = np.stack([2.0 + rad * np.cos(a), rad * np.sin(a)], -1).astype(np.float32)
     grid = build_occupancy(at_end, res=0.05, half=3.5)
-    wps = [[0.25 * k, 0.0] for k in range(1, 9)]          # 2.0 m, 8 wp
+    wps = [[0.25 * k, 0.0] for k in range(1, 9)]
 
     job = {"job_active": True, "job": {"tag": "preview", "progress_m": 0.0}}
     st = inflight.GuardState()
@@ -521,8 +500,6 @@ def test_a_distant_block_is_not_reported_as_imminent():
         f"a block {v.block_dist_m:.2f} m away is not an emergency"
     assert v.time_to_impact_s > inflight.EMERGENCY_TIME_S * 3
 
-    # ...and the reroute fails, because the obstacle IS the destination. That
-    # is still a stop — but a different one, and it must say so.
     out, why = _facade()._reroute_why(grid, wps, AGENT_RADIUS_M, v)
     assert out is None and "endpoint" in why
 
@@ -531,7 +508,7 @@ def _person_pts(cx, cy, r=0.28, n=1400, seed=0):
     rng = np.random.default_rng(seed)
     a = rng.uniform(0, 2 * np.pi, n)
     rad = r * np.sqrt(rng.uniform(0, 1, n))
-    z = rng.uniform(-0.6, -0.4, n)          # inside the 0.30-1.70 m band
+    z = rng.uniform(-0.6, -0.4, n)
     return np.stack([cx + rad * np.cos(a), cy + rad * np.sin(a), z,
                      np.zeros(n)], -1).astype(np.float32)
 
@@ -568,7 +545,6 @@ def test_a_one_and_a_half_metre_reach_demonstrates_both_repair_and_detour():
     n = max(1, round(reach / 0.25))
     wps = [[0.25 * k, 0.0, 0.0] for k in range(1, n + 1)]
 
-    # 1. repair must apply for a partial block.
     f = _facade(_PointLidar(_person_pts(1.0, 0.3)))
     logging.disable(logging.CRITICAL)
     try:
@@ -579,7 +555,6 @@ def test_a_one_and_a_half_metre_reach_demonstrates_both_repair_and_detour():
         f"reach {reach} m never shows a repair "
         f"(got {(f._last_plan or {}).get('decision')})")
 
-    # 2. a detour must exist for a full block.
     grid = build_occupancy(_person_pts(1.0, 0.0)[:, :2], res=0.05, half=3.5)
     flat = [[w[0], w[1]] for w in wps]
     job = {"job_active": True, "job": {"tag": "preview", "progress_m": 0.0}}
@@ -619,14 +594,12 @@ def test_the_detour_the_panel_receives_is_the_smoothed_one():
     out, why = _facade()._reroute_why(grid, wps, AGENT_RADIUS_M, v)
     assert out, why
 
-    # The raw search result, for comparison: same call the facade makes.
     raw = plan_to_goal(grid, (wps[-1][0], wps[-1][1]),
                        agent_radius=AGENT_RADIUS_M, max_wp=64).waypoints
     assert max_turn_deg(out) < max_turn_deg(raw) - 5.0, (
         f"detour is not smoothed: raw {max_turn_deg(raw):.1f}deg vs "
         f"returned {max_turn_deg(out):.1f}deg")
 
-    # ...and smoothing must not have cost clearance or the endpoint.
     clr = float(grid.clearance(np.vstack([[0.0, 0.0], np.array(out)])).min())
     assert clr >= AGENT_RADIUS_M - 1e-6, f"smoothed detour clearance {clr:.3f}"
     assert math.hypot(out[-1][0] - wps[-1][0], out[-1][1] - wps[-1][1]) \
@@ -649,8 +622,6 @@ def test_the_live_loop_paces_to_a_deadline_not_a_fixed_sleep():
 
     src = inspect.getsource(NavFacade._start_live_plan)
     body = src.split("while True:", 1)[1][:900]
-    # Strip comments: the fix is DESCRIBED in one, and matching prose instead
-    # of code is how a source-grep test passes while the bug is still there.
     code = "\n".join(ln.split("#", 1)[0] for ln in body.splitlines())
     assert "time.sleep(period)" not in code, \
         "the live loop sleeps a fixed period on top of its work"
@@ -675,7 +646,6 @@ def test_a_stop_is_never_lost_to_a_concurrent_read():
     f = _facade(_FakeLidar(wall_x=3.2))
     f.dispatch("nav_set_goal", {"x": 2.0, "y": 0.0})
 
-    # A guard trip arriving while a tick is draining must still be seen.
     f._guard_events.append("stop")
     assert f.dispatch("nav_tick", {})["command"] == "stop"
     assert not f._guard_events, "event must be consumed exactly once"
@@ -710,7 +680,6 @@ def test_each_chunk_gets_a_unique_tag():
         tags.append(f.drive.calls[-1][1]["tag"])
     assert len(set(tags)) == 3, f"tags repeat across chunks: {tags}"
 
-    # And the stand-down actually fires with these tags.
     from asena.nav.planner.inflight import GuardState, guard_step
     job = {"job_active": True, "job": {"tag": tags[-1], "progress_m": 0.0}}
     v = guard_step(GuardState(), job, None, [[0.5, 0.0]], tag=tags[0])
@@ -736,7 +705,7 @@ def test_the_guard_loop_actually_runs():
 
     f = _facade(_FakeLidar(wall_x=3.2))
     f.GUARD_ENABLED = True
-    f.GUARD_HZ = 200.0                        # tick fast; this is a unit test
+    f.GUARD_HZ = 200.0
     f.MAP_MAX_AGE_S = 10.0
     f._tmap_lock = threading.Lock()
     f._tmap_lock_timeout = 0.5
@@ -801,7 +770,7 @@ def test_a_reroute_is_submitted_in_the_frame_it_was_planned_in():
         "job": {"tag": "g1", "type": "follow_path", "progress_m": 0.0,
                 "pts": [[0.5, 0.0]]}}
 
-    render_pose = (1.25, -0.40, 0.30)        # robot has moved since the anchor
+    render_pose = (1.25, -0.40, 0.30)
     detour = [[0.3, 0.2], [0.6, 0.3]]
     f._reroute = lambda grid, wps, r, v, start=(0.0, 0.0): detour
 
@@ -842,13 +811,13 @@ def test_only_one_guard_holds_stop_authority():
     one still held authority to stop() or reroute the NEW chunk."""
     import threading
     f = _facade(_FakeLidar(wall_x=3.2))
-    f._tmap = object()                       # satisfy the guard's precondition
+    f._tmap = object()
     f.GUARD_ENABLED = True
 
     started = []
     real = threading.Thread
 
-    class _Recording(real):                  # capture without running the loop
+    class _Recording(real):
         def start(self):
             started.append(self)
 
@@ -924,8 +893,6 @@ def test_a_reroute_is_planned_from_the_robot_not_from_the_anchor():
     f._tmap = object()
     f.drive._c = type("_C", (), {"close_thread_socket": lambda self: None})()
 
-    # 8-waypoint chunk; robot is 1.00 m along it, so the server publishes
-    # 1.00 - STEP_M = 0.75 (cum[0] sits on pts[0]).
     wps = [[0.25 * k, 0.0] for k in range(1, 9)]
     f.drive.state = lambda: {
         "job_active": True,
@@ -936,8 +903,6 @@ def test_a_reroute_is_planned_from_the_robot_not_from_the_anchor():
     seen = []
 
     def _capture(grid, w, r, v, start=(0.0, 0.0)):
-        # FIRST call only: the stub below always replans, so the loop reroutes
-        # repeatedly and later ticks measure progress along the detour instead.
         seen.append(start)
         return [[1.2, 0.2], [1.5, 0.0]]
 
@@ -1008,7 +973,6 @@ def test_a_dropped_stop_reply_is_retried_and_reported():
         return real_call(action, params)
 
     f.drive.call = _flaky
-    # job_active goes False once the stop lands, so the confirm can succeed.
     def _state():
         return {"job_active": calls.count("stop") < 3,
                 "odom": {"position": [0.0, 0.0, 0.79], "yaw": 0.0},
@@ -1082,7 +1046,7 @@ def test_go_means_from_where_the_button_was_pressed():
 
     f = _facade(_FakeLidar(wall_x=3.2))
 
-    pose = [1.0, 2.0, math.pi / 2]        # odom is NOT at the origin
+    pose = [1.0, 2.0, math.pi / 2]
 
     def _state():
         return {"job_active": False,
@@ -1103,26 +1067,20 @@ def test_go_means_from_where_the_button_was_pressed():
     f.dispatch = _spy
     f.vln_traj_execute = lambda params: {"status": "ok", "guard": "started"}
 
-    # GO 2.5 m pressed while at (1, 2) facing +y: the world goal is (1, 4.5).
     assert real_dispatch("nav_set_goal", {"x": 2.5, "y": 0.0})["status"] == "ok"
     goal = real_dispatch("nav_state", {})["fsm"]["goal"]
     assert goal[0] == pytest.approx(1.0, abs=1e-6)
     assert goal[1] == pytest.approx(4.5, abs=1e-6)
 
-    # First tick from the anchor: planner asked for 2.5 m dead ahead.
     real_dispatch("nav_tick", {"execute": True})
     assert planned[-1][0] == pytest.approx(2.5, abs=1e-6)
     assert planned[-1][1] == pytest.approx(0.0, abs=1e-6)
 
-    # The robot walks 1.5 m toward the goal; the chunk ends. The next plan
-    # must ask for the REMAINING 1.0 m — not 2.5 m again. This assertion is
-    # the bug: the old code planned 2.5 m from every pose, forever.
     pose[1] += 1.5
     real_dispatch("nav_tick", {"execute": True})
     assert planned[-1][0] == pytest.approx(1.0, abs=1e-6), (
         f"replanned {planned[-1][0]:.2f} m ahead — the goal is receding")
 
-    # Arriving within the threshold ends the pursuit.
     pose[1] = 4.4
     out = real_dispatch("nav_tick", {"execute": True})
     assert out["command"] == "arrived", out
@@ -1217,7 +1175,7 @@ def test_an_observe_only_guard_never_steers():
     every previewed trajectory while the deck said 'guard observe-only'."""
     import asena.nav.planner.inflight as _inf
     f = _live_guard_facade()
-    NavFacade.guard_enabled = False          # the operator's default posture
+    NavFacade.guard_enabled = False
     ticks = []
     real_step = _inf.guard_step
 
@@ -1235,7 +1193,7 @@ def test_an_observe_only_guard_never_steers():
         f._guard_thread.join(timeout=2.0)
     finally:
         _inf.guard_step = real_step
-        NavFacade.guard_enabled = True       # the module fixture's expectation
+        NavFacade.guard_enabled = True
     assert len(ticks) >= 5, "the observe-only guard stopped watching"
     steered = [(a, p) for a, p in f.drive.calls if a in ("follow_path", "stop")]
     assert not steered, f"an observe-only guard commanded the drive: {steered}"
@@ -1250,7 +1208,7 @@ def test_reroute_thrash_is_bounded():
     At most REROUTE_MAX_PER_CHUNK splices, then the honest stop."""
     import asena.nav.planner.inflight as _inf
     f = _live_guard_facade()
-    f.REROUTE_MIN_GAP_S = 0.0                # unit test: no wall-clock pacing
+    f.REROUTE_MIN_GAP_S = 0.0
     real_step = _inf.guard_step
     _inf.guard_step = _always_replan
     try:

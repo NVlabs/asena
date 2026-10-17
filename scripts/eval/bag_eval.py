@@ -17,7 +17,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-#: the recorder's bags/ beside this checkout (the deck's REC writes there)
 BAGS_DIR = Path(__file__).resolve().parents[2] / "bags"
 
 

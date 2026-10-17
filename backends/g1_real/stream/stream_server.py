@@ -24,7 +24,6 @@ import zmq
 PYBIND_SDK = "/home/unitree/g1_teleop_deploy/unitree_sdk2_pybind"
 CONFIGS = [(640, 480, 30), (640, 480, 15), (640, 480, 6), (424, 240, 15), (424, 240, 6)]
 
-# ---- subsystem status registry (published on topic 'status' every 2 s) ---------
 _STATUS_LOCK = threading.Lock()
 _STATUS: dict = {"subsystems": {}, "log": collections.deque(maxlen=40),
                  "t_start": time.time()}
@@ -35,8 +34,6 @@ def slog(subsystem: str, state: str, msg: str) -> None:
     with _STATUS_LOCK:
         _STATUS["subsystems"][subsystem] = state
         _STATUS["log"].append(f"{time.strftime('%H:%M:%S')} [{subsystem}] {msg}")
-    # timestamp on the process log too — a camera stall found hours later is
-    # only diagnosable if it can be correlated with the episode that hit it
     print(f"[server] {time.strftime('%H:%M:%S')} {subsystem}: {msg}", flush=True)
 
 
@@ -108,14 +105,12 @@ def start_lowstate(iface: str):
             quat=list(getattr(imu, "quaternion", [])) if imu else [],
             gyro=list(getattr(imu, "gyroscope", [])) if imu else [],
             accel=list(getattr(imu, "accelerometer", [])) if imu else [],
-            # full joint vector for the body-wire consumers:
-            # motor order == MuJoCo hinge order (official Unitree model)
             joints=[float(m.q) for m in getattr(msg, "motor_state", [])[:29]],
         )
 
     sub = ChannelSubscriber("rt/lowstate", LowState_)
     sub.Init(on_msg, 10)
-    return latest, sub  # caller must hold `sub` — GC would tear down the subscription
+    return latest, sub
 
 
 def start_odometry(iface: str):
@@ -180,8 +175,6 @@ def lidar_loop(pub: zmq.Socket, pub_lock: threading.Lock, host_ip: str,
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from livox import mid360
 
-    # Empty means autodetect: our address on the lidar's subnet, taken from the
-    # routing table rather than assumed.
     host_ip = host_ip or mid360.local_ip()
     if not host_ip:
         slog("lidar", "down", "disabled: no address on the lidar subnet")
@@ -210,14 +203,6 @@ def lidar_loop(pub: zmq.Socket, pub_lock: threading.Lock, host_ip: str,
 
     batches: list = []
     last_imu = {}
-    #: FULL-RATE IMU relay (for the SLAM lane): the Mid-360's internal IMU
-    #: at ~200 Hz, batched between publish ticks and shipped on its own topic
-    #: as float32 rows [t_s, gx, gy, gz, ax, ay, az] in the RAW SENSOR frame.
-    #: Deliberately NOT flipped like the point cloud: a SLAM consumes lidar +
-    #: IMU in one consistent sensor frame with the factory identity extrinsic
-    #: — flipping one and not the other breaks gravity alignment. Points on
-    #: the "lidar" topic stay FLU for every existing consumer;
-    #: an odometry bridge that wants matching frames un-flips the cloud.
     imu_rows: list = []
     t_pub = t_beat = time.monotonic()
     n_rx = 0
@@ -249,20 +234,9 @@ def lidar_loop(pub: zmq.Socket, pub_lock: threading.Lock, host_ip: str,
                 n_rx, t_beat = 0, now
             if now - t_pub >= 1.0 / publish_hz and batches:
                 pts = np.vstack(batches)
-                pts = pts[np.any(pts[:, :3] != 0.0, axis=1)]  # drop Livox no-return
+                pts = pts[np.any(pts[:, :3] != 0.0, axis=1)]
                 if len(pts) > max_pts:
                     pts = pts[:: len(pts) // max_pts + 1]
-                # The Mid-360 is mounted UPSIDE DOWN (dome to the floor): the
-                # raw sensor frame is rolled 180 deg about x, so negate BOTH
-                # y and z — the correction sensor_tests/test_lidar_extrinsic.py
-                # establishes. Without it every consumer that derives frame
-                # from meta treats the cloud as already-FLU: the deck's BEV
-                # draws left-right mirrored, the obstacle band selects content
-                # 2 m above the real floor (measured: dominant plane at body
-                # z +2.25 where the floor must read 0.00), and only the
-                # front/back symmetry of walls keeps straight-line guard stops
-                # looking sane. Fix at the source, declare the frame, and let
-                # downstream stay dumb.
                 pts[:, 1] = -pts[:, 1]
                 pts[:, 2] = -pts[:, 2]
                 meta = {"t": time.time(), "n": int(len(pts)), "fmt": "f32x4",
@@ -286,24 +260,6 @@ def lidar_loop(pub: zmq.Socket, pub_lock: threading.Lock, host_ip: str,
         print("[server] lidar thread DIED:\n" + traceback.format_exc(), flush=True)
 
 
-#: Runtime Theta resolution, as a LEASE rather than a mode switch.
-#:
-#: The default is 4K with no expiry. A 2K request lowers it; a consumer that
-#: wants 4K (the facade, for a pano) re-asserts a time-limited 4K lease; and
-#: --theta-mode is the unit's FLOOR. The panorama costs ~690 KB/frame at 4K
-#: against ~185 KB at 2K.
-#:
-#: A LEASE, not a flag, because the alternative is a released-on-exit resource
-#: held by a process that can crash, be SIGKILLed by the supervisor, or simply
-#: stop mid-run. Any of those would strand the camera at 4K with nobody to turn
-#: it down, and nothing would look wrong. Here the requester re-asserts while it
-#: works and the camera drops back on its own.
-#
-# WHY 4K BY DEFAULT: a 2K->4K switch was MEASURED at 10.7 s — gstreamer tears
-# the pipeline down and renegotiates with the camera, publishing nothing in
-# between, and `_fresh` waits it out. Dead time at the worst possible moment.
-# Holding 4K costs ~10.6 MB/s on the wire (707 KB x 15 Hz) — fine on localhost
-# and ~85 Mb/s to the deck over gigabit.
 _THETA = {"want": "4K", "until": float("inf"), "hz": {"2K": 10, "4K": 5}}
 _THETA_LOCK = threading.Lock()
 
@@ -320,8 +276,6 @@ def theta_lease(mode: str, lease_s: float) -> dict:
     with _THETA_LOCK:
         if mode == "4K":
             _THETA["want"] = "4K"
-            # Extend, never shorten: two concurrent requesters must not be able
-            # to cut each other's lease short.
             _THETA["until"] = max(_THETA["until"], time.time() + lease_s)
         else:
             _THETA["want"], _THETA["until"] = "2K", 0.0
@@ -329,12 +283,6 @@ def theta_lease(mode: str, lease_s: float) -> dict:
                 "expires_in_s": round(max(0.0, _THETA["until"] - time.time()), 1)}
 
 
-#: Theta health via PTP, polled GENTLY (the Imaging interface coexists with
-#: the UVC stream — verified on the robot, four probes, zero disturbance;
-#: still, one short session per minute, never more). 0xD80D is the THETA
-#: error register — its bits include the high-temperature warning, which is
-#: the closest thing the camera offers to a thermometer and arrives BEFORE
-#: the thermal stall. No register read = fields absent, never fatal.
 _THETA_HEALTH: dict = {"t": 0.0}
 
 
@@ -353,9 +301,9 @@ def _theta_ptp_poll() -> None:
                 err = int(cur[0], 0)
                 _THETA_HEALTH.update(
                     t=time.time(), cam_err=err,
-                    cam_hot=bool(err),          # any error bit = say so
+                    cam_hot=bool(err),
                     cam_batt=cur[1])
-        except Exception:  # noqa: BLE001 — health is a garnish
+        except Exception:  # noqa: BLE001
             pass
 
 
@@ -466,9 +414,6 @@ def insta_loop(pub: zmq.Socket, pub_lock: threading.Lock,
     import subprocess
 
     def pipeline() -> list[str]:
-        # Same leaky, shallow queue as the Theta path and for the same reason:
-        # on a LIVE feed a full queue must drop frames, not block upstream and
-        # accumulate latency the freshness gate cannot see.
         return ["gst-launch-1.0", "-q",
                 "v4l2src", f"device={device}", "!",
                 f"image/jpeg,width={width},height={height},framerate=30/1", "!",
@@ -476,7 +421,7 @@ def insta_loop(pub: zmq.Socket, pub_lock: threading.Lock,
                 "max-size-time=0", "max-size-bytes=0", "!",
                 "fdsink", "fd=1"]
 
-    INSTA_USB_ID = "2e1a:0005"      # X5 in webcam mode
+    INSTA_USB_ID = "2e1a:0005"
     seq = 0
     state = ""
 
@@ -498,9 +443,7 @@ def insta_loop(pub: zmq.Socket, pub_lock: threading.Lock,
         return chunk
 
     SOI, EOI = b"\xff\xd8\xff", b"\xff\xd9"
-    while True:      # self-healing, like the Theta: USB cameras come and go
-        # Look before touching (as on the Theta): opening the stream while
-        # the camera is absent or mode-switching can wedge its USB stack.
+    while True:
         if subprocess.run(["lsusb", "-d", INSTA_USB_ID],
                           capture_output=True).returncode != 0:
             log_state("waiting", "no Insta360 in WEBCAM mode on USB "
@@ -513,7 +456,7 @@ def insta_loop(pub: zmq.Socket, pub_lock: threading.Lock,
             proc = subprocess.Popen(pipeline(), stdout=subprocess.PIPE,
                                     stderr=subprocess.DEVNULL)
             buf = bytearray()
-            PRODUCER_FPS = 30                    # the caps say 30 and it holds
+            PRODUCER_FPS = 30
             every = max(1, round(PRODUCER_FPS / max(1, publish_hz)))
             n_raw = 0
             while True:
@@ -540,7 +483,6 @@ def insta_loop(pub: zmq.Socket, pub_lock: threading.Lock,
                             "h": height, "format": "jpeg",
                             "projection": "equirectangular",
                             "camera": "insta360_x5",
-                            # what was applied, not what was configured
                             "lon_offset_deg": float(lon_deg)}
                     with pub_lock:
                         pub.send_multipart([b"rgb360",
@@ -572,22 +514,7 @@ def theta_loop(pub: zmq.Socket, pub_lock: threading.Lock,
     env["GST_PLUGIN_PATH"] = f"{third}/gst-plugins"
     env["LD_LIBRARY_PATH"] = (f"{third}/theta-install/lib:"
                               + env.get("LD_LIBRARY_PATH", ""))
-    # No videorate: thetauvcsrc doesn't timestamp buffers, which breaks it (verified
-    # empirically). Throttling happens Python-side on the encoded JPEG stream.
     def pipeline(m: str) -> list[str]:
-        # LEAKY, SHALLOW QUEUE. A bare `queue` takes GStreamer's defaults —
-        # 200 buffers / 1 s of video / 10 MB, leaky=no — which for a LIVE feed
-        # is the wrong trade in the worst way: when it fills it BLOCKS upstream
-        # and grows latency instead of dropping frames. The reader only ever
-        # drains at real time, so one transient hiccup in the Python loop turns
-        # into a PERMANENT lag of however many frames backed up. That shows
-        # as "the frame is a step behind the robot", and it is
-        # invisible to the freshness gate because meta["t"] is stamped when the
-        # JPEG leaves this pipeline, not when the photons landed.
-        #
-        # leaky=downstream drops the OLDEST buffer, so a stall costs frames and
-        # not currency, which for navigation is the right way round. 2 buffers
-        # is ~66 ms at the camera's 30 fps.
         return ["gst-launch-1.0", "-q",
                 "thetauvcsrc", f"mode={m}", "!",
                 "queue", "leaky=downstream", "max-size-buffers=2",
@@ -596,13 +523,10 @@ def theta_loop(pub: zmq.Socket, pub_lock: threading.Lock,
                 "nvv4l2decoder", "!", "nvvidconv", "!", "nvjpegenc",
                 "quality=80", "!", "fdsink", "fd=1"]
 
-    # The launch flag is the FLOOR, not the setting: --theta-mode 4K means
-    # "never drop below 4K", so an operator can still pin it for a calibration
-    # session without racing the lease.
     pinned = mode
     seq = 0
     state = ""
-    THETA_LIVE_USB_ID = "05ca:2717"  # LIVE-mode PID (still mode = 05ca:0373)
+    THETA_LIVE_USB_ID = "05ca:2717"
 
     def log_state(new: str, msg: str) -> None:
         nonlocal state
@@ -625,17 +549,11 @@ def theta_loop(pub: zmq.Socket, pub_lock: threading.Lock,
         return chunk
 
     SOI, EOI = b"\xff\xd8\xff", b"\xff\xd9"
-    while True:  # self-healing: the Theta X drops out of LIVE mode on auto-sleep
-        # Resolution is chosen HERE, on the relaunch path, because gstreamer
-        # negotiates it at pipeline start. Switching therefore means tearing the
-        # pipeline down — which this loop already knows how to do, since the
-        # camera drops out on its own several times an hour.
+    while True:
         live = pinned if pinned == "4K" else theta_want()
         w, h = (3840, 1920) if live == "4K" else (1920, 960)
         cmd = pipeline(live)
         publish_hz = _THETA["hz"][live]
-        # Look before touching: opening the UVC stream while the camera is absent,
-        # asleep, or mode-switching can wedge its USB stack (requires power-cycle).
         probe = subprocess.run(["lsusb", "-d", THETA_LIVE_USB_ID],
                                capture_output=True)
         if probe.returncode != 0:
@@ -648,9 +566,6 @@ def theta_loop(pub: zmq.Socket, pub_lock: threading.Lock,
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, env=env,
                                     stderr=subprocess.DEVNULL)
             buf = bytearray()
-            # count-based decimation: arrivals are bursty (pipe buffering), which
-            # defeats time-threshold throttling. PRODUCER_FPS is measured, not spec:
-            # the Theta X delivers ~10 fps over UVC on this driver (not the Z1's 30).
             PRODUCER_FPS = 10
             every = max(1, round(PRODUCER_FPS / publish_hz))
             n_raw = 0
@@ -661,7 +576,7 @@ def theta_loop(pub: zmq.Socket, pub_lock: threading.Lock,
                               "restarting the pipeline")
                     break
                 buf += read_chunk(proc)
-                while True:  # extract complete JPEGs from the byte stream
+                while True:
                     soi = buf.find(SOI)
                     if soi < 0:
                         del buf[:-2]
@@ -677,7 +592,7 @@ def theta_loop(pub: zmq.Socket, pub_lock: threading.Lock,
                               f"≤{publish_hz}/s of 30)")
                     n_raw += 1
                     if n_raw % every:
-                        continue  # consume at 30 fps, publish every Nth frame
+                        continue
                     now = time.time()
                     meta = {"seq": seq, "t": now, "w": w, "h": h,
                             "format": "jpeg", "projection": "equirectangular"}
@@ -707,9 +622,6 @@ def rep_loop(ctx: zmq.Context, port: int) -> None:
         out = {"status": "ok", "t_server": time.time(),
                "t_client": req.get("t_client")}
         if req.get("action") == "theta_mode":
-            # Lease seconds, not a toggle — see _THETA. A caller that wants 4K
-            # for a whole run re-asserts as it works rather than promising to
-            # release, because it cannot promise to still be alive.
             out.update(theta_lease(str(req.get("mode", "2K")),
                                    float(req.get("lease_s", 15.0))))
         elif req.get("action") == "theta_status":
@@ -724,20 +636,11 @@ def main() -> int:
     ap.add_argument("--pub-port", type=int, default=5561)
     ap.add_argument("--rep-port", type=int, default=5560)
     ap.add_argument("--jpeg-quality", type=int, default=80)
-    # rt/lowstate only on a NIC named here (empty = lowstate off): the drive
-    # server owns that single-owner subscription for the wireless e-stop.
     ap.add_argument("--iface", default="")
-    # Autodetected, not hardcoded: a hardcoded host address (an Orin's
-    # 192.168.123.164 where the Thor is.166) addresses every lidar command
-    # from an address this machine does not have (livox/mid360.py autodetects
-    # the same way).
     ap.add_argument("--host-ip", default="",
                     help="this machine's IP on the lidar network (for --lidar)")
     ap.add_argument("--no-depth", action="store_true")
     ap.add_argument("--no-state", action="store_true")
-    # 10 Hz = the sensor's own rate. Everything runs on the Thor and the
-    # facade reads this over loopback, so thinning (to 5 Hz, say) conserves
-    # nothing and costs 200 ms of reaction time.
     ap.add_argument("--lidar-hz", type=float, default=10.0,
                     help="lidar publish rate (sensor itself is 10 Hz)")
     ap.add_argument("--lidar-force", action="store_true",
@@ -776,13 +679,9 @@ def main() -> int:
                     help="skip the D435i (SysNav G1 sensor set = Mid-360 + Theta)")
     args = ap.parse_args()
 
-    # cv2 is used ONLY to encode the RealSense colour/depth frames. The Theta
-    # path never touches it — gstreamer emits JPEG directly — so importing it
-    # unconditionally would make a Theta-only run (a G1 without a D435i)
-    # die on `No module named 'cv2'` for a codec it is not going to use.
     cv2 = None
     if not args.no_realsense:
-        import cv2  # noqa: PLC0415 — optional, RealSense-only dependency
+        import cv2  # noqa: PLC0415
 
     ctx = zmq.Context()
     pub = ctx.socket(zmq.PUB)
@@ -804,9 +703,6 @@ def main() -> int:
             raise SystemExit(f"--insta-size {args.insta_size!r} "
                              "is not WxH (e.g. 2880x1440)") from None
         if abs(iw - 2 * ih) > 1:
-            # Not a hint — a refusal. A 16:9 frame through
-            # equirect_to_cardinals yields four crops that LOOK like views and
-            # point nowhere real, which is far worse than no camera at all.
             raise SystemExit(f"--insta-size {iw}x{ih} is not 2:1; an "
                              "equirectangular frame must be (e.g. 2880x1440)")
         threading.Thread(target=insta_loop,
@@ -814,21 +710,6 @@ def main() -> int:
                                args.insta_device, iw, ih, args.insta_lon_deg),
                          daemon=True).start()
     if args.theta:
-        # 4K is the default and the steady state, so its publish rate is
-        # what an episode actually runs at (the table's 5/s suits 4K only as
-        # a brief, leased excursion).
-        #
-        # NB the rate is read PER FRAME from _THETA["hz"][live], not
-        # from this argument: theta_loop re-reads it so a lease switch changes
-        # rate with resolution. Setting only the local is a no-op (5.3 Hz
-        # measured where 10 was meant), so write the table.
-        #
-        # 10 here means "do not throttle": with PRODUCER_FPS = 10 it makes
-        # `every` = 1, so every frame the pipeline yields is published. The
-        # actual rate is then whatever the camera sustains, MEASURED at 6.1 Hz
-        # at 4K (~164 ms between frames, comfortably inside the facade's
-        # FRAME_MAX_AGE_S = 1.0). 4K costs frame rate for pixels, and for a
-        # 120 deg crop that is the right trade.
         theta_hz = args.theta_hz or 10
         _THETA["hz"]["4K"] = theta_hz
         threading.Thread(target=theta_loop,
@@ -851,7 +732,7 @@ def main() -> int:
             odom, odom_sub = start_odometry(args.iface)
             if odom_sub is not None:
                 slog("odometry", "up", "rt/odommodestate subscribed (base pose)")
-        except Exception as e:  # DDS optional — camera streaming still useful without it
+        except Exception as e:
             slog("lowstate", "off", f"disabled: {e}")
 
     print(f"[server] PUB tcp://0.0.0.0:{args.pub_port}  REP :{args.rep_port}  "
@@ -880,18 +761,16 @@ def main() -> int:
             try:
                 frames = align.process(pipe.wait_for_frames(5000))
             except RuntimeError as e:
-                # USB hiccups (e.g. the Theta re-enumerating on the shared bus)
-                # stall the RealSense — restart its pipeline instead of dying.
                 slog("realsense", "down", f"hiccup: {e} — restarting pipeline")
                 try:
                     pipe.stop()
-                except Exception:  # noqa: BLE001 — already-dead pipeline
+                except Exception:  # noqa: BLE001
                     pass
                 time.sleep(3)
                 try:
                     pipe, align, depth_scale, intrinsics = start_realsense()
                     slog("realsense", "up", "recovered")
-                except Exception as e2:  # noqa: BLE001 — retry next loop
+                except Exception as e2:  # noqa: BLE001
                     slog("realsense", "down",
                          f"restart failed: {e2} — retrying in 10s")
                     time.sleep(10)

@@ -82,7 +82,7 @@ ignore that key and take the URDF's root as G. So the rotation lives in the URDF
 `world_joint`, world -> wrist_yaw_link) and `base_rotation` is the identity: every upstream tool
 then draws the same gripper. config.json's numbers are not typed in: they are computed from the
 URDF text by the small forward kinematics below (the pads' boxes at the open and at the half-open
-joint state), which is what tests/test_grasp_yam_frames.py checks against the facts.
+joint state).
 
 WHAT GRASPGENX READS. At inference only config.json (the 12 numbers, `fingertip`, `bbox`, `type`)
 and coll_mesh.obj (its scene collision filter, its viewer). gripper.urdf is for its viewer's
@@ -125,12 +125,8 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[3]
 SPEC_PATH = REPO / "refs/robot/gripper_yam.json"
 
-#: the gripper's name for GraspGenX: the directory x_grippers/<NAME>/ and --gripper_name
 NAME = "yam_finray"
 
-#: the fields of refs/robot/gripper_yam.json this module uses, as a snapshot: what it
-#: falls back on where the file is not on the machine (the Thor gets refs/ only with `just
-#: groot-sync-refs`). tests/test_grasp_yam_frames.py keeps the two equal.
 _SPEC_SNAPSHOT = {
     "grip_m": 0.175,
     "stroke_per_jaw_m": 0.04625,
@@ -180,30 +176,18 @@ def load_spec(path: str | Path = SPEC_PATH) -> dict:
 
 
 SPEC = load_spec()
-#: the solver's grip point, from the wrist origin along the fingers (upper_body.GRIP_M reads the
-#: same number from the same file)
 GRIP_M = SPEC["grip_m"]
 STROKE_M = SPEC["stroke_per_jaw_m"]
 
-#: the fin-ray fingers, wrist frame, metres: measured on the robot (the spec file carries
-#: the earlier, shorter prior: tip_m 0.205)
-FINGER_X = (0.133, 0.222)  # finger root .. the real finger end, along the fingers
-FINGER_WIDTH = 0.020  # across the pad (wrist z: +-10 mm)
-PAD_Y_OPEN = 0.0465  # each pad's inner face when fully open: 93 mm between the pads
-#: GraspGenX's "fingertip" point sits this far inside the finger end, as in its training grippers
-#: (their config.json: fingertip z = bbox z max - 0.010). Its box-swept candidates put this point
-#: on the object's faces, so the finger ends reach 10 mm past the face.
+FINGER_X = (0.133, 0.222)
+FINGER_WIDTH = 0.020
+PAD_Y_OPEN = 0.0465
 TIP_INSET = 0.010
-#: origin of GraspGenX's base frame G: on the wrist's x axis, this far ahead of the wrist origin
 D0 = 0.030
 
-#: G's axes in the wrist frame, as columns: G +X = wrist +y, G +Y = wrist +z, G +Z = wrist +x
 R_WRIST_GRASP = np.array([[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
 
-_CYLINDER_SIDES = 24  # the motor in the OBJ meshes: a 24-sided prism
-
-
-# ──────────── the frame: GraspGenX grasp <-> our wrist ────────────
+_CYLINDER_SIDES = 24
 
 
 def wrist_grasp_transform(d0: float = D0) -> np.ndarray:
@@ -296,9 +280,6 @@ def retreated(T_grasp, back_m: float) -> np.ndarray:
     return T
 
 
-# ──────────── the gripper as primitives ────────────
-
-
 def wrist_primitives(opening: float = 1.0, spec: dict | None = None) -> list[dict]:
     """The gripper as boxes and one cylinder in the wrist frame, the jaws at `opening` (1 = fully
     open, 0 = closed): [{"name", "link", "kind": "box", "center", "half"} |
@@ -314,9 +295,9 @@ def wrist_primitives(opening: float = 1.0, spec: dict | None = None) -> list[dic
     stroke = spec["stroke_per_jaw_m"]
     if PAD_Y_OPEN - stroke < 0.0:
         raise ValueError(f"the pads would cross when closed: {PAD_Y_OPEN} open, stroke {stroke}")
-    pad = PAD_Y_OPEN - (1.0 - opening) * stroke  # each pad's inner face
-    car_w = car["half"][1] - PAD_Y_OPEN  # a carrier: from under its pad to the carriers' outer face
-    fin_w = jaws["half"][1] - PAD_Y_OPEN  # a finger: from its pad to the jaws' outer face
+    pad = PAD_Y_OPEN - (1.0 - opening) * stroke
+    car_w = car["half"][1] - PAD_Y_OPEN
+    fin_w = jaws["half"][1] - PAD_Y_OPEN
     if car_w <= 0.0 or fin_w <= 0.0:
         raise ValueError("the spec's carriers / jaws boxes end inside the open pads")
     out = [
@@ -400,9 +381,6 @@ def pad_gap(opening: float = 1.0, spec: dict | None = None) -> float:
     return 2.0 * (PAD_Y_OPEN - (1.0 - opening) * spec["stroke_per_jaw_m"])
 
 
-# ──────────── the URDF, and a forward kinematics for it ────────────
-
-
 def _n(v: float, nd: int | None = 9) -> str:
     """A number for the URDF: a length rounded to the nanometre (nd=None: every digit, for
     angles), as the shortest text that reads back as that float."""
@@ -431,9 +409,7 @@ def _rpy_matrix(rpy) -> np.ndarray:
     return Rz @ Ry @ Rx
 
 
-#: roll, pitch, yaw of the URDF's world_joint: wrist_yaw_link's axes in G (R_WRIST_GRASP.T)
 _WORLD_JOINT_RPY = (-math.pi / 2.0, -math.pi / 2.0, 0.0)
-#: the motor cylinder in wrist_yaw_link: URDF cylinders lie along their own z, the motor along x
 _MOTOR_RPY = (0.0, math.pi / 2.0, 0.0)
 
 
@@ -644,7 +620,7 @@ def urdf_primitives(model: dict, cfg: dict | None = None) -> list[dict]:
         R, c = T[:3, :3], T[:3, 3]
         if v["kind"] == "box":
             h = np.abs(R) @ (v["size"] / 2.0)
-        else:  # a cylinder along its own z: half-extent along world axis i
+        else:
             a = R[:, 2]
             h = (v["length"] / 2.0) * np.abs(a) + v["radius"] * np.sqrt(
                 np.clip(1.0 - a * a, 0.0, 1.0)
@@ -669,7 +645,6 @@ def _pad_box(model: dict, cfg: dict) -> tuple[np.ndarray, np.ndarray]:
     fingers = [p for p in urdf_primitives(model, cfg) if p["link"].startswith("finger_")]
     if len(fingers) != 2:
         raise ValueError(f"expected two finger boxes, found {len(fingers)}")
-    # the two fingers in order along the root's x, the closing axis
     a, b = sorted(fingers, key=lambda p: float(p["T"][0, 3]))
     lo = np.minimum(a["lo"], b["lo"])
     hi = np.maximum(a["hi"], b["hi"])
@@ -733,8 +708,6 @@ def description(d0: float = D0, spec: dict | None = None) -> dict:
     spec = SPEC if spec is None else spec
     urdf = urdf_text(d0, spec)
     config = config_from_urdf(urdf)
-    # ours, ignored by GraspGenX: the frame, for whoever holds only this directory.
-    # T_wrist_G / grip_point_G are the keys ~/.asena/src/graspgenx_tools/ggx_infer_npz.py reads.
     config["d0_wrist_to_G_m"] = float(d0)
     config["T_wrist_G"] = _r(wrist_grasp_transform(d0))
     config["grip_point_G"] = _r([0.0, 0.0, spec["grip_m"] - d0])
@@ -789,9 +762,6 @@ def sweep_volume_params(d0: float = D0, spec: dict | None = None) -> dict:
     }
 
 
-# ──────────── the meshes ────────────
-
-
 def _box_mesh(T: np.ndarray, size: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     h = np.asarray(size, dtype=float) / 2.0
     corners = (
@@ -844,9 +814,6 @@ def mesh_obj(prims: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
-# ──────────── writing it where GraspGenX looks ────────────
-
-
 def ensure(assets_root: str | Path, name: str = NAME, d0: float = D0) -> tuple[Path, list[str]]:
     """Write the description to <assets_root>/x_grippers/<name>/ where it is missing or differs
     from what this module generates now. Returns (the directory, the files it wrote: empty when it
@@ -860,9 +827,6 @@ def ensure(assets_root: str | Path, name: str = NAME, d0: float = D0) -> tuple[P
             f.write_text(text)
             wrote.append(fname)
     return d, wrote
-
-
-# ──────────── is a proposed grasp a grasp of THIS gripper? ────────────
 
 
 def check_grasps(
@@ -902,7 +866,7 @@ def check_grasps(
     T = np.asarray(T_grasp, dtype=float).reshape(-1, 4, 4)
     pts = np.asarray(points, dtype=float).reshape(-1, 3)
     n_obj = len(pts)
-    if solid is not None:  # the object's own points stay first
+    if solid is not None:
         pts = np.vstack([pts, np.asarray(solid, dtype=float).reshape(-1, 3)])
     if min_between is None:
         min_between = max(10, int(0.005 * n_obj))
@@ -912,13 +876,13 @@ def check_grasps(
     pad = pad_gap(opening) / 2.0
     slab_lo = np.array([-pad, -FINGER_WIDTH / 2.0, FINGER_X[0] - d0])
     slab_hi = np.array([pad, FINGER_WIDTH / 2.0, FINGER_X[1] - d0])
-    grow = max(-margin_m, 0.0)  # the whole gripper's bounds: only points inside them can count
+    grow = max(-margin_m, 0.0)
     near_lo = np.min([p["lo"] for p in prims], axis=0) - grow
     near_hi = np.max([p["hi"] for p in prims], axis=0) + grow
 
-    def inside(p, q):  # q: (m, 3) in G
+    def inside(p, q):
         m = np.all((q > p["lo"] + margin_m) & (q < p["hi"] - margin_m), axis=-1)
-        if p["kind"] == "cylinder":  # its axis is G z
+        if p["kind"] == "cylinder":
             r = np.hypot(q[:, 0] - p["center"][0], q[:, 1] - p["center"][1])
             m &= r < p["radius"] - margin_m
         return m
@@ -931,20 +895,18 @@ def check_grasps(
         "in_fingers": np.zeros(K, dtype=int),
         "in_body": np.zeros(K, dtype=int),
     }
-    for s in range(0, K if len(pts) else 0, chunk):  # no points at all: every count stays 0
+    for s in range(0, K if len(pts) else 0, chunk):
         R, t = T[s : s + chunk, :3, :3], T[s : s + chunk, :3, 3]
         k = len(R)
-        # every point in each grasp's own frame, R^T (p - t) as rows; then only the few that are
-        # inside the gripper's bounds
         q = (pts[None, :, :] - t[:, None, :]) @ R
         kk, nn = np.nonzero(np.all((q > near_lo) & (q < near_hi), axis=-1))
-        q = q[kk, nn]  # (m, 3), with kk the grasp each belongs to
+        q = q[kk, nn]
         for group, key in ((fingers, "in_fingers"), (body, "in_body")):
             hit = np.zeros(len(q), dtype=bool)
             for p in group:
                 hit |= inside(p, q)
             out[key][s : s + k] = np.bincount(kk[hit], minlength=k)
-        m = (nn < n_obj) & np.all((q > slab_lo) & (q < slab_hi), axis=-1)  # between the pads
+        m = (nn < n_obj) & np.all((q > slab_lo) & (q < slab_hi), axis=-1)
         km, x, z = kk[m], q[m, 0], q[m, 2]
         between = np.bincount(km, minlength=k)
         x_hi, x_lo = np.full(k, -np.inf), np.full(k, np.inf)
@@ -953,7 +915,6 @@ def check_grasps(
         some = between > 0
         out["between"][s : s + k] = between
         out["width"][s : s + k] = np.where(some, x_hi - x_lo, 0.0)
-        # where each closing pad first meets the object: its points within 2 mm of the extreme
         z_contact = []
         for side in (x >= x_hi[km] - 0.002, x <= x_lo[km] + 0.002):
             n_side = np.bincount(km[side], minlength=k)
@@ -1012,9 +973,6 @@ def scene_hits(
         "between": c["between"],
         "free": (hits <= max_hits) & (c["between"] <= max_between),
     }
-
-
-# ──────────── command line ────────────
 
 
 def main(argv=None) -> int:

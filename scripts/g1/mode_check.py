@@ -108,9 +108,6 @@ def derive(sup: dict | None, dev: dict | None, prop: dict | None) -> dict:
     """Pure: three facts in, one mode out. Never raises."""
     out = {"mode": "down", "arm": None, "units": [], "device_toolset": None,
            "pending_proposal": None, "why": ""}
-    # device and facade facts are reported even when the supervisor is down:
-    # a deck pill or a drift row still wants to say "device serves raw,
-    # proposal pending" next to DOWN
     if dev is not None:
         out["device_toolset"] = dev.get("toolset")
     if prop is not None:
@@ -137,8 +134,6 @@ def derive(sup: dict | None, dev: dict | None, prop: dict | None) -> dict:
             out["mode"] = "coding_agent"
             out["arm"] = arm
     else:
-        # a device answering with NO device unit running = a server the
-        # supervisor does not own (launched by hand)
         if out["device_toolset"] is not None:
             out["mode"] = "MIXED"
             out["why"] = (f"a device server serves {out['device_toolset']!r} "

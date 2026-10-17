@@ -32,9 +32,6 @@ def make_box(tmp_path=None, **endpoint_replies):
     return Toolbox(probe, main, FakeEvents())
 
 
-# ---- verbatim refusals -------------------------------------------------------
-
-
 async def test_backend_refusals_pass_through_verbatim():
     box = make_box(
         main={
@@ -49,9 +46,6 @@ async def test_backend_refusals_pass_through_verbatim():
     assert "refusing to plan from a stale view" in out, (
         "the honest-feedback substrate: refusal prose is NEVER paraphrased"
     )
-
-
-# ---- locomotion: propose, never GO ---------------------------------------------
 
 
 async def test_goto_proposes_and_reads_the_outcome_never_sending_go():
@@ -122,9 +116,6 @@ async def test_halt_uses_the_composite_stop():
     assert box.main.calls[0][0] == "nav_halt"
 
 
-# ---- the proposal wait loop -------------------------------------------------------
-
-
 async def test_a_transient_poll_error_is_not_superseded():
     """A single failed poll mid-walk was read as 'the
     timestamp changed' and reported SUPERSEDED while the robot was still
@@ -134,9 +125,9 @@ async def test_a_transient_poll_error_is_not_superseded():
         probe={
             "nav_campaign": {"result": "proposed", "campaign": True},
             "pixel_proposal": [
-                {"status": "error", "message": "facade busy"},  # transient
+                {"status": "error", "message": "facade busy"},
                 {"status": "ok", "proposal": {"t": 5.0, "state": "approved"}},
-                {"status": "error", "message": "facade busy"},  # another
+                {"status": "error", "message": "facade busy"},
                 {
                     "status": "ok",
                     "proposal": {"t": 5.0, "state": "done_arrived", "outcome": "walked 8.0 m"},
@@ -241,8 +232,6 @@ async def test_a_human_halt_reaches_the_operator_once_via_decorations(tmp_path):
                 "status": "ok",
                 "soc": 80,
                 "map_pose": {"position": [0.0, 0.0], "heading_deg": 0.0},
-                # recent on purpose: stale halts are age-capped (a device restart
-                # must not re-announce a previous session's halt)
                 "last_halt": {"t": _t.time() - 5.0, "why": "HALT pressed on the deck"},
             }
         },
@@ -273,9 +262,6 @@ async def test_the_operators_own_halt_does_not_announce_itself(tmp_path):
     assert "HALTED" not in d, "the agent's own stop is not news; the decoration is for the button"
 
 
-# ---- two clocks on a motion call: an unanswered card vs an approved walk ---------
-
-
 async def test_an_unanswered_card_returns_no_answer_but_an_approved_walk_keeps_the_call_open():
     """The tool's return is the agent's outcome channel. A card nobody answers within wait_s comes
     back as NO ANSWER (the agent can ask); a walk the person approved keeps the call open until it
@@ -293,8 +279,6 @@ async def test_an_unanswered_card_returns_no_answer_but_an_approved_walk_keeps_t
     )
     out = await box._propose_and_wait("nav_campaign", {"x": 1, "y": 0}, "goto", wait_s=0.0)
     assert out.startswith("NO ANSWER"), out
-    # approved (walking), then a leg card of the running walk, then arrival — none of it is
-    # 'no answer', even with a zero answer budget
     box = make_box(
         probe={
             "nav_campaign": {"result": "proposed", "campaign": True},

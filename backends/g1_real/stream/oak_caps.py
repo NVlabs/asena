@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import depthai as dai
 
-# OpenCV's order, which depthai's Perspective model uses (cv2.projectPoints' 14-vector)
 COEFF_NAMES = tuple("k1 k2 p1 p2 k3 k4 k5 k6 s1 s2 s3 s4 tauX tauY".split())
 
 
@@ -26,11 +25,6 @@ def main() -> None:
     with dai.Device() as d:
         name = getattr(d, "getDeviceName", lambda: "?")()
         print(f"  device: {name}")
-        # USB link speed, because it silently halves the useful frame rate and
-        # is invisible in every other symptom. An OAK-D-W on HIGH (USB 2.0)
-        # still streams and still reports the same intrinsics, it just starves
-        # under load — which looks like a flaky camera, not a cabling problem.
-        # `lsusb` showing the device under the 2.0 root hub is the other tell.
         try:
             speed = d.getUsbSpeed().name
             note = {
@@ -52,10 +46,6 @@ def main() -> None:
             print(f"    {c.socket.name:8s} {c.sensorName:12s} {types:8s}")
             print(f"             modes: {modes[-8:]}")
         print()
-        # THE important number. gr00t's nav_utils hardcodes fx=338.17 at
-        # 640x480 -> 86.837 deg HFOV — the NARROW OAK-D figure. This device
-        # reports OAK-D-W (wide), so ask the camera for its own calibration
-        # rather than trusting a constant (asena/sensors/oak.py records what it reports).
         import math
 
         calib = d.readCalibration()
@@ -78,16 +68,6 @@ def main() -> None:
             )
         except Exception:  # noqa: BLE001
             pass
-        # Lens coverage vs RECTILINEAR coverage are different numbers, and the
-        # gap is the whole question. getFov() reports what the LENS sees; the
-        # pinhole fx above describes the UNDISTORTED projection, which is
-        # narrower because a rectilinear model cannot represent a fisheye edge.
-        #
-        # ALL the coefficients, not the first 8: depthai's Perspective
-        # model has 14, and the calibration and the head OAK unit use all of
-        # them. Whether the thin-prism and tilt tail is non-zero on this unit is
-        # exactly what a [:8] slice would hide. %g, not round(.., 5):
-        # a 1e-6 tilt is not zero.
         try:
             dist = [float(c) for c in calib.getDistortionCoefficients(dai.CameraBoardSocket.CAM_A)]
             model = calib.getDistortionModel(dai.CameraBoardSocket.CAM_A)

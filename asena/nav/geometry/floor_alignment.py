@@ -56,7 +56,6 @@ def floor_visibility(values: dict, rpy: list | None = None) -> tuple[float, floa
         rotation = rot_rpy(float(rpy[0]), _IMU_PITCH_SIGN * float(rpy[1])) @ rotation
     if not np.isfinite(rotation).all() or not math.isfinite(extr.tz):
         raise ValueError("visibility needs a finite calibration and body attitude")
-    # atan2 is stable at zero tilt when body and mount rotations cancel.
     tilt = math.degrees(math.atan2(float(np.linalg.norm(rotation[:2, 2])),
                                   float(rotation[2, 2])))
     return float(extr.tz), -52.0 + tilt + 1.0, 7.0 - tilt - 1.0
@@ -126,8 +125,6 @@ def _fit_sweep(points: np.ndarray, seed: int) -> _Floor:
               & (xyz[:, 2] > -4.0)]
     if len(xyz) < MIN_INLIERS:
         raise ValueError("too few finite returns below the sensor")
-    # Spatial sampling stops a dense wall/table or repeated beam from voting
-    # thousands of times while the broad, sparsely sampled floor loses.
     _, indices = np.unique(np.floor(xyz / 0.08).astype(np.int64),
                            axis=0, return_index=True)
     xyz = xyz[indices]
@@ -157,8 +154,6 @@ def _fit_sweep(points: np.ndarray, seed: int) -> _Floor:
             best, best_count = inliers, count
     if best is None or best_count < MIN_INLIERS:
         raise ValueError("no floor at the expected height within the allowed tilt")
-    # The random triples select consensus only. All accepted points determine
-    # the final normal; three refits remove dependence on the initial triple.
     for _ in range(3):
         q = xyz[best]
         centre = q.mean(axis=0)
@@ -179,8 +174,6 @@ def _fit_sweep(points: np.ndarray, seed: int) -> _Floor:
         raise ValueError("floor support is too weak relative to clutter")
     if rms > MAX_RMS_M:
         raise ValueError("floor is too uneven for a single alignment plane")
-    # A line or a tabletop patch can have tiny residuals and a wildly
-    # underconstrained normal. Require a two-dimensional, broad footprint.
     centred_xy = inliers[:, :2] - inliers[:, :2].mean(axis=0)
     eig = np.linalg.eigvalsh(centred_xy.T @ centred_xy / len(inliers))
     span = float(math.sqrt(max(0.0, eig[0])))
@@ -189,8 +182,6 @@ def _fit_sweep(points: np.ndarray, seed: int) -> _Floor:
     sectors = len(np.unique(np.floor((bearings + np.pi) / (np.pi / 4)).astype(int)))
     if span < 0.55 or cells < 35 or sectors < 3:
         raise ValueError("floor does not span enough directions and area")
-    # A fit to the top of an object is not the floor if substantial observed
-    # structure sits beneath it, even when its height looked plausible.
     if float(np.mean(xyz @ normal + height < -0.08)) > 0.04:
         raise ValueError("observed returns below the proposed floor make it ambiguous")
     return _Floor(normal, height, xyz, inliers, rms, span, cells)
@@ -279,9 +270,6 @@ def fit_floor_alignment(samples: list[tuple[dict, np.ndarray]]) -> dict:
         })
         if spread > MAX_NORMAL_SPREAD_DEG or height_spread > MAX_HEIGHT_SPREAD_M:
             raise ValueError("floor or sensor posture changed during capture; hold still and retry")
-        # Use a broader band than RANSAC when measuring the held-out floor.
-        # Otherwise a noisy cloud can appear perfect after its worst residuals
-        # have been selected away by the fit's own tight inlier threshold.
         validation_rms = []
         validation_p95 = []
         for i in range(train, len(samples)):

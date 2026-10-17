@@ -38,18 +38,9 @@ import numpy as np
 
 __all__ = ["ANCHOR", "BODY", "LIDAR", "WORLD", "Framed", "FrameError"]
 
-#: Raw sensor frame, as the publisher emits it. NOT necessarily right-handed —
-#: rt/utlidar/cloud_livox_mid360 puts +y to the RIGHT, and the Mid-360 on this
-#: G1 is mounted upside down. See lidar_obstacles.
 LIDAR = "lidar"
-#: Floor-referenced FLU at the CURRENT pose: +x forward, +y left, +z up, origin
-#: on the floor beneath the sensor. What obstacle_cloud produces.
 BODY = "body"
-#: Floor-referenced FLU at the pose the CAMERA FRAME was taken at. The frame a
-#: proposed chunk's waypoints are expressed in, and therefore the frame a
-#: feasibility check must happen in.
 ANCHOR = "anchor"
-#: Odometry world frame.
 WORLD = "world"
 
 

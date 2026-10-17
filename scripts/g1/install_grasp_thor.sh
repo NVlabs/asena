@@ -1,111 +1,56 @@
 #!/usr/bin/env bash
-# install_grasp_thor.sh — SAM (a point or a box -> the object's mask) and GraspGenX (the object's
-# points -> 6-DOF grasps for the YAM gripper) on the Thor: the two models of the grasp perception
-# lane (the runbook is docs/GRASP_PERCEPTION.md).
-#
-# Runs ON the Thor as the operator (unitree). No sudo, and nothing here commands the robot.
-# Started by `just groot-grasp-install`, after `just groot-grasp-sync` has copied the weights and
-# the GraspGenX clone. Run it again whenever you like: every step looks before it acts, and a
-# stage that fails names the step it failed at and what the lane does without it.
-#
-#   bash scripts/g1/install_grasp_thor.sh                  # stages sam sam3 ggx smoke, then the summary
-#   bash scripts/g1/install_grasp_thor.sh ggx smoke        # only these stages
-#   bash scripts/g1/install_grasp_thor.sh check            # READ-ONLY: both smoke tests, installs nothing
-#   bash scripts/g1/install_grasp_thor.sh check --quick    # READ-ONLY: files and imports only (seconds)
-#
-#   sam    the SAM 2.1 weights where segment.py looks (~/.asena/weights), their size and sha256,
-#          then backends/g1_real/grasp/selftest.py in the runtime venv: load, encode and prompt times
-#   sam3   SAM 3 (text prompts), if its gated checkpoint has been put there; else how to get it
-#   ggx    a venv of its own for GraspGenX (.venv_graspgenx, made with uv) that borrows
-#          the runtime venv's torch, the wheels that venv lacks, the checkpoints, and the YAM gripper
-#          description written by backends/g1_real/grasp/yam_graspgenx.py
-#   smoke  GraspGenX on the GPU: a synthetic 12 x 4 x 2 cm box -> grasps, timed cold and warm
-#
-# Measured on the Thor: every stage passes in about a minute. SAM 2.1 (sam2.1_b.pt) on cuda:0
-# encodes in 0.22 s and answers a prompt in 9 ms; GraspGenX on CUDA (torch 2.12.0+cu130) takes
-# 1.14 s for its first pass and 0.44 s warm, with 1005 of 3008 proposals at 0.7 or more (the
-# Mac's CPU: 1002). The script also runs on the Mac (bash 3.2) against stand-in venvs, as a
-# rehearsal. docs/GRASP_PERCEPTION.md §2 is the procedure.
-#
-# ASSUMPTIONS — each is checked where a check is possible, and a broken one is named in the
-# failure line.
-#   A1  The host is the Thor: aarch64, Ubuntu 24.04 (glibc 2.39), user unitree.
-#   A2  The runtime venv (ASENA_PY, default $ASENA_HOME/.venv) exists with Python 3.12, torch
-#       2.12.0+cu130 (CUDA usable from a plain ssh shell), torchvision 0.27, ultralytics 8.4.120,
-#       OpenCV, numpy. Six stack units run from it, so THIS SCRIPT NEVER WRITES INTO IT: what
-#       SAM 3 would add to it is printed as two commands for a person to run.
-#   A3  The mirror of the repo carries backends/g1_real/grasp/ (`just groot-sync`) and
-#       asena/sensors/ (`just groot-sync-asena`). The mirror is found from this file's own path.
-#   A4  `just groot-grasp-sync` has copied ~/.asena/weights/ (sam2.1_b.pt, sam2.1_l.pt, and
-#       graspgenx/{graspgenx_checkpoints/release, gripper_descriptions, custom_grippers,
-#       wheelhouse_linux_aarch64_cp312}) and ~/.asena/src/GraspGenX (no .git, no ext/).
-#   A5  uv is on the Thor in ~/.local/bin (scripts/g1/twin_install.sh assumes the same). Without
-#       it `python -m venv` and pip are tried.
-#   A6  The wheels of the wheelhouse install on the Thor: cp312, manylinux aarch64 (glibc >= 2.28).
-#       No wheelhouse -> the stage stops; PyPI is used only when GRASP_ALLOW_PYPI=1 says so.
-#   A7  The base venv provides pillow, pyyaml, tqdm, safetensors, huggingface-hub >= 0.34,
-#       requests, regex, filelock and packaging (transformers 4.57.6 requires them). They are
-#       regular installs there: a package the base venv holds as an editable install is not seen
-#       through the overlay. scipy is NOT assumed: ultralytics 8.4.120 no longer pulls it in, so
-#       the wheelhouse carries it (1.18.1 for numpy 2.x, 1.15.3 for numpy 1.x) for when it is absent.
-#   A8  GraspGenX's code runs on torch 2.12 with CUDA 13 on this GPU. It runs on the Mac on torch
-#       2.6.0 and 2.12.0, CPU builds, with the same statistics as on the Thor's GPU; a new torch
-#       or GPU can change its fp16 attention path and int64 hashing. Stage smoke compares its
-#       counts with the Mac's.
-#   A9  Nothing here listens on a port. If you start GraspGenX's server, pass --port 5791: its
-#       default, 5556, is the SONIC planner port on the Thor (drive_server.py --sonic-port 5556).
-#
-# PINS NOT HONOURED, on purpose. GraspGenX's pyproject.toml pins torch>=2.1,<2.7,
-# torchvision<0.22, numpy==1.26.4, diffusers==0.11.1, huggingface-hub==0.25.2 and timm==1.0.15.
-# No torch below 2.7 exists for CUDA 13 on aarch64 (upstream's own comment ties the cap to their
-# workstation's driver, not to the code), and diffusers 0.11.1 does not import on Python 3.12.
-# So GraspGenX is NOT pip-installed: its source tree and the base venv's site-packages are put on
-# the new venv's path by one .pth file, no resolver ever reads those pins, and what the base venv
-# lacks is added with --no-deps (diffusers 0.35.2, timm 1.0.30, ...). Stage ggx prints the pins it
-# found beside the versions it runs on, and leaves the same text in <venv>/ASENA_OVERLAY.txt.
-#
-# Env: ASENA_ROOT (the mirror), ASENA_WEIGHTS (as segment.py), ASENA_HOME (~/asena: holds the
-#      runtime venv .venv and the GraspGenX venv .venv_graspgenx), ASENA_PY (the runtime venv's
-#      python, the base venv here), GRASP_GGX_VENV, GRASP_GGX_SRC, GRASP_WHEELHOUSE, GRASP_SAM_PY;
-#      GRASP_ALLOW_PYPI=1 lets stage ggx fetch from PyPI when there is no wheelhouse (never by
-#      itself); GRASP_ALLOW_CPU=1 lets the smoke tests run without CUDA (a rehearsal off the Thor).
 set -euo pipefail
-export PATH="$HOME/.local/bin:$PATH"     # uv lives there on the Thor; a plain ssh shell lacks it
+export PATH="$HOME/.local/bin:$PATH"
 
 abspath() { case "$1" in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"
 ASENA_ROOT="$(abspath "${ASENA_ROOT:-$(cd "$HERE/../.." && pwd)}")"
 ASENA_HOME="$(abspath "${ASENA_HOME:-$HOME/asena}")"
-BASE_PY="$(abspath "${ASENA_PY:-$ASENA_HOME/.venv/bin/python}")" # the runtime venv's python
-BASE_VENV="$(dirname "$(dirname "$BASE_PY")")"                     # read-only here (A2)
-GGX_VENV="$(abspath "${GRASP_GGX_VENV:-$ASENA_HOME/.venv_graspgenx}")" # made by stage ggx
-WEIGHTS="$(abspath "${ASENA_WEIGHTS:-$HOME/.asena/weights}")"          # the variable segment.py reads
+BASE_PY="$(abspath "${ASENA_PY:-$ASENA_HOME/.venv/bin/python}")"
+BASE_VENV="$(dirname "$(dirname "$BASE_PY")")"
+GGX_VENV="$(abspath "${GRASP_GGX_VENV:-$ASENA_HOME/.venv_graspgenx}")"
+WEIGHTS="$(abspath "${ASENA_WEIGHTS:-$HOME/.asena/weights}")"
 GGX_SRC="$(abspath "${GRASP_GGX_SRC:-$HOME/.asena/src/GraspGenX}")"
 GGX_WEIGHTS="$WEIGHTS/graspgenx"
 WHEELHOUSE="$(abspath "${GRASP_WHEELHOUSE:-$GGX_WEIGHTS/wheelhouse_linux_aarch64_cp312}")"
-ASSETS="$GGX_WEIGHTS/custom_grippers" # yam_graspgenx.py --out
+ASSETS="$GGX_WEIGHTS/custom_grippers"
 SAM_PY="$(abspath "${GRASP_SAM_PY:-$BASE_PY}")"
 GGX_PY="$GGX_VENV/bin/python"
 GRASP_DIR="$ASENA_ROOT/backends/g1_real/grasp"
 GGX_PORT=5791
 ALLOW_CPU="${GRASP_ALLOW_CPU:-0}"
 DOC="docs/GRASP_PERCEPTION.md"
-# ultralytics probes the network at import and pip-installs what it misses: neither, here
 export YOLO_OFFLINE=true YOLO_AUTOINSTALL=false
-# an import must not even leave a .pyc in the base venv (or in the mirror)
 export PYTHONDONTWRITEBYTECODE=1
 ALLOW_PYPI="${GRASP_ALLOW_PYPI:-0}"
 
 READONLY=0
 QUICK=0
 STAGES=()
+
+usage() {
+  cat <<'USAGE'
+install_grasp_thor.sh: SAM and GraspGenX, the two models of the grasp lane, on the Thor.
+Runs on the Thor as the operator, with no sudo. `just groot-grasp-install` starts it.
+
+  bash scripts/g1/install_grasp_thor.sh                  # stages sam sam3 ggx smoke, then the summary
+  bash scripts/g1/install_grasp_thor.sh ggx smoke        # only these stages
+  bash scripts/g1/install_grasp_thor.sh check            # read-only: both smoke tests, installs nothing
+  bash scripts/g1/install_grasp_thor.sh check --quick    # read-only: files and imports only (seconds)
+
+  sam    the SAM 2.1 weights, then the selftest in the runtime venv
+  sam3   SAM 3 (text prompts), if its gated checkpoint is present; else how to get it
+  ggx    a venv of its own for GraspGenX (.venv_graspgenx) that borrows the runtime venv's torch
+  smoke  GraspGenX on the GPU: a synthetic box -> grasps, timed cold and warm
+USAGE
+}
 for arg in "$@"; do
   case "$arg" in
     check) READONLY=1 ;;
     --quick | quick) QUICK=1 ;;
     sam | sam3 | ggx | smoke) STAGES+=("$arg") ;;
-    -h | --help) sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h | --help) usage; exit 0 ;;
     *) echo "unknown argument: $arg (stages: sam sam3 ggx smoke; or: check [--quick])" >&2; exit 2 ;;
   esac
 done
@@ -118,7 +63,7 @@ elif [ ${#STAGES[@]} -eq 0 ]; then
   STAGES=(sam sam3 ggx smoke)
 fi
 
-RUN="$(mktemp -d "${TMPDIR:-/tmp}/grasp-install.XXXXXX")"   # this run's logs and status notes
+RUN="$(mktemp -d "${TMPDIR:-/tmp}/grasp-install.XXXXXX")"
 STAGE="(start)"
 STEP="(start)"
 REPORTED=0
@@ -126,7 +71,6 @@ MODE=""
 [ "$READONLY" = 0 ] || MODE=" · READ-ONLY"
 [ "$QUICK" = 0 ] || MODE="$MODE · quick"
 
-# ───────────────────────────── small tools ─────────────────────────────────
 say() { echo "[grasp $(date +%H:%M:%S)] $*"; }
 step() { STEP="$1"; say "── $STAGE · $1"; }
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -135,7 +79,6 @@ sha256_of() {
   if have sha256sum; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
 
-# the summary line of one model: note <sam21|sam3|ggx> <state> <detail>
 note() { printf '%s|%s\n' "$2" "$3" > "$RUN/status.$1"; }
 note_key() {
   case "$1" in sam) echo sam21 ;; sam3) echo sam3 ;; *) echo ggx ;; esac
@@ -149,9 +92,6 @@ fallback_line() {
   esac
 }
 
-# A stage ends in one of two ways when something is wrong: die (a check of ours failed: the reason
-# in words) or errexit (a command failed: the stage's EXIT trap names it). Either way the report
-# is printed once, by report_failure.
 report_failure() {
   REPORTED=1
   echo
@@ -165,16 +105,13 @@ die() {
   report_failure "$*"
   exit 1
 }
-on_exit() { # <status> <the command that was running>
-  local cmd="${2%%$'\n'*}" # its first line: a heredoc's body is not the news
+on_exit() {
+  local cmd="${2%%$'\n'*}"
   if [ "$1" -ne 0 ] && [ "$REPORTED" = 0 ]; then
     report_failure "\`${cmd:0:120}\` exited $1 (its own message, if any, is just above)"
   fi
 }
 
-# name -> "bytes sha256": the four files as measured on the Mac, and sam3.pt as Hugging Face
-# lists it (facebook/sam3 @ 3c879f3: a published listing, not a file measured here). "" for any
-# other file.
 known() {
   case "$1" in
     sam2.1_b.pt) echo "161935802 f1a9cf2dd69d84bb463b5ad98246d03e2d47a130a9295db0ec967e6cd95e2e47" ;;
@@ -186,9 +123,6 @@ known() {
   esac
 }
 
-# verify_known <file>: its size, and (unless --quick) its sha256, against the reference above. A
-# file rsync was cut off in the middle of has the right name and the wrong size. sam3.pt's
-# reference is a published listing, not a file we held: a difference there is said, not fatal.
 verify_known() {
   local f="$1" name want size sum
   name="$(basename "$f")"
@@ -220,8 +154,6 @@ verify_known() {
   say "   $name: $size bytes, sha256 ${sum:0:12}… as expected"
 }
 
-# place_weight <name> <required|optional>: the file in $WEIGHTS, or linked there from where it
-# was found. Read-only runs only look.
 place_weight() {
   local name="$1" need="$2" f="$WEIGHTS/$1" c
   if [ -f "$f" ]; then
@@ -247,7 +179,6 @@ place_weight() {
   return 1
 }
 
-# run_selftest <model> <log>: backends/g1_real/grasp/selftest.py, its output shown as it comes
 run_selftest() {
   local model="$1" log="$2" rc=0
   (cd "$ASENA_ROOT" && "$SAM_PY" -u backends/g1_real/grasp/selftest.py --model "$WEIGHTS/$model") 2>&1 |
@@ -255,7 +186,6 @@ run_selftest() {
   return "$rc"
 }
 
-# ───────────────────────────── stage: sam ───────────────────────────────────
 stage_sam() {
   local log dev times rc=0
 
@@ -337,7 +267,6 @@ if dt > 8:
   esac
 }
 
-# ───────────────────────────── stage: sam3 ──────────────────────────────────
 stage_sam3() {
   local log missing rc=0 find_links=""
 
@@ -386,10 +315,6 @@ print(" ".join(missing))')"
   note sam3 "usable" "the selftest passes; try a phrase on a real look before relying on text ($DOC §6)"
 }
 
-# ───────────────────────────── stage: ggx ───────────────────────────────────
-# (import name, requirement) of what GraspGenX's inference and server import and the base venv is
-# not expected to hold. The versions are the ones that ran against torch 2.12.0 / numpy 2.5.3 on
-# the Mac; all are in the wheelhouse. pyzmq and msgpack are installed only if the base lacks them.
 EXTRAS="
 omegaconf:omegaconf==2.3.0
 antlr4:antlr4-python3-runtime==4.9.3
@@ -413,12 +338,8 @@ zmq:pyzmq==27.2.0
 addict:addict==2.4.0
 timm:timm==1.0.30
 "
-# what assumption A7 expects from the base venv
 FROM_BASE="numpy PIL yaml tqdm safetensors huggingface_hub requests regex filelock packaging"
 
-# probe_imports: in ONE process of the GraspGenX venv, try every import this install relies on.
-# Discoverable is not importable: a broken package in the base venv is replaced in the overlay.
-# Prints "have <module>", "need <requirement>" and "base-missing <module>" lines.
 probe_imports() {
   GRASP_EXTRAS="$EXTRAS" GRASP_FROM_BASE="$FROM_BASE" "$GGX_PY" - <<'PY'
 import importlib
@@ -450,7 +371,6 @@ for item in os.environ["GRASP_EXTRAS"].split():
 PY
 }
 
-# the generator and discriminator checkpoints: there, whole, and the files the Mac checked
 check_checkpoints() {
   local rel="$GGX_WEIGHTS/graspgenx_checkpoints/release" f
   for f in gen/config.yaml gen/epoch_736.pth dis/config.yaml dis/epoch_1056.pth; do
@@ -460,8 +380,6 @@ check_checkpoints() {
   verify_known "$rel/dis/epoch_1056.pth"
 }
 
-# pip_install <requirement...>: into the GraspGenX venv, --no-deps, from the wheelhouse. PyPI
-# stands in for a missing wheelhouse only when GRASP_ALLOW_PYPI=1 says so.
 pip_install() {
   local src=()
   if ls "$WHEELHOUSE"/*.whl >/dev/null 2>&1; then
@@ -483,8 +401,6 @@ pip_install() {
   fi
 }
 
-# The GraspGenX venv is its own tree: not the base venv, not inside it, and its python installs
-# into it. Checked before anything is written through it.
 check_venv_is_its_own() {
   "$GGX_PY" - "$GGX_VENV" "$BASE_VENV" <<'PY'
 import os
@@ -514,8 +430,6 @@ if wrong:
 PY
 }
 
-# GraspGenX must be the synced clone: an installed copy elsewhere on the path would run ITS
-# import hook against its own, unchecked ext/ (and git-clone 1.6 GB). find_spec does not import.
 check_graspgenx_is_the_clone() {
   "$GGX_PY" - "$GGX_SRC" <<'PY'
 import importlib.util
@@ -530,8 +444,6 @@ if got != want:
 PY
 }
 
-# description_is_current <name>: 0 when every file of the gripper description on disk is what
-# this mirror's yam_graspgenx.py generates now (nothing is written), 3 when one differs
 description_is_current() {
   "$GGX_PY" - "$GRASP_DIR" "$ASSETS" "$1" <<'PY'
 import sys
@@ -551,7 +463,7 @@ PY
 stage_ggx() {
   local sp pth tmp stub line missing=() base_v ggx_v name out had d target link
 
-  cd / # uv reads the nearest pyproject.toml and uv.toml: none of ours is to steer it
+  cd /
   case "$GGX_VENV/" in
     "$BASE_VENV"/*) die "GRASP_GGX_VENV ($GGX_VENV) is the base venv or inside it: GraspGenX gets a venv of its own" ;;
   esac
@@ -649,11 +561,6 @@ for p in sys.path:
   fi
 
   step "no compiler at import: pointnet2_ops answered as absent"
-  # graspgenx/models/pointnet/pointnet2_utils.py tries `from pointnet2_ops import _ext`, and on
-  # ImportError asks torch to JIT-compile sources this clone does not ship, in every new process
-  # (on the Mac that only warns: no CUDA; on a machine with CUDA and ninja it would run a build
-  # each time). Its own fallback is `ops = None`; this one-line package gives that answer first.
-  # The released checkpoint (backbone ptv3vanilla) never calls PointNet++.
   stub="$sp/pointnet2_ops/__init__.py"
   if "$GGX_PY" -c 'from pointnet2_ops import _ext' 2>/dev/null; then
     if [ -f "$stub" ] && grep -q "install_grasp_thor.sh" "$stub"; then
@@ -682,8 +589,6 @@ PY
   fi
 
   step "the checkpoints and the built-in grippers where GraspGenX looks (ext/ links: nothing is cloned)"
-  # `import graspgenx` git-clones 1.6 GB of checkpoints and a gripper repo whose meshes arrive as
-  # LFS stubs when ext/<name> is missing or empty. The links below make that impossible.
   mkdir -p "$GGX_SRC/ext"
   for d in graspgenx_checkpoints gripper_descriptions; do
     target="$GGX_WEIGHTS/$d"
@@ -697,7 +602,7 @@ PY
       say "   ext/$d -> $target (already)"
     elif [ -L "$link" ] && [ -e "$link" ]; then
       say "   ext/$d is a working link to $(readlink "$link"): not this script's, left as it is"
-    elif [ -L "$link" ] || [ ! -e "$link" ]; then # nothing there, or a link to nowhere
+    elif [ -L "$link" ] || [ ! -e "$link" ]; then
       ln -sfn "$target" "$link"
       say "   ext/$d -> $target"
     else
@@ -790,7 +695,6 @@ EOF
   say "   installed. The record of what this venv is: $GGX_VENV/ASENA_OVERLAY.txt"
 }
 
-# ───────────────────────────── stage: smoke ─────────────────────────────────
 stage_smoke() {
   local name log rc=0 line d extra="" assets="$ASSETS"
 
@@ -803,7 +707,6 @@ stage_smoke() {
   [ -f "$GRASP_DIR/yam_graspgenx.py" ] || die "$GRASP_DIR/yam_graspgenx.py is missing: \`just groot-sync\`"
   name="$("$GGX_PY" -c "import sys; sys.path.insert(0, '$GRASP_DIR'); import yam_graspgenx; print(yam_graspgenx.NAME)")"
   [ -f "$ASSETS/x_grippers/$name/config.json" ] || die "no gripper description at $ASSETS/x_grippers/$name: run stage ggx"
-  # is it, file for file, what this mirror's generator writes now? (nothing is written)
   description_is_current "$name" ||
     die "the description at $ASSETS/x_grippers/$name is not what $GRASP_DIR/yam_graspgenx.py generates now: run stage ggx (it rewrites it)"
   check_graspgenx_is_the_clone || die "\`import graspgenx\` would not load the synced clone (above): run stage ggx"
@@ -936,7 +839,7 @@ PY
 
   if [ -f "$GRASP_DIR/ggx_propose.py" ]; then
     step "the pipeline's own way in: ggx_propose.py (grasp_candidates.propose_graspgenx starts it) on that box"
-    if [ "$READONLY" = 1 ]; then # it may refresh the description it is given: give it a copy
+    if [ "$READONLY" = 1 ]; then
       cp -R "$ASSETS" "$RUN/assets"
       assets="$RUN/assets"
     fi
@@ -955,8 +858,7 @@ PY
   note ggx "usable" "$line$extra"
 }
 
-# ───────────────────────────── the run ──────────────────────────────────────
-run_stage() { # each stage in a subshell of its own: one that fails does not stop the next
+run_stage() {
   local name="$1" rc
   echo
   say "════ stage $name$MODE ════"
@@ -976,7 +878,7 @@ run_stage() { # each stage in a subshell of its own: one that fails does not sto
   fi
 }
 
-summary_line() { # <label> <key>
+summary_line() {
   local state="not checked" detail="this run did not include it"
   if [ -f "$RUN/status.$2" ]; then
     IFS='|' read -r state detail < "$RUN/status.$2"
@@ -1018,7 +920,6 @@ if [ -f "$RUN/status.ggx" ] && grep -q '^usable' "$RUN/status.ggx"; then
 elif [ -f "$RUN/status.ggx" ] && grep -q '^NOT usable\|^runs, BUT' "$RUN/status.ggx"; then
   say "$(fallback_line smoke)"
 fi
-# what the pipeline itself will resolve on this machine (informational; it reads the environment)
 if [ -x "$SAM_PY" ] && [ -f "$GRASP_DIR/grasp_candidates.py" ]; then
   "$SAM_PY" - "$GRASP_DIR" "$GGX_PY" "$ASSETS" <<'PY' || say "(the pipeline's settings could not be read: grasp_candidates.py did not import in $SAM_PY)"
 import importlib.util
@@ -1042,7 +943,6 @@ PY
 fi
 say "logs of this run: $RUN"
 
-# SAM 3 is optional: only SAM 2.1 and GraspGenX decide the exit status
 for s in $FAILED; do
   case "$s" in
     sam | ggx | smoke) exit 1 ;;

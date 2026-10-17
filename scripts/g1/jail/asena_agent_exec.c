@@ -1,23 +1,3 @@
-/*
- * agent-exec: the only road to the jailed agent user.
- *
- * sudo runs this as asena-agent. It sets no_new_privs, installs a seccomp filter, and execs
- * /bin/bash with the caller's arguments, so every process of the jailed user carries the filter:
- *   - socket/socketpair with domain AF_CAN or AF_PACKET   -> EPERM (raw CAN needs no privilege)
- *   - io_uring_setup / io_uring_enter / io_uring_register -> ENOSYS (IORING_OP_SOCKET makes
- *     sockets that seccomp never sees)
- *   - bpf                                                  -> EPERM
- *   - unshare, setns, clone with any CLONE_NEW* flag       -> EPERM
- *   - clone3                                               -> ENOSYS (libc falls back to clone)
- *   - a syscall from any architecture but aarch64          -> the process is killed
- *   - everything else                                      -> allowed
- * It must be a denylist: the agent runs arbitrary python, node, V8 and codex.
- *
- * Built and installed root:root 0755 as /usr/local/libexec/asena/agent-exec by
- * scripts/g1/thor_agent_jail.sh. `agent-exec --describe` prints the rules and the sha256 of the
- * source it was built from (-DSRC_SHA), which the harness preflight compares with the repo.
- * Any setup failure exits 126 and never execs an unfiltered shell.
- */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <linux/audit.h>
@@ -50,8 +30,6 @@
     (CLONE_NEWNS | CLONE_NEWCGROUP | CLONE_NEWUTS | CLONE_NEWIPC | CLONE_NEWUSER | CLONE_NEWPID | \
      CLONE_NEWNET)
 
-/* The kernel reads the socket domain and the clone flags as 32-bit values, so the filter compares
- * the low word only: a full 64-bit compare lets (1 << 32) | AF_CAN through. */
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 #define ARG0_LO (offsetof(struct seccomp_data, args[0]))
 #else

@@ -38,10 +38,10 @@ class IncidentsExtractor(Extractor):
     topics = {"/drive/state", "/lidar/points"}
 
     def __init__(self) -> None:
-        self.vel_last = None           # (t, |v|, active)
-        self.collapses: list = []      # (t, v_before)
+        self.vel_last = None
+        self.collapses: list = []
         self.stalls: list = []
-        self.close: list = []          # (t, n_close, p5_range)
+        self.close: list = []
         self._lidar_next = 0.0
 
     def on(self, topic: str, t: float, msg: dict) -> None:

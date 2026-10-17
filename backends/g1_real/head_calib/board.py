@@ -90,8 +90,6 @@ def identify(images, square_mm: float):
     if n < 4:
         return {"type": "unknown", "note": "no ArUco markers found: a plain chessboard? use type=chessboard "
                                            "with the inner-corner counts, or check lighting/focus"}
-    # Dictionaries of one family nest (5X5_50 is the start of 5X5_1000) and tie on
-    # count; prefer the smallest one that still covers every id seen.
     need = max(ids_all) + 1
     ties = sorted((_dict_size(c[1]), c[1]) for c in counts if c[0] == n)
     dict_name = next((name for size, name in ties if size >= need), dict_name)
@@ -123,7 +121,6 @@ def identify(images, square_mm: float):
         return {"type": "unknown", "dictionary": dict_name, "marker_ids": sorted(ids_all),
                 "note": "markers found but no ChArUco layout fits; maybe a plain ArUco grid (GridBoard)"}
     spec = dict(best[1])
-    # marker/square ratio: marker sides measured in board units through each view's homography
     board = charuco_board(spec)
     sides = []
     for g in grays:

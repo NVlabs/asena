@@ -30,16 +30,11 @@ import sys
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
-if str(_HERE) not in sys.path:          # direct-script use
+if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
-# top-level, not inside the overflow branch: a sibling import that runs
-# only on the truncation path goes untried until the notes get big, and
-# then fails there
 import workspace_git  # noqa: E402
 
-#: total budget for the composed preamble
 CAP_TOKENS = 8000
-#: the notes tail is the biggest slice; the rest is bounded below it
 NOTES_TOKENS = 5000
 SKILLS_TOKENS = 1500
 NORMAL_TOKENS = 1000
@@ -76,7 +71,6 @@ def _blocks(text: str) -> list[str]:
             if lines[i].strip() or cur:
                 cur.append(lines[i])
             i += 1
-        # close a prose run at a span boundary
         if i in in_span and cur:
             out.append("\n".join(cur))
             cur = []
@@ -95,8 +89,6 @@ def _clip(block: str, budget: int, what: str) -> str:
         if _est(trial) > budget:
             break
         keep.append(ln)
-    # even the first line can be oversized (one 700k-token "line" wedges
-    # every task): bound it by characters as a last resort
     if _est(keep[0]) > budget:
         keep = [keep[0][: max(200, budget * 3)] + " …"]
     dropped = len(lines) - len(keep)
@@ -120,10 +112,6 @@ def _tail_to_budget(text: str, budget: int,
         trial = "\n".join([blk, *kept])
         if _est(trial) > budget:
             if not kept:
-                # the newest block ALONE is over budget: clip it — but to
-                # half the budget when older blocks exist, so one runaway
-                # entry cannot evict every other lesson (at the full budget
-                # it would wipe them all AND still blow the cap)
                 room = budget if j == len(blocks) - 1 else budget // 2
                 kept = [_clip(blk, room, what)]
                 continue
@@ -133,7 +121,6 @@ def _tail_to_budget(text: str, budget: int,
               f"{len(blocks)} block(s) — compact this file in tonight's "
               "reflection]")
     body = "\n".join(kept)
-    # the banner itself must not push us over
     while _est(banner + "\n" + body) > budget and len(kept) > 1:
         kept.pop(0)
         body = "\n".join(kept)
@@ -226,9 +213,6 @@ def compose(workspace: Path, mission_text: str, mechanical: dict) -> dict:
     text = "\n\n".join(parts)
     total = _est(text)
     if total > CAP_TOKENS:
-        # shed from the ORIGINAL notes with a tighter budget (a re-pass
-        # over already-truncated text would understate the banner's counts
-        # and could not go lower than the first pass did)
         tighter = max(400, NOTES_TOKENS - (total - CAP_TOKENS))
         notes_txt, _ = _tail_to_budget(notes_raw, tighter, "NOTES")
         truncated = True

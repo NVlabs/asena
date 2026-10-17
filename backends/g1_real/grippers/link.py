@@ -25,7 +25,7 @@ from collections import deque
 
 PORTS = {"right": (5575, 5576), "left": (5577, 5578)}
 CALL_TIMEOUT_S = 0.3
-SUBMIT_TIMEOUT_S = 2.0  # a submitted command may wait out the service's ~1 s enable
+SUBMIT_TIMEOUT_S = 2.0
 FIRE_TIMEOUT_S = 0.15
 FIRE_FOR_S = 1.5
 PING_S = 1.0
@@ -51,18 +51,9 @@ class GripperLink:
         self._work: queue.Queue = queue.Queue()
         self._worker: threading.Thread | None = None
         self.last_command: dict | None = None
-        #: the newest stop stamp this link has fired: a queued motion authorized before it is
-        #: dropped here, before it is sent — even if the service restarted meanwhile and forgot
         self.max_seq = 0
-        #: the last fire and its acknowledgement: {action,
-        #: seq, t_sent, t_ack | None} — t_ack is the wall time the service replied ok, None until
-        #: then. A fire is retried in the background for up to FIRE_FOR_S, so a caller that read
-        #: fresh telemetry after firing a release had no proof the release had reached the
-        #: service yet (the facade's release watcher judged READY off a pre-release frame); the
-        #: ack is that proof. Written by fire()'s thread under the lock, read by state().
         self.last_fire: dict | None = None
 
-    # ---- requests
     def call(self, action: str, params: dict | None = None, token: bool = False,
              timeout_s: float = CALL_TIMEOUT_S) -> dict:
         import zmq
@@ -81,7 +72,7 @@ class GripperLink:
         except zmq.Again:
             return {"status": "error", "reason": f"{self.side} gripper service not answering "
                                                  f"({action}, {timeout_s:.2f} s)"}
-        except Exception as e:  # noqa: BLE001 — a link never raises into its caller
+        except Exception as e:  # noqa: BLE001
             return {"status": "error", "reason": f"{self.side} gripper link: {type(e).__name__}: {e}"}
         finally:
             s.close()
@@ -132,7 +123,7 @@ class GripperLink:
             while time.monotonic() < end:
                 if self.call(action, params, timeout_s=FIRE_TIMEOUT_S).get("status") == "ok":
                     with self._lock:
-                        rec["t_ack"] = round(time.time(), 3)  # the ack of THIS fire's record
+                        rec["t_ack"] = round(time.time(), 3)
                     return
                 time.sleep(0.02)
 
@@ -140,7 +131,6 @@ class GripperLink:
         t.start()
         return t
 
-    # ---- telemetry
     def start(self) -> None:
         self._thread = threading.Thread(target=self._loop, name=f"gripper-{self.side}-sub",
                                         daemon=True)
@@ -172,7 +162,7 @@ class GripperLink:
                     pass
                 if time.monotonic() - last_ping >= PING_S:
                     last_ping = time.monotonic()
-                    self.call("ping", timeout_s=0.2)  # keeps the service's motion deadman fed
+                    self.call("ping", timeout_s=0.2)
         finally:
             sub.close()
 

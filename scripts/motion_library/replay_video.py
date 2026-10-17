@@ -29,7 +29,7 @@ sys.path.insert(0, str(REPO))
 from asena.device import upper_body as ub  # noqa: E402
 
 VIEW_W, VIEW_H, HEADER = 640, 480, 44
-FRONT, SIDE = 180, 90  # camera azimuths
+FRONT, SIDE = 180, 90
 
 
 def sample(traj: dict, fps: float) -> tuple[np.ndarray, np.ndarray]:
@@ -53,7 +53,7 @@ class Stage:
         import mujoco
 
         self.mujoco = mujoco
-        self.z0 = ub._load(model_xml)["z0"]  # the floor in the model's frame (sole bottoms)
+        self.z0 = ub._load(model_xml)["z0"]
         spec = mujoco.MjSpec.from_file(str(Path(model_xml)))
         wb = spec.worldbody
         self.door = door
@@ -61,7 +61,6 @@ class Stage:
         if door:
             self._add_door(spec, wb, door)
         if scene:
-            # the agent's scene boxes, drawn as validate() sees them (visual only here)
             ub.add_scene_geoms(spec, scene, self.z0, collide=False)
         floor = wb.add_geom()
         floor.type = mujoco.mjtGeom.mjGEOM_PLANE
@@ -95,7 +94,7 @@ class Stage:
         ]
         self.qadr = [int(self.m.jnt_qposadr[j]) for j in jids]
         self.r = mujoco.Renderer(self.m, VIEW_H, VIEW_W)
-        self.t = 0.0  # the replay clock, for the door's scripted swing
+        self.t = 0.0
         self._door_adr = None
         if door:
             jd = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_JOINT, "imag_door_hinge")
@@ -109,11 +108,10 @@ class Stage:
         mujoco = self.mujoco
         z0 = self.z0
         px = float(door.get("panel_x", 0.55))
-        hinge_y = float(door.get("hinge_y", 0.45))  # the hinge edge (left of the robot)
+        hinge_y = float(door.get("hinge_y", 0.45))
         width = float(door.get("width", 0.9))
         height = float(door.get("height", 2.05))
-        lever = door.get("lever", [px, -0.30, 1.02])  # [x, y, z_up] of the lever's pivot
-        # the frame: two posts and a lintel, dark
+        lever = door.get("lever", [px, -0.30, 1.02])
         for y in (hinge_y + 0.04, hinge_y - width - 0.04):
             g = wb.add_geom()
             g.type = mujoco.mjtGeom.mjGEOM_BOX
@@ -127,7 +125,6 @@ class Stage:
         g.pos[:] = [px, hinge_y - width / 2, z0 + height + 0.06]
         g.rgba[:] = [0.25, 0.22, 0.2, 1]
         g.contype = g.conaffinity = 0
-        # the panel, hinged at the far edge; translucent so the front camera still sees the arm
         panel = wb.add_body()
         panel.name = "imag_door_panel"
         panel.pos[:] = [px, hinge_y, z0]
@@ -141,7 +138,6 @@ class Stage:
         g.pos[:] = [0, -width / 2, height / 2]
         g.rgba[:] = [0.72, 0.56, 0.42, 0.55]
         g.contype = g.conaffinity = 0
-        # the lever: a short bar on the robot's side of the panel, rotating about the door normal
         lv = panel.add_body()
         lv.name = "imag_lever_body"
         lv.pos[:] = [-0.05, float(lever[1]) - hinge_y, float(lever[2])]
@@ -150,15 +146,15 @@ class Stage:
         jl.type = mujoco.mjtJoint.mjJNT_HINGE
         jl.axis[:] = [1, 0, 0]
         for size, pos, kind in (
-            ([0.02, 0.02, 0.01], [0, 0, 0], mujoco.mjtGeom.mjGEOM_CYLINDER),  # the rose
-            ([0.011, 0.06, 0.011], [0, 0.06, 0], mujoco.mjtGeom.mjGEOM_BOX),  # the lever arm
+            ([0.02, 0.02, 0.01], [0, 0, 0], mujoco.mjtGeom.mjGEOM_CYLINDER),
+            ([0.011, 0.06, 0.011], [0, 0.06, 0], mujoco.mjtGeom.mjGEOM_BOX),
         ):
             g = lv.add_geom()
             g.type = kind
             g.size[:] = size
             g.pos[:] = pos
             if kind == mujoco.mjtGeom.mjGEOM_CYLINDER:
-                g.quat[:] = [0.7071, 0, 0.7071, 0]  # axis along x
+                g.quat[:] = [0.7071, 0, 0.7071, 0]
             g.rgba[:] = [0.75, 0.75, 0.78, 1]
             g.contype = g.conaffinity = 0
 
@@ -221,7 +217,6 @@ def tile(stage: Stage, q17, targets, title: str, sub: str, base_xy=None):
     from PIL import Image, ImageDraw
 
     im = Image.new("RGB", (2 * VIEW_W, VIEW_H + HEADER), "white")
-    # with a door the front camera would look at the panel: behind the right shoulder + right side
     a1, a2 = (FRONT, SIDE) if not (stage.door or stage.scene) else (330, 270)
     im.paste(Image.fromarray(stage.frame(q17, targets, a1, base_xy)), (0, HEADER))
     im.paste(Image.fromarray(stage.frame(q17, targets, a2, base_xy)), (VIEW_W, HEADER))
@@ -338,7 +333,6 @@ def main(argv=None) -> int:
                 "hold_s": tr.get("hold_s", 0.0),
                 "desc": tr.get("text", tr.get("desc", "")),
                 "valid": None,
-                # optional per-row [x, y] of the robot's base: a step drawn as a slide
                 "base_xy": tr.get("base_xy"),
             }
         )
@@ -373,7 +367,6 @@ def main(argv=None) -> int:
             )
         rendered[it["name"]] = frames
         write_video(a.out / f"{it['name']}.mp4", frames, a.fps)
-        # a six-frame filmstrip for a glance without playing
         picks = np.linspace(0, len(frames) - 1, 6).astype(int)
         strip = Image.new("RGB", (6 * VIEW_W, VIEW_H + HEADER), "white")
         for i, k in enumerate(picks):

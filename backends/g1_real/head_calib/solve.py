@@ -39,14 +39,9 @@ from fk import DEFAULT_URDF, REPO, ArmFK, arm_q  # noqa: E402
 MIN_CORNERS = 10
 MAX_PNP_RMS_PX = 2.0
 
-# result.json's name for T_torso_cam_optical: p_torso = T @ [p_cam; 1]. The installed file keeps
-# it (asena.sensors.head_oak_calib.FRAME), and its loader refuses any other.
 FRAME = "T_torso_link<-oak_cam_a_optical (OpenCV optical axes: x right, y down, z forward)"
 
-# Priors for the report (not used by the solve). OpenCV optical frame: x right, y down, z forward.
 D435_BODY_TO_OPTICAL = np.array([[0, 0, 1, 0], [-1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 0, 1]], float)
-# gr00t camera_presets/head_3cam_20260529_joint_pnp.json CAM_A composed on the stock d435 slot
-# (someone else's G1 / OAK memory): optical centre in torso, 46.8 deg down.
 GROOT_0529_T_TORSO_OPTICAL_XYZ = (0.0958, -0.0016, 0.4193)
 
 
@@ -99,7 +94,7 @@ def seed(T_cam_board, T_torso_wrist, method):
     R_tw = [T[:3, :3] for T in T_torso_wrist]
     t_tw = [T[:3, 3] for T in T_torso_wrist]
     R_wb, t_wb, R_cg, t_cg = cv2.calibrateRobotWorldHandEye(R_cb, t_cb, R_tw, t_tw, method=method)
-    return to_T(R_cg, t_cg), to_T(R_wb, t_wb)  # X = T_cam<-torso, Y = T_board<-wrist
+    return to_T(R_cg, t_cg), to_T(R_wb, t_wb)
 
 
 def residuals(params, frames, K, dist):
@@ -145,11 +140,6 @@ def solve(frames, K, dist):
         n = len(f["obj"])
         per_frame.append(float(np.sqrt(np.mean(np.sum(r[i : i + n] ** 2, axis=1)))))
         i += n
-    # Observability: 1-sigma of the camera pose in torso, from the refinement Jacobian: the
-    # position (mm) and the rotation (deg), each per torso_link axis. The rotation is the small
-    # rotation about torso axes that takes the solved R_torso<-cam to a perturbed one,
-    # rotvec(R(x + dv) R(x)^T): the form point_to_3d propagates through the lever arm
-    # (oak_geometry.cov_torso), where 1 deg is 8 mm at the 0.47 m reach.
     J = res.jac
     sigma2 = float(np.sum(res.fun**2) / max(1, len(res.fun) - len(res.x)))
     try:
@@ -158,7 +148,7 @@ def solve(frames, K, dist):
         def cam_pos(v):
             return inv(vec_to_T(v[:6]))[:3, 3]
 
-        def cam_rot(v):  # R_torso<-cam
+        def cam_rot(v):
             return vec_to_T(v[:6])[:3, :3].T
 
         R0 = cam_rot(res.x)
@@ -246,8 +236,6 @@ def axxb_check(frames) -> dict:
             B = inv(frames[i]["T_torso_wrist"]) @ frames[j]["T_torso_wrist"]
             diffs.append(abs(rot_deg(A[:3, :3]) - rot_deg(B[:3, :3])))
             spans.append(rot_deg(B[:3, :3]))
-    # Hand-eye needs relative rotations about at least two independent axes; with one
-    # axis the camera position along it is unobservable however low the RMS is.
     axes = []
     for i in range(len(frames)):
         for j in range(i + 1, len(frames)):
@@ -268,7 +256,7 @@ def axxb_check(frames) -> dict:
 
 
 def describe(T_torso_cam_optical: np.ndarray) -> dict:
-    z = T_torso_cam_optical[:3, 2]  # optical axis in torso
+    z = T_torso_cam_optical[:3, 2]
     return {
         "xyz_m": [round(float(v), 4) for v in T_torso_cam_optical[:3, 3]],
         "view_pitch_down_deg": round(float(math.degrees(math.asin(-z[2]))), 2),
@@ -354,16 +342,16 @@ def main() -> int:
             img = cv2.imread(str(a.session / f["image"]))
             T_cw = out["X"] @ f["T_torso_wrist"]
             rvec = cv2.Rodrigues(T_cw[:3, :3])[0]
-            cv2.drawFrameAxes(img, K, dist, rvec, T_cw[:3, 3], 0.08, 3)  # predicted wrist frame
+            cv2.drawFrameAxes(img, K, dist, rvec, T_cw[:3, 3], 0.08, 3)
             T_cb = out["X"] @ f["T_torso_wrist"] @ inv(out["Y"])
             proj, _ = cv2.projectPoints(
                 f["obj"], cv2.Rodrigues(T_cb[:3, :3])[0], T_cb[:3, 3], K, dist
             )
             for (u, v), (x, y) in zip(proj.reshape(-1, 2), f["img"].reshape(-1, 2)):
-                cv2.circle(img, (int(x), int(y)), 4, (0, 255, 0), 1)  # detected
+                cv2.circle(img, (int(x), int(y)), 4, (0, 255, 0), 1)
                 cv2.drawMarker(
                     img, (int(u), int(v)), (0, 0, 255), cv2.MARKER_CROSS, 8, 1
-                )  # predicted
+                )
             cv2.imwrite(str(od / Path(f["image"]).name), img)
         print(
             f"[calib] overlays in {od} (green = detected corners, red = predicted from FK + result)"
@@ -449,8 +437,6 @@ def build_result(frames, K, dist, spec, session: Path):
         "prior_stock_d435_slot": describe(prior),
         "prior_groot_0529_xyz_m": list(GROOT_0529_T_TORSO_OPTICAL_XYZ),
         "board": spec,
-        # the rotation half of the camera's uncertainty (the leave-one-out spread is
-        # None below 8 frames, like the translation one) and the provenance install.py records
         "camera_rotation_std_deg": [round(v, 4) for v in out["camera_rotation_std_deg"]],
         "leave_one_out_rotation_spread_deg": (
             round(rotation_spread_deg(loo_R), 3) if len(loo_R) else None

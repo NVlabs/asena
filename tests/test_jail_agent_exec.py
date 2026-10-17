@@ -20,7 +20,6 @@ REPO = Path(__file__).resolve().parents[1]
 JAIL = REPO / "scripts/g1/jail"
 SRC = JAIL / "asena_agent_exec.c"
 
-# ---- Linux values the stubs stand in for (include/uapi, asm-generic unistd = aarch64) ------------
 AUDIT_ARCH_AARCH64, AUDIT_ARCH_ARM, AUDIT_ARCH_X86_64 = 0xC00000B7, 0x40000028, 0xC000003E
 RET_KILL_PROCESS, RET_ERRNO, RET_ALLOW = 0x80000000, 0x00050000, 0x7FFF0000
 EPERM, ENOSYS = 1, 38
@@ -32,9 +31,8 @@ CLONE = {"NEWNS": 0x00020000, "NEWCGROUP": 0x02000000, "NEWUTS": 0x04000000,
          "NEWIPC": 0x08000000, "NEWUSER": 0x10000000, "NEWPID": 0x20000000,
          "NEWNET": 0x40000000}
 SIGCHLD = 17
-THREAD_FLAGS = 0x003D0F00  # glibc pthread_create: VM|FS|FILES|SIGHAND|THREAD|SYSVSEM|SETTLS|
-#                            PARENT_SETTID|CHILD_CLEARTID
-FORK_FLAGS = 0x01200000 | SIGCHLD  # CHILD_SETTID|CHILD_CLEARTID|SIGCHLD
+THREAD_FLAGS = 0x003D0F00
+FORK_FLAGS = 0x01200000 | SIGCHLD
 
 STUBS = {
     "errno.h": f"#define EPERM {EPERM}\n#define ENOSYS {ENOSYS}\n",
@@ -132,9 +130,6 @@ def errno_of(action: int) -> int | None:
     return action & 0xFFFF if action & 0xFFFF0000 == RET_ERRNO else None
 
 
-# ---- the program's shape --------------------------------------------------------------------
-
-
 def test_every_jump_lands_inside_and_the_program_ends_in_allow(program):
     assert 0 < len(program) <= 4096
     for pc, (code, jt, jf, _k) in enumerate(program):
@@ -147,9 +142,6 @@ def test_every_jump_lands_inside_and_the_program_ends_in_allow(program):
 def test_a_foreign_architecture_kills_the_process(program, arch):
     for nr in (NR["read"], NR["socket"]):
         assert run_bpf(program, nr, arch=arch) == RET_KILL_PROCESS
-
-
-# ---- the rules --------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("call", ["socket", "socketpair"])
@@ -175,7 +167,6 @@ def test_denied_syscalls(program, call, err):
 @pytest.mark.parametrize("flag", sorted(CLONE))
 def test_clone_with_a_namespace_flag_is_refused(program, flag):
     assert errno_of(run_bpf(program, NR["clone"], (CLONE[flag] | SIGCHLD,))) == EPERM
-    # the high word never counts, and never rescues
     assert errno_of(run_bpf(program, NR["clone"], ((1 << 40) | CLONE[flag],))) == EPERM
 
 
@@ -187,9 +178,6 @@ def test_threads_fork_and_vfork_clone_pass(program, flags):
 @pytest.mark.parametrize("call", ["read", "openat", "execve"])
 def test_everything_else_is_allowed(program, call):
     assert run_bpf(program, NR[call], (AF_CAN, CLONE["NEWUSER"])) == RET_ALLOW
-
-
-# ---- the source's contract ------------------------------------------------------------------
 
 
 def test_source_contract():
@@ -215,9 +203,6 @@ def test_makefile_embeds_the_sha256_of_the_source():
     assert m.group(1) == hashlib.sha256(SRC.read_bytes()).hexdigest()
 
 
-# ---- the real thing, in a linux/arm64 container -------------------------------------------
-
-
 def _docker() -> bool:
     if shutil.which("docker") is None:
         return False
@@ -227,7 +212,7 @@ def _docker() -> bool:
         return False
 
 
-IMAGE = "python:3.12-bookworm"  # has gcc, make, the uapi headers and python3
+IMAGE = "python:3.12-bookworm"
 
 
 @pytest.mark.skipif(not _docker(), reason="Docker is not running; the Thor session covers this")

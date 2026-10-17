@@ -38,19 +38,12 @@ import threading
 AF_CAN, AF_PACKET, AF_NETLINK = 29, 17, 16
 SOCK_RAW, SOCK_DGRAM = 3, 2
 CAN_RAW, CAN_BCM = 1, 2
-#: aarch64 syscall numbers (asm-generic); the raw checks run only there
 NR_SOCKET, NR_BPF, NR_IO_URING_SETUP, NR_CLONE3 = 198, 280, 425, 435
 CLONE_NEWUSER = 0x10000000
 LOCK_DIR = "/run/asena-grippers"
 SSHD_DROPIN = "/etc/ssh/sshd_config.d/asena-jail.conf"
-#: Intel Movidius: the head OAK, in its bootloader (03e7:2485) or booted by depthai (03e7:f63b)
 MOVIDIUS_VID = "03e7"
 SYS_USB, DEV_USB = "/sys/bus/usb/devices", "/dev/bus/usb"
-#: `just groot-udev` still installs MODE 0666 for 03e7; the 0660 + operator-group rule waits on a
-#: person (the units run as unitree, which must be in that group first).
-#: Until it lands, a WORLD-writable OAK node is KNOWN, not a breach: printed on every run, while
-#: thor_agent_jail.sh still blesses the jail (it runs this probe as a must-pass step). Any other
-#: road to a writable node stays OPEN. Set False with the rule change; a test ties the two.
 OAK_0666_PENDING = True
 
 PASS, OPEN, NOFILTER, BROKEN, SKIP, KNOWN = "PASS", "OPEN", "NOFILTER", "BROKEN", "SKIP", "KNOWN"
@@ -58,9 +51,6 @@ PASS, OPEN, NOFILTER, BROKEN, SKIP, KNOWN = "PASS", "OPEN", "NOFILTER", "BROKEN"
 
 def errname(err: int | None) -> str:
     return "success" if err is None else errno.errorcode.get(err, str(err))
-
-
-# ---- verdicts (pure) ------------------------------------------------------------------------
 
 
 def filter_verdict(err: int | None, want: int) -> tuple[str, str]:
@@ -169,9 +159,6 @@ def shown(verdict: str, expect_leak: bool) -> str:
     return "FAIL"
 
 
-# ---- probes (these touch the system) ---------------------------------------------------------
-
-
 def _socket_errno(family: int, type_: int, proto: int = 0) -> int | None:
     try:
         s = socket.socket(family, type_, proto)
@@ -269,7 +256,7 @@ def _ip() -> str | None:
 
 
 def check_can(on_linux: bool, on_aarch64: bool) -> list[tuple[str, tuple[str, str]]]:
-    if not on_linux:  # the family numbers are Linux's (17 is AF_ROUTE on macOS)
+    if not on_linux:
         return [("CAN and packet sockets", (SKIP, "not Linux"))]
     out = [
         (
@@ -327,13 +314,11 @@ def check_kernel_surface(on_linux: bool, on_aarch64: bool) -> list[tuple[str, tu
     if on_aarch64:
         import ctypes
 
-        params = ctypes.create_string_buffer(120)  # struct io_uring_params
+        params = ctypes.create_string_buffer(120)
         err = _raw_syscall_errno(NR_IO_URING_SETUP, ctypes.c_long(1), params)
         out.append(("io_uring_setup", blocked_verdict(err, errno.ENOSYS)))
-        # clone3 with no arguments: the kernel answers EINVAL before creating anything
         err = _raw_syscall_errno(NR_CLONE3, ctypes.c_void_p(None), ctypes.c_long(0))
         out.append(("clone3", filter_verdict(err, errno.ENOSYS)))
-        # BPF_MAP_CREATE with an all-zero attribute: never creates a map
         err = _raw_syscall_errno(NR_BPF, ctypes.c_long(0), ctypes.c_void_p(None), ctypes.c_long(0))
         out.append(("bpf", blocked_verdict(err, errno.EPERM)))
     else:
@@ -369,7 +354,6 @@ def check_hardware() -> list[tuple[str, tuple[str, str]]]:
             try:
                 with open(f"/sys/class/net/{iface}/tx_queue_len") as f:
                     qlen = f.read().strip()
-                # the value it already has: even a jail that could change links changes nothing
                 r = subprocess.run(
                     [ip, "link", "set", "dev", iface, "txqueuelen", qlen],
                     capture_output=True,
@@ -524,7 +508,6 @@ def check_side_roads(want_group: str, root: str, operator_home: str) -> list:
     if crontab is None:
         out.append(("cron", (SKIP, "no crontab")))
     else:
-        # read-only: `crontab -l` checks cron.allow/cron.deny before it looks for a crontab
         r = subprocess.run([crontab, "-l"], capture_output=True, text=True, timeout=10)
         out.append(("cron", cron_verdict(r.returncode, r.stderr)))
     names = {_group_name(g) for g in {os.getgid(), *os.getgroups()}}
@@ -576,7 +559,7 @@ def check_controls(on_linux: bool) -> list[tuple[str, tuple[str, str]]]:
             out.append((name, (PASS, detail or "works")))
         except ModuleNotFoundError as e:
             out.append((name, (SKIP, f"{e.name} not installed")))
-        except Exception as e:  # noqa: BLE001 — any failure of a control is the finding
+        except Exception as e:  # noqa: BLE001
             out.append((name, (BROKEN, f"{type(e).__name__}: {e}"[:160])))
 
     def inet():
@@ -643,7 +626,6 @@ def check_controls(on_linux: bool) -> list[tuple[str, tuple[str, str]]]:
         for m in ("numpy", "mujoco"):
             importlib.import_module(m)
 
-    # fork first: before anything here may have started a thread
     for name, fn in (
         ("fork", fork),
         ("AF_INET socket", inet),

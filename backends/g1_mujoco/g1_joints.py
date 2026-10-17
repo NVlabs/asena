@@ -1,7 +1,6 @@
 """The Unitree G1's joint names in `motor_state` order, and the by-name map
 onto whatever MuJoCo model is loaded. Stdlib only; the reference
-joint-order map for anything that drives a MuJoCo G1 from lowstate
-(tests/test_body_wire.py pins it).
+joint-order map for anything that drives a MuJoCo G1 from lowstate.
 
 The 29-DoF wire order is fixed by unitree_hg LowState_. The MuJoCo model on
 hand may be a 27-DoF variant (waist yaw only, no waist roll/pitch): mapping by

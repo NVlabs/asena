@@ -36,18 +36,12 @@ SUMMARY = ["ESC_ID", "MST_ID", "hw_ver", "sw_ver", "sub_ver", "SN", "CTRL_MODE",
 QUIET_LISTEN_S = 0.3
 ACK_WAIT_S = 0.2
 
-# the per-session coexistence check. install_grippers.sh refuses a foreign udev rule only when IT
-# runs, and dmcan.ready_problems reads link state only, so a dongle renamed by another rule went
-# unreported at bring-up — and another gripper service, yam_gripper_server, auto-calibrates any
-# can_gripper_l/_r link it finds. The.timer's name is not confirmed: check once on the Thor with
-# `systemctl list-units --all 'yam*'` — a timer named otherwise reads ".timer not installed"
-# below, quietly.
 FOREIGN_UNITS = ("yam_gripper_server.service", "yam_gripper_server.timer")
 FOREIGN_NAMES = ("can_gripper_l", "can_gripper_r")
-UDEV_RULES_DIRS = ("/etc/udev/rules.d", "/lib/udev/rules.d")  # what install_grippers.sh scans
-OUR_RULES = "90-asena-grippers.rules"  # what install_grippers.sh writes (its RULES=)
+UDEV_RULES_DIRS = ("/etc/udev/rules.d", "/lib/udev/rules.d")
+OUR_RULES = "90-asena-grippers.rules"
 SYSTEMCTL_TIMEOUT_S = 5.0
-NOT_RUNNING = ("inactive", "failed")  # any other ActiveState (active, activating, ...) is live
+NOT_RUNNING = ("inactive", "failed")
 
 
 class Skip(Exception):
@@ -142,8 +136,6 @@ def summary_line(side: str, v: dict) -> str:
             f"SN {fmt('SN', v.get('SN'))}  watchdog {v.get('TIMEOUT')}  shaft {fmt('p_m', v.get('p_m'))} rad")
     return line + ("  *** " + "; ".join(warn) if warn else "  ok")
 
-
-# --- the coexistence section ------------------------------------
 
 def unit_status(unit: str) -> dict:
     """LoadState / ActiveState / UnitFileState of a systemd unit, or {"error": why}."""
@@ -255,7 +247,7 @@ def name_lines(sides) -> list:
             continue
         iface = dmcan.find_iface(side)
         if iface is None or iface == want:
-            continue  # unplugged is the per-side row's business
+            continue
         if iface in FOREIGN_NAMES:
             why = ("another service's name: its yam_gripper_server will auto-calibrate this "
                    "gripper — stop and disable it and remove its rule before powering the grippers")
@@ -277,7 +269,7 @@ def usbfs_lines(sides) -> list:
         iface = dongle_iface(side)
         node = dmcan.usb_node_of(iface) if iface else None
         if node is None:
-            continue  # unplugged is the per-side row's business
+            continue
         try:
             st = os.stat(node)
         except OSError as e:

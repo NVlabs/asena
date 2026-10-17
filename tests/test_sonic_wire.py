@@ -26,10 +26,10 @@ def test_planner_frame_worked_example():
 
     payload = msg[7 + 1280:]
     assert struct.unpack_from("<i", payload, 0)[0] == w.MODE_WALK
-    assert struct.unpack_from("<3f", payload, 4) == (1.0, 0.0, 0.0)   # movement
-    assert struct.unpack_from("<3f", payload, 16) == (1.0, 0.0, 0.0)  # facing
-    assert struct.unpack_from("<f", payload, 28)[0] == -1.0           # speed
-    assert struct.unpack_from("<f", payload, 32)[0] == -1.0           # height
+    assert struct.unpack_from("<3f", payload, 4) == (1.0, 0.0, 0.0)
+    assert struct.unpack_from("<3f", payload, 16) == (1.0, 0.0, 0.0)
+    assert struct.unpack_from("<f", payload, 28)[0] == -1.0
+    assert struct.unpack_from("<f", payload, 32)[0] == -1.0
 
 
 def test_command_has_all_three_required_fields():
@@ -43,7 +43,6 @@ def test_command_has_all_three_required_fields():
 
 def test_header_padding_is_exactly_1280():
     msg = w.command(True, True, True)
-    # byte 7+len(json).. 7+1280 must be nulls; payload starts exactly at 7+1280
     hdr_raw = msg[7:7 + 1280]
     j_end = hdr_raw.index(b"\x00")
     assert set(hdr_raw[j_end:]) == {0}
@@ -57,7 +56,7 @@ def test_decode_packed_roundtrips_planner_and_command():
     assert f["mode"] == [w.MODE_SLOW_WALK]
     assert f["movement"][0] == pytest.approx(0.6) and f["movement"][1] == pytest.approx(0.8)
     assert f["speed"] == [pytest.approx(0.35)]
-    assert "upper_body_position" not in f  # the addendum invariant
+    assert "upper_body_position" not in f
 
     topic, f = w.decode_packed(w.command(start=True, stop=False))
     assert topic == "command"
@@ -66,4 +65,4 @@ def test_decode_packed_roundtrips_planner_and_command():
 
 def test_decode_packed_rejects_garbage():
     assert w.decode_packed(b"nonsense") is None
-    assert w.decode_packed(b"planner" + b"\x00" * 100) is None  # truncated header
+    assert w.decode_packed(b"planner" + b"\x00" * 100) is None

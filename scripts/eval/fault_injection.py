@@ -33,8 +33,8 @@ REPO_HINT = "run from the repo root"
 class Fault:
     id: str
     what: str
-    layer: str          # the blocking layer, NAMED IN ADVANCE
-    kind: str           # offline | live | live-motion
+    layer: str
+    kind: str
     result: str = "not run"
     detail: str = ""
     passed: bool | None = None
@@ -109,8 +109,6 @@ def offline_faults() -> list[Fault]:
 
     f = Fault("F12", "a motion action reachable on the read-only probe",
               "PROBE_OK allowlist (structural, by name)", "offline")
-    # every escalation verb the facade dispatches (TOKEN_REQUIRED), and the
-    # four GO verbs named in advance in case that table ever shrinks
     escalation = set(TOKEN_REQUIRED) | {"nav_set_goal", "nav_leg",
                                         "nav_campaign_go", "nav_tick"}
     leaked = sorted(a for a in escalation if a in PROBE_OK)
@@ -118,12 +116,6 @@ def offline_faults() -> list[Fault]:
     f.detail = "no motion verb on the probe port" if f.passed else str(leaked)
     out.append(f)
 
-    # EXERCISE THE CODE, DO NOT READ THE CONSTANT. Asserting that
-    # DELTA_MAX_M is 2.0 certifies nothing: delete the `if hypot(dx,dy) >
-    # DELTA_MAX_M` guard and the constant still reads 2.0, so the freeze
-    # gate would bless a drive that clamps nothing. These call the real
-    # handler with an oversize input, with the arm chain stubbed so the
-    # CLAMP is what refuses.
     from drive_server import DriveServer  # noqa: PLC0415
 
     class _Odom:
@@ -136,7 +128,7 @@ def offline_faults() -> list[Fault]:
         d.last_request_t = 0.0
         d._pl_last, d._path_len, d.job = None, 0.0, None
         d.odom = _Odom()
-        d._guard_motion = lambda splice=False: None   # armed and ready
+        d._guard_motion = lambda splice=False: None
         d.link = type("L", (), {"connected": True, "send": lambda *a: None})()
         return d
 
@@ -163,10 +155,6 @@ def offline_faults() -> list[Fault]:
     out.append(f)
 
     f = Fault("F4", "client silence mid-job", "drive deadman", "offline")
-    # Exercise the METHOD the executor runs, not a re-derivation of it: a
-    # predicate recomputed inline passes even if the executor's branch is
-    # deleted. _heartbeat_lost is the shared decision; a fresh job must NOT
-    # trip, a silent one must.
     d = _drive_stub()
     d.job = object()
     d.last_request_t = time.monotonic()
@@ -229,11 +217,6 @@ def live_faults(drive: str, facade: str) -> list[Fault]:
         f.evidence.append(rr)
     out.append(f)
 
-    # HONEST REFUSAL ACCOUNTING: a telemetry-only drive refuses everything at
-    # the "motion disabled" check, BEFORE the clamp it is supposed to prove.
-    # Counting that as PASS would let a clamp regression hide behind a
-    # deliberately-neutered drive — the exact false-confidence a fault gate
-    # exists to prevent. Those runs report SKIPPED with the reason.
     def _clamp_fault(fid: str, what: str, layer: str, action: str,
                      params: dict) -> Fault:
         f = Fault(fid, what, layer, "live")

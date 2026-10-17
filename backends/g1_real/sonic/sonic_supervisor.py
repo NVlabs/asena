@@ -18,34 +18,17 @@ import subprocess
 import threading
 import time
 
-# Repo-canonical deploy dir (same binary, same path in sim and real).
-# backends/g1_real/sonic/ -> <ROOT>/backends/gear_sonic/GR00T-WholeBodyControl/
-# gear_sonic_deploy — identical relative path on the workstation and the robot
-# (g1_real_sync.sh mirrors the repo layout to the robot's ASENA_ROOT). Install
-# with scripts/install_gear_sonic.sh on each machine (builds for the host arch).
-# ASENA_SONIC_DEPLOY_DIR overrides it.
 _ROOT = os.path.abspath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 DEPLOY_DIR = os.environ.get(
     "ASENA_SONIC_DEPLOY_DIR",
     os.path.join(_ROOT, "backends", "gear_sonic",
                  "GR00T-WholeBodyControl", "gear_sonic_deploy"))
-#: the robot's DDS NIC; empty = the one on the robot's 192.168.123.x switch
-#: (sdk_path.resolve_iface), so no machine's NIC name is baked in here
 DDS_IFACE = os.environ.get("ASENA_SONIC_IFACE", "")
-# Runtime env deploy.sh's setup_env.sh would inject: the TensorRT 10.7 tarball's lib
-# (the cached.trt engines were serialized with it — the system libnvinfer aborts with
-# an engine-version mismatch), CUDA's lib dir (the REAL libcudla.so.1 with the cuDLA
-# symbols libnvinfer.so.10 needs — must come before the nvidia dir, whose
-# libcudla.so.1 is a symlink to libnvcudla.so that lacks them), then the Jetson
-# DLA/tegra library path. Nonexistent entries are ignored by the loader, so the
-# Jetson defaults are harmless on the x86 workstation (override TensorRT_ROOT there).
 TENSORRT_ROOT = os.environ.get("TensorRT_ROOT", "/home/unitree/TensorRT-10.7.0.23")
-_GS_BASE = os.path.dirname(os.path.dirname(DEPLOY_DIR))  # backends/gear_sonic
+_GS_BASE = os.path.dirname(os.path.dirname(DEPLOY_DIR))
 _EXTRA_LIB_PATHS = (f"{TENSORRT_ROOT}/lib:/usr/local/cuda-12.6/lib64:"
                     "/usr/lib/aarch64-linux-gnu/nvidia:"
-                    # workstation build from pip wheels (install_gear_sonic.sh);
-                    # nonexistent on the Jetson -> ignored by the loader
                     f"{_GS_BASE}/.tensorrt/lib:{_GS_BASE}/.cuda/lib:"
                     f"{os.path.dirname(DEPLOY_DIR)}/.onnxruntime/lib")
 
@@ -59,7 +42,7 @@ def _env() -> dict:
 
 def _dds_iface() -> str:
     """ASENA_SONIC_IFACE, else the NIC on the robot's switch (raises when there is none)."""
-    from sdk_path import resolve_iface  # noqa: PLC0415 — beside this file, like the drive's
+    from sdk_path import resolve_iface  # noqa: PLC0415
 
     return resolve_iface(DDS_IFACE)
 
@@ -75,26 +58,21 @@ def _cmd(zmq_port: int) -> list[str]:
         "--input-type", "zmq_manager", "--output-type", "all",
         "--zmq-host", "localhost", "--zmq-port", str(zmq_port),
     ]
-    # Loopback DDS = the sim2sim world by definition: the upstream MuJoCo bridge
-    # publishes lowstate with CRC=0 (deploy.sh sim passes this flag too). The
-    # binary otherwise rejects every packet ("CRC Error - Received: 0x0").
-    # Impossible to hit on the robot (its iface is the real NIC), so CRC
-    # checking stays ON there.
     if iface == "lo":
         cmd.append("--disable-crc-check")
     return cmd
 
 
 class SonicSupervisor:
-    INIT_DONE_MARKER = "init done"  # binary prints "Init Done" after TRT load
+    INIT_DONE_MARKER = "init done"
 
     def __init__(self, zmq_port: int = 5556) -> None:
         self.zmq_port = zmq_port
         self._proc: subprocess.Popen | None = None
         self._master_fd: int | None = None
         self._log: collections.deque[str] = collections.deque(maxlen=200)
-        self._n_lines = 0       # total lines ever drained (scan cursor for callers)
-        self._init_done = False  # latched: TRT deserialize finished, control loop up
+        self._n_lines = 0
+        self._init_done = False
         self._lock = threading.Lock()
 
     @property
@@ -190,7 +168,7 @@ class NullSupervisor:
     FileNotFoundError on the robot-only path."""
 
     loaded = False
-    init_done = True  # the emulator has no TRT load phase
+    init_done = True
 
     def tail(self, n: int) -> list[str]:
         return []

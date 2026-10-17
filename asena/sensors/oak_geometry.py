@@ -72,37 +72,17 @@ __all__ = [
     "up_in_torso",
 ]
 
-#: coefficient counts OpenCV accepts; shorter vectors are zero-padded to 14
 DIST_LENGTHS = (4, 5, 8, 12, 14)
 
-#: the interquartile range of a normal sample is 1.349 sigma. On one surface's window (normal
-#: noise, or a uniform ramp of depth) IQR / 1.349 equals 1.4826 x MAD; see depth_window for why
-#: the IQR is the one used
 IQR_TO_SIGMA = 1.349
 
-#: a depth window whose spread exceeds this straddles more than one surface (or one surface at a
-#: grazing angle): its median is not one point's depth
 MIXED_SPREAD_M = 0.015
 
-#: the inverse's per-pixel stop: far below any tolerance a caller passes, and above the ~1e-12 px
-#: floor of double precision at 1280 px
 _EPS_PX = 1e-9
 
-#: OpenCV fixed-point steps before Newton takes over (they bring the corners inside Newton's basin)
 _SEED_STEPS = 3
 
-#: samples t = 1/n.. 1 of the segment from the optical axis to an answer, for the fold test. On
-#: every lens the tests carry (the OAK's, the mild and strong prism sets, k1 = -1) a fold, once
-#: crossed, never closes again out to 89.7 degrees (720 directions, r to 200), so the answer's own
-#: Jacobian decides: n = 1 rejects what 4096 samples reject on the 4 px grid (measured). The interior samples are for a lens whose bad band closes again (k1 = -1 with k2 =
-#: 0.4: det < 0 for r in (0.707, 1) only): n of them see a band of normalised width w for every
-#: answer out to n * w, which at 64 is any band wider than 0.066 out to the corners' r = 4.2 (76.5
-#: degrees). The cost is n Jacobians per pixel: invertibility() on the 8 px grid went from 7 to 29
-#: ms for the OAK's lens (M-series Mac), once per calibration file
 _BRANCH_SAMPLES = 64
-
-
-# ---- the camera model -----------------------------------------------------------------------
 
 
 def pad_dist(dist) -> np.ndarray:
@@ -155,8 +135,8 @@ def _rtp_jacobian(x, y, k):
     rad = num / den
     drad = (
         (k1 + 2.0 * k2 * r2 + 3.0 * k3 * r4) * den - num * (k4 + 2.0 * k5 * r2 + 3.0 * k6 * r4)
-    ) / (den * den)  # d rad / d r2
-    dsx = s1 + 2.0 * s2 * r2  # d(s1 r2 + s2 r4) / d r2
+    ) / (den * den)
+    dsx = s1 + 2.0 * s2 * r2
     dsy = s3 + 2.0 * s4 * r2
     a11 = rad + 2.0 * x * x * drad + 2.0 * p1 * y + 6.0 * p2 * x + 2.0 * x * dsx
     a12 = 2.0 * x * y * drad + 2.0 * p1 * x + 2.0 * p2 * y + 2.0 * y * dsx
@@ -211,7 +191,7 @@ def _invert(uv, K, dist, max_iter: int = 30):
     k = pad_dist(dist)
     xt = (uv[:, 0] - K[0, 2]) / K[0, 0]
     yt = (uv[:, 1] - K[1, 2]) / K[1, 1]
-    if _tilted(k):  # undo the tilt first, as OpenCV does; the rest is solved before it
+    if _tilted(k):
         xt, yt = _homography(np.linalg.inv(tilt_matrix(k[12], k[13])), xt, yt)
     k1, k2, p1, p2, k3, k4, k5, k6, s1, s2, s3, s4 = k[:12]
     x, y = xt.copy(), yt.copy()
@@ -225,7 +205,7 @@ def _invert(uv, K, dist, max_iter: int = 30):
     resid = np.full(len(uv), np.inf)
     with np.errstate(all="ignore"):
         for i in range(max_iter):
-            if i < _SEED_STEPS:  # OpenCV's fixed point (cvUndistortPointsInternal)
+            if i < _SEED_STEPS:
                 r2 = x * x + y * y
                 icdist = (1.0 + ((k6 * r2 + k5) * r2 + k4) * r2) / (
                     1.0 + ((k3 * r2 + k2) * r2 + k1) * r2
@@ -233,14 +213,13 @@ def _invert(uv, K, dist, max_iter: int = 30):
                 dx = 2.0 * p1 * x * y + p2 * (r2 + 2.0 * x * x) + s1 * r2 + s2 * r2 * r2
                 dy = p1 * (r2 + 2.0 * y * y) + 2.0 * p2 * x * y + s3 * r2 + s4 * r2 * r2
                 xn, yn = (xt - dx) * icdist, (yt - dy) * icdist
-            else:  # Newton on the 2x2 Jacobian
+            else:
                 fx_, fy_ = _rtp(x, y, k)
                 ex, ey = fx_ - xt, fy_ - yt
                 a11, a12, a21, a22 = _rtp_jacobian(x, y, k)
                 det = a11 * a22 - a12 * a21
                 xn = x - (a22 * ex - a12 * ey) / det
                 yn = y - (a11 * ey - a21 * ex) / det
-            # a step that blew up keeps the last finite guess: the round trip then fails it
             ok = np.isfinite(xn) & np.isfinite(yn) & ~done
             x = np.where(ok, xn, x)
             y = np.where(ok, yn, y)
@@ -315,7 +294,7 @@ def local_jacobian(uv, K, dist) -> np.ndarray:
     x, y = xy[:, 0], xy[:, 1]
     a11, a12, a21, a22 = _rtp_jacobian(x, y, k)
     J = np.stack([np.stack([a11, a12], -1), np.stack([a21, a22], -1)], -2)
-    if _tilted(k):  # chain rule through the tilt homography (a/c, b/c)
+    if _tilted(k):
         T = tilt_matrix(k[12], k[13])
         xd, yd = _rtp(x, y, k)
         a = T[0, 0] * xd + T[0, 1] * yd + T[0, 2]
@@ -382,9 +361,6 @@ def to_depth_pixel(uv, K, dist, K_d, dist_d) -> np.ndarray:
     return project(pixel_ray(uv, K, dist), K_d, dist_d)[0]
 
 
-# ---- depth and planes -----------------------------------------------------------------------
-
-
 def _span(c: float, half: float) -> tuple[int, int]:
     """Inclusive integer pixel range whose centres lie within c +- half (at least c's pixel)."""
     lo, hi = math.ceil(c - half), math.floor(c + half)
@@ -428,7 +404,7 @@ def depth_window(
         cu, cv = (float(c) for c in np.asarray(center_d, dtype=np.float64).ravel()[:2])
         if not (math.isfinite(cu) and math.isfinite(cv)):
             return {**empty, "mixed": False, "window": None}
-        iu, iv = math.floor(cu + 0.5), math.floor(cv + 0.5)  # the pixel the point falls in
+        iu, iv = math.floor(cu + 0.5), math.floor(cv + 0.5)
         u0, u1, v0, v1 = iu - half, iu + half, iv - half, iv + half
     else:
         bu0, bv0, bu1, bv1 = (float(c) for c in np.asarray(box_d, dtype=np.float64).ravel()[:4])
@@ -536,7 +512,7 @@ def fit_plane(
         n = np.cross(P[i1] - P[i0], P[i2] - P[i0])
         norm = np.linalg.norm(n)
         if norm < 1e-12:
-            continue  # a repeated or collinear sample
+            continue
         n = n / norm
         if n @ u < 0:
             n = -n
@@ -577,15 +553,12 @@ def ray_plane(ray, n, d) -> dict | None:
     s = float(np.linalg.norm(nn))
     if not np.isfinite(s) or s < 1e-12:
         return None
-    # both halves by |n|: n alone normalised with d kept is another plane (n = (0, -2, 0),
-    # d = 1 met y = 1, not y = 0.5); a caller building (n, d) from `up` and a
-    # counter height must not have to know that
     nn, dd = nn / s, float(d) / s
     denom = float(nn @ r)
     if not np.isfinite(denom) or abs(denom) < 1e-12:
         return None
     t = -dd / denom
-    if not (np.isfinite(t) and t > 0):  # a NaN d fails `t <= 0` open
+    if not (np.isfinite(t) and t > 0):
         return None
     return {
         "t": t,
@@ -612,7 +585,6 @@ def box_on_plane(ray_bottom, ray_top, n, d, up) -> dict | None:
     if hit is None or u is None or rt.size != 3 or not np.isfinite(rt).all():
         return None
     base = hit["point"]
-    # closest points of s * rt and base + h * u: least squares in (s, h)
     A = np.column_stack([rt, -u])
     (s, h), *_ = np.linalg.lstsq(A, base, rcond=None)
     if not h > 0.0:
@@ -626,9 +598,6 @@ def box_on_plane(ray_bottom, ray_top, n, d, up) -> dict | None:
         "grazing_deg": hit["grazing_deg"],
         "top_miss_m": float(np.linalg.norm(s * rt - top)),
     }
-
-
-# ---- uncertainty ----------------------------------------------------------------------------
 
 
 def _skew(v) -> np.ndarray:

@@ -1,18 +1,4 @@
 #!/bin/bash
-# The Thor's wifi keeper: the Realtek rtl8852ce association times out
-# now and then, NetworkManager gives up after its default four retries, and with the wifi go the
-# robot's wireless paths (the model route, the deck). Three things, once, as root:
-#   1. the profile retries forever (connection.autoconnect-retries 0 = infinite);
-#   2. a polkit rule letting the robot's own user (unitree) control NetworkManager without a
-#      password, so `nmcli con up` works from a plain ssh session and from cron — the jailed
-#      agent users are not unitree and keep their per-UID firewall;
-#   3. a one-minute cron line (unitree's crontab) that brings the profile up whenever the device is
-#      not connected: backends/g1_real/scripts/wifi_keeper.sh — and, when the adapter has stopped
-#      seeing any network for three runs (the rtl8852ce wedge), reloads the driver through
-#   4. a sudoers line for exactly those two modprobe commands (/etc/sudoers.d/asena-wifi).
-# Install:  sudo PROFILE=<NetworkManager connection> bash backends/g1_real/scripts/wifi_keeper_install.sh
-# Remove:   sudo bash backends/g1_real/scripts/wifi_keeper_install.sh --remove
-# (sudo drops exported variables: give PROFILE on the sudo command line; it has no default)
 set -euo pipefail
 PROFILE="${PROFILE:-${ASENA_WIFI_PROFILE:-}}"
 USER_NAME="${USER_NAME:-unitree}"

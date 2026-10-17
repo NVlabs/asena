@@ -135,6 +135,9 @@ state observe pano head_look point_to_3d goto walk nudge upper_body gripper
 grasp_look grasp_plan grasp_post halt say listen escalate
 ```
 
+Most of them are primitives. `observe`, `goto` and the three grasp tools are pre-built skills:
+compositions that the platform ships over the primitives, the route planner and the robot model.
+
 The nine `twin_*` tools join them if the unit carries the twin flags (toolset `raw+twin`, 26 tools).
 The head, gripper and grasp tools are in the list only where their wires exist in the configuration.
 They refuse while their units are down. `asena/device/server.py` (`build_toolbox`, `tool_names`)

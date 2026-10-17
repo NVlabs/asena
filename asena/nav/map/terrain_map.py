@@ -93,9 +93,6 @@ def band_overlaps_cone(rho_cells: np.ndarray, z_lo, z_hi, res_m: float,
     the cell is correctly retained.
     """
     if fov_min_deg >= fov_max_deg:
-        # A calibrated cone is the common intersection over all bearings.
-        # Large tilt can leave no intersection: a tall obstacle spanning both
-        # inverted bounds must not accidentally count as visible.
         return np.zeros(np.broadcast_shapes(np.shape(rho_cells), np.shape(z_lo), np.shape(z_hi)),
                         dtype=bool)
     lo, hi = visible_height_band(rho_cells, res_m, sensor_h_m,
@@ -155,7 +152,6 @@ def visible_mask(
     b = np.clip(((bearing + np.pi) / (2 * np.pi) * n_bearings).astype(np.int64),
                 0, n_bearings - 1)
 
-    # Nearest blocked range per bearing bin; +inf where the bin is clear.
     shadow = np.full(n_bearings, np.inf)
     if blocked.any():
         np.minimum.at(shadow, b[blocked], rng[blocked])
@@ -206,44 +202,14 @@ class LocalTerrainMap:
         self.sensor_range = float(sensor_range_m)
         self.ground_radius = int(ground_radius_cells)
         self.self_radius = float(self_radius_m)
-        # Set when the caller's z is ALREADY height above the floor — which is
-        # what asena.nav.lidar_obstacles.obstacle_cloud produces, having levelled
-        # and floor-referenced the sweep with the measured extrinsic. Reusing
-        # that path beats re-levelling here: it is the same code the safety
-        # checker runs, so the map and the checker cannot disagree about which
-        # way is down. The cost is that per-cell ground estimation is bypassed,
-        # so a ramp reads as an obstacle — acceptable while the floor is flat,
-        # and the reason this is opt-in rather than the default.
         self.assume_ground_z = (None if assume_ground_z is None
                                 else float(assume_ground_z))
-        # Height of the SENSOR above whatever datum the input z uses — which
-        # differs by mode, and getting it wrong silently pushes every cell
-        # outside the vertical cone:
-        #   assume_ground_z set  -> z is floor-referenced, pass the measured
-        #                           mount height (1.2412 m on this robot)
-        #   assume_ground_z None -> z is sensor-referenced, so this is 0.0
-        # Hence the default of 0.0 rather than the measured value: the raw mode
-        # is the one where a caller is least likely to think about it.
         self.sensor_height = float(sensor_height_m)
         self.fov_min_deg = float(fov_min_deg)
         self.fov_max_deg = float(fov_max_deg)
-        # Optional raw-FLU sensor +z axis in the MAP frame. Calibrated callers
-        # update it with pose yaw/body attitude before each sweep. It enables
-        # the actual directional Mid360 cone rather than an all-bearing
-        # intersection that discards useful returns ahead of a tilted neck.
         self.sensor_up_world = (None if sensor_up_world is None
                                 else np.asarray(sensor_up_world, dtype=np.float64).copy())
-        # The shortest obstacle this map can ever be ASKED about. The facade
-        # band-filters its cloud at band_lo (0.30 m), so anything shorter was
-        # never in this map's ontology — which matters for observability: the
-        # worst-case band obstacle hugs this floor, and the cone can see it
-        # from (sensor_height - min_obstacle) / tan(|fov_min|) outward. With
-        # the default 0.0 the observability test stays maximally conservative.
         self.min_obstacle = float(min_obstacle_m)
-        # Calibration can narrow the observable cone and expand its blind
-        # disk. That does not make the robot's physical footprint larger.
-        # Callers with a measured footprint set this independently; None
-        # retains the legacy blind-radius policy for uncalibrated maps.
         self.stood_radius_m = None if stood_radius_m is None else float(stood_radius_m)
         if self.stood_radius_m is not None and (
             not math.isfinite(self.stood_radius_m) or self.stood_radius_m < 0.0
@@ -255,29 +221,13 @@ class LocalTerrainMap:
         self.max_z = np.full(z, np.nan, np.float32)
         self.hits = np.zeros(z, np.uint16)
         self.last_seen = np.full(z, -np.inf, np.float64)
-        # Returns at OBSTACLE height, tracked separately from returns in
-        # general. Counting every return conflates "I have looked at this cell
-        # a lot" with "there is something here": a single stray return in a
-        # cell with 6 floor returns passes any min_hits test built on `hits`.
         self.high_hits = np.zeros(z, np.uint16)
         self.last_high = np.full(z, -np.inf, np.float64)
-        # UNDERSIDE of the obstacle: the LOWEST return above step height. The
-        # column top (max_z) cannot tell a ceiling from a wall — both are just
-        # "something high" — so culling overheads by the top classified any
-        # obstacle TALLER than max_obstacle as not-an-obstacle. See blocked_mask.
         self.low_z = np.full(z, np.inf, np.float32)
-        # Cells the ROBOT'S OWN FOOTPRINT has audited. Inside the sensor's
-        # geometric blind disk nothing can ever be looked at, standing or
-        # walking — there the robot is the only sensor there is, and standing
-        # on a spot is direct traversability evidence. Stamped every update;
-        # obstacle returns always win (see state_grid).
         self.stood = np.zeros(z, bool)
-        # World cell coords of array index (0, 0). The ring buffer's phase.
         self._origin = np.zeros(2, np.int64)
         self._placed = False
 
-    # -- ring buffer -------------------------------------------------------- #
-        #: Rendered grids for this sensor frame, cleared by update().
         self._occ_cache: dict = {}
 
     def clear(self, keep_near: tuple | None = None) -> None:
@@ -350,8 +300,6 @@ class LocalTerrainMap:
         n^2. Cells that leave the window are cleared as they are re-entered from
         the far side, so stale data can never masquerade as fresh.
         """
-        # round, not floor: 0.3 / 0.1 is 2.9999999999999996, and a window that
-        # scrolls a cell late puts the robot off-centre for no reason.
         want = np.round(pose_xy / self.res).astype(np.int64) - self.n // 2
         if not self._placed:
             self._origin = want
@@ -361,7 +309,7 @@ class LocalTerrainMap:
         d = want - self._origin
         if not d.any():
             return (0, 0)
-        if np.abs(d).max() >= self.n:  # teleport: nothing survives
+        if np.abs(d).max() >= self.n:
             self._reset_cells(slice(None), slice(None))
             self._origin = want
             return (int(d[0]), int(d[1]))
@@ -370,11 +318,7 @@ class LocalTerrainMap:
             step = int(d[axis])
             if step == 0:
                 continue
-            # Rows/cols about to be reused sit at the OLD indices of the cells
-            # scrolling out — which, modulo n, are where the new ones land.
             base = int(self._origin[axis])
-            # World cells leaving the window; their indices are reused by the
-            # cells entering on the far side, so they must be cleared now.
             if step > 0:
                 out = np.mod(np.arange(base, base + step), self.n)
             else:
@@ -384,13 +328,8 @@ class LocalTerrainMap:
             self._origin[axis] = base + step
         return (int(d[0]), int(d[1]))
 
-    # -- update ------------------------------------------------------------- #
     def update(self, cloud, pose: tuple[float, float, float], t: float) -> TerrainStats:
         """Fold one levelled BODY-frame sweep in at world pose (x, y, yaw)."""
-        # Any rendered grid is now stale. Dropping the whole cache is right
-        # rather than clever: the sweep can change any cell, and a grid that
-        # disagrees with the map it came from is the exact failure this cache
-        # exists near.
         self._occ_cache.clear()
         pts = cloud.require(frames.BODY) if hasattr(cloud, "require") else np.asarray(cloud)
         pts = np.asarray(pts, dtype=np.float64)
@@ -401,16 +340,6 @@ class LocalTerrainMap:
         pose_xy = np.array([x, y])
         scrolled = self._scroll_to(pose_xy)
 
-        # Cull the robot's own body BEFORE anything else. Measured on this G1:
-        # a dense cluster at 0.05-0.20 m (the sensor mount) plus returns out to
-        # ~0.65 m from the torso and arms. Left in, they mark the robot's own
-        # cell as an obstacle, clearance at the robot reads 0.00 m, and every
-        # plan is blocked from the first tick — a total stop, not a near miss.
-        #
-        # 0.5 m is the inherited default and is KNOWN LOW: it does not cover the
-        # 0.6-0.65 m arm returns. Raise it to ~0.70 m once a clear-space capture
-        # confirms where the body ends (docs/G1_PERCEPTION_RUNBOOK.md §5), and
-        # raise it BEFORE agent_radius grows.
         if self.self_radius > 0:
             rho = np.hypot(pts[:, 0], pts[:, 1])
             pts = pts[rho > self.self_radius]
@@ -431,48 +360,22 @@ class LocalTerrainMap:
         if n_in:
             ci, cj = self._wrap(cell[inside])
             z = wz[inside].astype(np.float32)
-            # minimum for ground, maximum for the tallest thing standing on it.
-            # A mean would let one high return and one floor return average into
-            # a knee-height obstacle that is neither.
             np.fmin.at(self.ground_z, (ci, cj), z)
             np.fmax.at(self.max_z, (ci, cj), z)
             np.add.at(self.hits, (ci, cj), 1)
             self.last_seen[ci, cj] = t
-            # Floor level for THIS sweep, from the sweep itself rather than
-            # from a stored calibration — so a slope, a ramp, or a drifting
-            # mount degrades the estimate smoothly instead of stepping.
             floor_z = (self.assume_ground_z if self.assume_ground_z is not None
                        else (float(np.percentile(z, 5)) if z.size else 0.0))
             high = z > floor_z + self.step_height
             if high.any():
                 np.add.at(self.high_hits, (ci[high], cj[high]), 1)
                 self.last_high[ci[high], cj[high]] = t
-                # Lowest obstacle return, for the ceiling-vs-wall test.
                 np.fmin.at(self.low_z, (ci[high], cj[high]), z[high])
 
-        # "I looked here" is not the same as "something was here". Without
-        # this, a cell is only ever marked observed by a return LANDING in it,
-        # so an input that carries obstacles but no floor (which is exactly
-        # what lidar_obstacles.obstacle_cloud produces) gives the map no
-        # free-space evidence at all: nothing can contradict a cell, decay can
-        # never fire, and the map becomes a pure accumulator. Measured on the
-        # real bag before this existed: a STATIC scene grew from 429 to 1103
-        # blocked cells over 12 s and never shed one.
-        #
-        # Ray-casting supplies the missing half. Every cell with line of sight,
-        # in range, has been looked at this tick whether or not it returned.
         di, dj = self._offsets(pose_xy)
         looked = self._observable(di, dj)
         self.last_seen[looked] = t
 
-        # THE BLIND DISK IS THE ROBOT'S TO AUDIT. An inverted Mid-360's lower
-        # cone edge reaches the top of the shortest representable obstacle
-        # (min_obstacle) only beyond rho_blind, so cells inside that radius can
-        # NEVER earn `looked` — not by waiting, not by turning. Treating them
-        # as unknown made every path check fail at the robot's own feet the
-        # moment the grid stopped inventing free space (see to_occupancy).
-        # The robot standing there is the evidence. Capped: a sensor that
-        # cannot see the ground at all must not claim the whole window.
         drop = math.tan(math.radians(-self.fov_min_deg)) if self.fov_min_deg < 0 else 0.0
         rho_blind = ((self.sensor_height - self.min_obstacle) / drop
                      if drop > 1e-6 else 0.0)
@@ -506,15 +409,6 @@ class LocalTerrainMap:
         if self.decay_after_s <= 0:
             return 0
         cutoff = t - self.decay_after_s
-        # The cell must be one we are CURRENTLY looking at (last_seen fresh)
-        # whose obstacle evidence has gone quiet (last_high old). Testing
-        # last_seen alone never fires on a departed obstacle: the floor behind
-        # it keeps refreshing the cell, while np.fmax holds max_z at the height
-        # of something that left. That is the bug this ordering exists to fix.
-        # `high_hits > 0` is the precondition, not a detail: a cell that has
-        # only ever seen floor has last_high = -inf, which reads as "obstacle
-        # evidence went quiet" and wipes the entire floor on the first update.
-        # Only a cell that once held an obstacle has anything to forget.
         stale = ((self.high_hits > 0) & (self.last_seen >= cutoff)
                  & (self.last_high < cutoff))
         if not stale.any():
@@ -524,9 +418,6 @@ class LocalTerrainMap:
         drop = stale & self._observable(di, dj)
         if not drop.any():
             return 0
-        # Forget the OBSTACLE, not the cell. The ground estimate came from
-        # returns that are still valid, and throwing it away would make the
-        # cell UNKNOWN — turning "a person walked away" into a hole in the map.
         self.max_z[drop] = self.ground_z[drop]
         self.high_hits[drop] = 0
         self.last_high[drop] = -np.inf
@@ -545,20 +436,9 @@ class LocalTerrainMap:
         """
         rho = np.hypot(di, dj)
         in_range = rho <= self.sensor_range / self.res
-        # The obstacle's height BAND, not just its top — see
-        # band_overlaps_cone. Ground where nothing is known.
         ground = self.local_ground()
         base = np.where(np.isfinite(ground), ground,
                         np.float32(self.assume_ground_z or 0.0))
-        # For an EMPTY cell the question is not "could I see a zero-height
-        # thing at the ground" — nothing of zero height is an obstacle to this
-        # map. It is "could the SHORTEST obstacle this map can represent have
-        # been seen": one hugging its ontology floor, occupying
-        # [base, base + min_obstacle]. With min_obstacle = 0 (the default)
-        # this is exactly the old maximally-conservative test; with the
-        # facade's band floor (0.30 m) the observability horizon moves from
-        # 0.95 m in to 0.72 m — meeting the robot-audited `stood` disk, which
-        # is derived from the same geometry, with no unknown annulus between.
         top = np.where(np.isfinite(self.max_z), self.max_z,
                        base + np.float32(self.min_obstacle))
         if self.sensor_up_world is None:
@@ -586,7 +466,6 @@ class LocalTerrainMap:
         robot = pose_xy / self.res
         return (cells[..., 0] - robot[0], cells[..., 1] - robot[1])
 
-    # -- readout ------------------------------------------------------------ #
     def local_ground(self) -> np.ndarray:
         """Ground reference per cell: the lowest return in a small neighbourhood.
 
@@ -735,62 +614,19 @@ class LocalTerrainMap:
         res = self.res if res is None else float(res)
         x, y, yaw = float(pose[0]), float(pose[1]), float(pose[2])
 
-        # CACHED PER SENSOR FRAME, which is the whole point of the change.
-        #
-        # SCAN-Planner's collision check runs at 20 Hz and is a sequence of
-        # LOOKUPS against a map its mapping thread maintains; ours REBUILT the
-        # grid — and the distance field check_path needs — inside every guard
-        # tick. Measured on the Thor: a guarding tick cost ~76 ms against ~20 ms
-        # idle, so asking the loop for 50 Hz delivered 13.2. The rate was never
-        # the difference between us and them; the work per tick was.
-        #
-        # Nothing in the map changes between sweeps, so a grid rendered at the
-        # same (pose, half, res) is byte-identical until the next update(). The
-        # guard preview and the in-flight guard both render at the chunk's
-        # `render_pose`, so they share an entry — and with OccupancyGrid.dist
-        # lazy, they share the EDT too: one per sensor frame instead of one per
-        # tick per caller.
         key = (round(x, 4), round(y, 4), round(yaw, 5), half, res)
         hit = self._occ_cache.get(key)
         if hit is not None:
             return hit
 
-        # RESAMPLE THE MAP'S OWN VERDICT. DO NOT RE-DERIVE IT.
-        #
-        # This used to collect one point per blocked cell and hand them to
-        # build_occupancy, which re-derives free space with a polar carve over
-        # 720 bearing bins. That carve is sound for a 10 Hz sweep (~9700 points,
-        # ~13 per bin), where an empty bin really does mean "the beam came back
-        # with nothing". A remembered map offers tens of synthetic returns, so
-        # nearly every bin is empty, and an empty bin has horizon inf — which
-        # declares the whole bearing clear to the window edge.
-        #
-        # Measured on a 3.5 m window against a pillar at 1.5 m: 64% of the cells
-        # the map calls UNKNOWN came back FREE, including the shadow directly
-        # behind the pillar that the sensor cannot see. check_path's
-        # `unknown_is_blocked` was therefore close to inert on the memory path —
-        # the path the guard PREFERS whenever the map is fresh.
-        #
-        # Worse, the round trip lost obstacles. The map's cells are `self.res`
-        # (0.1 m) and the render is `res` (0.05 m), so one point per blocked
-        # cell filled a quarter of that cell's footprint and the carve marked
-        # the rest FREE: 108 of 144 OCCUPIED cells vanished, and the pillar's
-        # own centre read FREE.
-        #
-        # The map already holds exactly the tri-state the grid wants, at cell
-        # granularity, with visibility already accounted for. Rotate and
-        # resample it; do not launder it through a sensor model it cannot feed.
         n_out = max(2, int(round(2 * half / res)))
         ax = (np.arange(n_out) + 0.5) * res - half
-        bx, by = np.meshgrid(ax, ax, indexing="ij")   # body metres, i=x, j=y
+        bx, by = np.meshgrid(ax, ax, indexing="ij")
         c, s_ = np.cos(yaw), np.sin(yaw)
-        wx = x + c * bx - s_ * by                     # body -> world
+        wx = x + c * bx - s_ * by
         wy = y + s_ * bx + c * by
         ci = np.floor(wx / self.res).astype(np.int64)
         cj = np.floor(wy / self.res).astype(np.int64)
-        # The ring buffer holds world cells [_origin, _origin + n) per axis;
-        # anything else aliases onto an occupant of that range, so it is not
-        # "the map says free", it is "the map does not reach" — UNKNOWN.
         oi, oj = int(self._origin[0]), int(self._origin[1])
         di, dj = ci - oi, cj - oj
         inside = (di >= 0) & (di < self.n) & (dj >= 0) & (dj < self.n)
@@ -798,10 +634,6 @@ class LocalTerrainMap:
         state[inside] = self.state_grid()[np.mod(ci[inside], self.n),
                                           np.mod(cj[inside], self.n)]
 
-        # Nearest-neighbour replicates when res <= self.res, which is the live
-        # configuration (0.05 into 0.1). Guard the other direction anyway: a
-        # coarser render would sample past thin obstacles, and an obstacle lost
-        # to aliasing is exactly the failure this function just stopped having.
         if res > self.res:
             bi, bj = np.nonzero(self.blocked_mask())
             if len(bi):
@@ -816,17 +648,11 @@ class LocalTerrainMap:
                 ok = (oi >= 0) & (oi < n_out) & (oj >= 0) & (oj < n_out)
                 state[oi[ok], oj[ok]] = OCCUPIED
 
-        # Match build_occupancy: the square window's corners fall outside the
-        # circular range the sensor could ever have covered.
         state[np.hypot(bx, by) > half] = UNKNOWN
 
         return self._cache_occ(key, OccupancyGrid(state=state, res=res,
                                                   half=half))
 
-    #: Distinct (pose, half, res) grids kept per sensor frame. Small on purpose:
-    #: in practice there are two live callers — the publisher at the current
-    #: pose and the guard at the chunk's render pose — and an unbounded cache
-    #: keyed on a float pose would grow without limit while the robot walks.
     _OCC_CACHE_MAX = 4
 
     def _cache_occ(self, key, grid):

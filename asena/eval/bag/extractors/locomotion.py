@@ -14,13 +14,13 @@ class LocomotionExtractor(Extractor):
     topics = {"/drive/state", "/nav/proposal"}
 
     def __init__(self) -> None:
-        self._last_job_key = None      # consecutive dedup: the drive
-        self.job_order: list = []      # LATCHES last_result between jobs
-        self.trk_last = None           # (t, x, y)
+        self._last_job_key = None
+        self.job_order: list = []
+        self.trk_last = None
         self.dist = 0.0
         self.samples = 0
         self.moving = 0
-        self.prop: dict = {}           # proposal t -> {state: first_t}
+        self.prop: dict = {}
         self.stop_gaps: list = []
         self._last_active_end = None
 
@@ -31,7 +31,7 @@ class LocomotionExtractor(Extractor):
             if self.trk_last is not None:
                 step = math.hypot(pos[0] - self.trk_last[1],
                                   pos[1] - self.trk_last[2])
-                if step < 1.0:          # a jump is a glitch, not a walk
+                if step < 1.0:
                     self.dist += step
             self.trk_last = (t, float(pos[0]), float(pos[1]))
             active = bool(msg.get("job_active"))

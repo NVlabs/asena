@@ -13,8 +13,8 @@ resizing, so the one resample between the camera's pixels and the agent's pictur
 Pixel centres sit at integers on both sides (OpenCV's convention, and oak_geometry's): display pixel
 x shows full-frame u = u0 + (x + 0.5) / s - 0.5, which is PIL's resize(box=) exactly. A grey dot
 read off the attached picture, _attach's JPEG q80 included, maps back to its camera pixel within
-0.02-0.11 px over the whole frame, zoom 2, zoom 3 and a corner window (measured by
-tests/device/test_head_look.py; the naive u = u0 + x / s is 0.29-0.47 px off there).
+0.02-0.11 px over the whole frame, zoom 2, zoom 3 and a corner window (the naive
+u = u0 + x / s is 0.29-0.47 px off there).
 
 THE RULERS are labelled in full-frame pixels, the numbers point_to_3d takes, at a 1-2-5 step whose
 lines fall at least RULER_GAP_PX display pixels apart. Small crosses mark where the ruler lines
@@ -87,37 +87,18 @@ __all__ = [
     "window",
 ]
 
-#: the head OAK's frame: CAM_A, raw, at its native size — the image the calibration is solved in
 FRAME_W, FRAME_H = 1280, 800
-#: the picture the agent gets. 768 is Toolbox.ATTACH_MAX_W: a wider picture would be resized
-#: there, a second resample the rulers know nothing about
 DISPLAY_W, DISPLAY_H = 768, 480
-#: a frame older than this by its CAPTURE time is stale, however recently it arrived (the time a
-#: frame was received says nothing about when the camera saw it)
 OAK_STALE_S = 2.0
-#: how many looks stay pinned, and for how long
 PIN_MAX = 8
 PIN_TTL_S = 600.0
-#: body_moved's limits. The head rides the torso, and the torso turns with the waist: 0.01 rad of
-#: waist pitch moves the grip about 4 mm. The rotation is the pelvis IMU's whole angle, heading
-#: included: a turn in place barely moves the odometry, yet the camera then faces elsewhere.
-#: (Open, not measured: the IMU's heading may drift past 1 degree over a 10 min pin; a refusal
-#: then costs only a new look.)
 MOVED_TILT_DEG = 1.0
 MOVED_ODOM_M = 0.01
 MOVED_WAIST_RAD = 0.01
-#: point_to_3d's pointing error, 1-sigma, in full-frame pixels
 POINT_SIGMA_PX = 1.0
-#: the zoom a window may take, in display pixels per full-frame pixel. The whole frame shows at
-#: 0.6, so zoom 1 is already a close-up: 768x480 camera pixels, one for one
 ZOOM_MIN, ZOOM_MAX = 1.0, 3.0
-#: the rulers' smallest gap between two labelled lines, in display pixels
 RULER_GAP_PX = 56
-#: the body wire's waist joints: q[12:15] = waist yaw, roll, pitch (upper_body.BODY_JOINTS_29)
 WAIST_Q = slice(12, 15)
-
-
-# ---- the window -----------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -196,7 +177,6 @@ def window(center=None, zoom: float = 2.0, w: int = FRAME_W, h: int = FRAME_H) -
     floor = max(ZOOM_MIN, DISPLAY_W / w, DISPLAY_H / h)
     s = max(floor, min(z, ZOOM_MAX))
     ww, hh = DISPLAY_W / s, DISPLAY_H / s
-    # the edge a centred window starts at, rounded to a whole pixel, then kept inside the frame
     u0 = min(max(float(round(c[0] + 0.5 - ww / 2.0)), 0.0), w - ww)
     v0 = min(max(float(round(c[1] + 0.5 - hh / 2.0)), 0.0), h - hh)
     return Window(u0, v0, ww, hh, s)
@@ -217,25 +197,19 @@ def ruler_step(s: float, min_gap_px: float = RULER_GAP_PX) -> int:
         mag *= 10
 
 
-# ---- the picture ----------------------------------------------------------------------------
-
-#: the rulers' colour, and the dark halo every line and letter gets, so both read on any scene
 RULER = (255, 225, 40)
 HALO = (0, 0, 0)
-#: a mark's colour when it names none (amber)
 MARK = (255, 190, 40)
-_TICK = 8  # ruler tick length at the picture's edge, display px
-_CROSS = 4  # arm of the crosses where the ruler lines meet
-_RING = 7  # a point mark's ring radius; the ring and its arms leave the point's own pixels bare
+_TICK = 8
+_CROSS = 4
+_RING = 7
 _ARM = (10, 16)
 _FONTS: dict[int, object] = {}
-#: the bold faces tried, in order; PIL's default face when the computer has none of them
 _FONT_PATHS = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
     "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
 )
-#: the size the base face is loaded at; every other size is a font_variant of it
 _FONT_BASE_PX = 28
 _FONT_BASE = None
 
@@ -265,7 +239,7 @@ def _font(px: int):
         base = _base_font()
         try:
             f = base.font_variant(size=px)
-        except Exception:  # noqa: BLE001 — a bitmap face has one size
+        except Exception:  # noqa: BLE001
             f = base
         _FONTS[px] = f
     return f
@@ -310,9 +284,8 @@ def _draw_rulers(draw, win: Window) -> None:
     for v, y in ys:
         _line(draw, [(0, y), (_TICK, y)], RULER)
         _line(draw, [(W - 1 - _TICK, y), (W - 1, y)], RULER)
-        if y < _TICK + row_h + 8:  # the u labels' row owns the top-left corner
+        if y < _TICK + row_h + 8:
             continue
-        # hung just under its tick: level with it, the tick reads as a minus sign ("-100")
         _text(draw, (2, min(y + 3, H - 2 - row_h)), str(v), RULER, px)
 
 
@@ -377,7 +350,7 @@ def _draw_marks(draw, win: Window, marks) -> None:
                 at = (x + a0, y - a1 - 8)
         except (KeyError, TypeError, ValueError):
             continue
-        if label:  # kept inside the picture: a box at the top edge would put it above
+        if label:
             tw, th = _text_size(draw, label, px)
             x = min(max(at[0], 1.0), DISPLAY_W - 1 - tw)
             y = min(max(at[1], _TICK + th + 4), DISPLAY_H - 1 - th)
@@ -420,11 +393,8 @@ def render(jpeg: bytes, win: Window, marks=(), title: str = "") -> bytes:
     if title:
         _draw_title(draw, title)
     buf = io.BytesIO()
-    pic.save(buf, "PNG", compress_level=1)  # _attach re-encodes it: spend no time on zlib
+    pic.save(buf, "PNG", compress_level=1)
     return buf.getvalue()
-
-
-# ---- frames and pins ------------------------------------------------------------------------
 
 
 def capture_time(meta) -> float | None:
@@ -462,9 +432,6 @@ class Pin:
     depth: tuple | None
     body: dict | None
     t_pin: float
-    #: side -> the gripper service's telemetry nearest the capture time (its meta dict), for the
-    #: jaws as the frame shows them. A later reading is not this frame's: a close after the
-    #: capture would draw the pinned frame's jaws shut
     grippers: dict | None = None
 
     @property
@@ -597,9 +564,6 @@ class PinStore:
             self._expire(now)
             runs = self._runs(n, held)
             if run is None:
-                # the number alone: refused while it names frames of two runs. With (old run, 12)
-                # and (new run, 12) both pinned, the new run's frame would give point_to_3d a
-                # 650 mm depth where the pixels came off the old one's 450
                 if len(runs) > 1:
                     return None, "ambiguous", len(runs)
                 run = current
@@ -686,9 +650,6 @@ class PinStore:
         return pin, why
 
 
-# ---- has the body moved since a frame? ------------------------------------------------------
-
-
 def _waist(sample) -> np.ndarray | None:
     q = sample.get("q")
     if not isinstance(q, list | tuple) or len(q) != 29:
@@ -744,7 +705,7 @@ def body_moved(then, now) -> str | None:
     try:
         Ra = og.quat_wxyz_to_R(then.get("quat_wxyz"))
         Rb = og.quat_wxyz_to_R(now.get("quat_wxyz"))
-    except (TypeError, ValueError):  # a dict or None raises TypeError, zeros ValueError
+    except (TypeError, ValueError):
         return (
             "the body sample carries no IMU orientation yet, so whether the body turned since the "
             "frame is unknown; wait a moment and look again"
@@ -755,7 +716,6 @@ def body_moved(then, now) -> str | None:
             "the body sample carries no joint positions, so whether the waist moved since the "
             "frame is unknown; look again"
         )
-    # two decimals: at one, a 1.04 degree turn prints as "1.0° (limit 1°)"
     moved = []
     turn = _turn_deg(Ra, Rb)
     if not turn <= MOVED_TILT_DEG:
@@ -800,9 +760,6 @@ def odometry_not_compared(then, now) -> str:
     )
 
 
-# ---- the calibration for a frame ------------------------------------------------------------
-
-
 def load_calib_for(meta, path) -> tuple[hoc.HeadCalib | None, str]:
     """(the installed calibration, "") when it loads and was solved in the image this oak_rgb
     frame is (head_oak_calib.calib_matches, frame_geometry included), else (None, the reason,
@@ -817,20 +774,11 @@ def load_calib_for(meta, path) -> tuple[hoc.HeadCalib | None, str]:
     return (None, why) if why else (calib, "")
 
 
-# ---- the gripper, drawn through the calibration ----------------------------------------------
-
-#: what head_look(gripper=) draws: the gripper as the frame shows it ("now"), where the arm proposal
-#: waiting on the person's card ends ("proposal"), or at a pose the agent passes ("pose")
 GRIPPER_MODES = ("now", "proposal", "pose")
 GRIPPER_SIDES = ("right", "left")
-#: how far the drawn axis runs past the finger ends: the line the gripper advances along
 APPROACH_M = 0.08
-#: points along the drawn axis. A straight edge bows in this lens (the idle grip is 41° off its
-#: axis), so every line is drawn through several projected points, never two
 AXIS_POINTS = 6
-#: below this the torso turn between the frame and the drawn pose is not worth a word
 WAIST_NOTE_DEG = 0.1
-#: the colours: the jaws as wide as the gripper reports (or fully open), fully closed, the axis
 GRIP_OPEN = (255, 80, 200)
 GRIP_CLOSED = (170, 120, 255)
 GRIP_AXIS = (255, 170, 235)
@@ -898,10 +846,10 @@ def gripper_marks(q_pose17, q_cam17, side, calib, width_m=None, model_xml=None) 
     h = ub._hand_frames(mc, qp, frame="body", raw=True).get(side)
     if h is None:
         raise ValueError(f"the robot model has no {side} wrist")
-    _, R_pose = ub._express(mc, "torso")  # _hand_frames left mc standing at q_pose
+    _, R_pose = ub._express(mc, "torso")
     ub._set_upper(mc, qc)
     o_cam, R_cam = ub._express(mc, "torso")
-    pos = o_cam - np.array([0.0, 0.0, mc["z0"]])  # torso_link's origin in the body frame
+    pos = o_cam - np.array([0.0, 0.0, mc["z0"]])
     wrist = R_cam.T @ (h["pos"] - pos)
     f, j = R_cam.T @ h["fingers"], R_cam.T @ h["jaw"]
 

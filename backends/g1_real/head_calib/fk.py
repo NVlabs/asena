@@ -20,20 +20,10 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[3]
 DEFAULT_URDF = REPO / "backends/g1_mujoco/assets/robots/g1/g1.urdf"
-# The URDF is gitignored and never synced to the Thor; this vendored extract of
-# the arm chains + d435_joint (python fk.py --export-chain) stands in for it.
 VENDORED_CHAIN = Path(__file__).resolve().parent / "g1_arm_chain.json"
 ARM_JOINTS = ["shoulder_pitch", "shoulder_roll", "shoulder_yaw", "elbow",
               "wrist_roll", "wrist_pitch", "wrist_yaw"]
 
-# The YAM gripper's points, from the ONE spec the solver, the validator and the
-# renders use: grip_m (between the jaws, where a held object sits;
-# a prior until the head calibration measures it) and tip_m (the finger ends), both measured
-# from the wrist_yaw_link origin along fingers_axis; jaw_axis is the axis the
-# jaws close along. 'just groot-sync' ships only backends/g1_real/, so the Thor
-# may lack refs/: then the copy --export-chain wrote into g1_arm_chain.json
-# stands in. tests/test_torso_frame_and_landing.py holds the two equal — re-export
-# (python fk.py --export-chain) whenever the spec's grip changes.
 GRIPPER_SPEC = REPO / "refs/robot/gripper_yam.json"
 GRIPPER_KEYS = ("grip_m", "tip_m", "fingers_axis", "jaw_axis")
 
@@ -126,7 +116,6 @@ class ArmFK:
                                   "xyz": list(_floats(o.get("xyz") if o is not None else None)),
                                   "rpy": list(_floats(o.get("rpy") if o is not None else None)),
                                   "axis": list(_floats(a.get("xyz") if a is not None else "1 0 0"))}
-        # the grip copy comes from the spec itself, never from an older vendored copy
         grip = _gripper_fields(json.loads(GRIPPER_SPEC.read_text()))
         return {"source": str(Path(urdf).relative_to(REPO)), "joints": out,
                 "gripper": {**grip, "source": str(GRIPPER_SPEC.relative_to(REPO))}}

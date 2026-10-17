@@ -40,9 +40,9 @@ import cam_a  # noqa: E402
 from fk import ArmFK, arm_q  # noqa: E402
 
 BODY_WIRE = "tcp://127.0.0.1:5573"
-MAX_BODY_AGE_S = 0.3  # newest joint sample older than this (vs wall clock) = telemetry stalled
+MAX_BODY_AGE_S = 0.3
 BODY_STALL_EXIT_S = 10.0
-BRACKET_S = 0.1  # joints are taken from +-this around the exposure
+BRACKET_S = 0.1
 ARM = {"left": slice(15, 22), "right": slice(22, 29)}
 
 
@@ -78,7 +78,7 @@ class Body:
             self.samples.append(
                 (float(m["t"]), np.asarray(m["q"], float), np.asarray(m["dq"], float))
             )
-            deadline = time.monotonic()  # drain what is queued, then return
+            deadline = time.monotonic()
 
     def window(self, seconds: float):
         """Samples of the last `seconds`; empty if the newest one is stale vs the wall clock."""
@@ -270,7 +270,7 @@ def main() -> int:
                 indent=2,
             )
         )
-        captured = []  # (T_torso_wrist)
+        captured = []
         print(
             f"[capture] {a.side} arm: guide it through {a.target} poses; hold each still ~1 s. "
             f"{'Press Enter to capture.' if a.manual else 'Captures automatically.'} Ctrl-C ends."
@@ -332,8 +332,6 @@ def main() -> int:
             if rgb is None:
                 print("[capture] no fresh OAK frame; holding off")
                 continue
-            # The arm must be still THROUGH the exposure, and the joints are taken
-            # around it, not from before the (possibly long) wait for a frame.
             wait_until = time.monotonic() + 0.5
             while (
                 not body.samples or body.samples[-1][0] < t_cap + BRACKET_S

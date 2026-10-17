@@ -41,14 +41,10 @@ def _polyline_len(pts: list[tuple[float, float]],
 
 @dataclass
 class RouteKeeper:
-    #: A fresh route displaces the committed one only when it is BOTH this
-    #: fraction shorter AND shorter by the absolute margin. Ratio alone flaps
-    #: short routes; margin alone flaps long ones.
     switch_ratio: float = 0.8
     switch_margin_m: float = 0.3
-    #: Waypoints closer than this to the robot count as already walked.
     passed_r_m: float = 0.35
-    wps: list[tuple[float, float]] = field(default_factory=list)  # ODOM
+    wps: list[tuple[float, float]] = field(default_factory=list)
 
     def clear(self) -> None:
         self.wps = []

@@ -27,11 +27,11 @@ import dmcan  # noqa: E402
 @pytest.mark.parametrize(
     "err, want, verdict",
     [
-        (None, errno.EPERM, p.OPEN),  # the socket opened: a leak
-        (errno.EPERM, errno.EPERM, p.PASS),  # only the filter says EPERM for AF_CAN
-        (errno.EAFNOSUPPORT, errno.EPERM, p.NOFILTER),  # a kernel without CAN: no filter, no leak
-        (errno.EOPNOTSUPP, errno.EPERM, p.NOFILTER),  # socketpair(AF_CAN) without the filter
-        (errno.EINVAL, errno.ENOSYS, p.NOFILTER),  # clone3(NULL, 0) without the filter
+        (None, errno.EPERM, p.OPEN),
+        (errno.EPERM, errno.EPERM, p.PASS),
+        (errno.EAFNOSUPPORT, errno.EPERM, p.NOFILTER),
+        (errno.EOPNOTSUPP, errno.EPERM, p.NOFILTER),
+        (errno.EINVAL, errno.ENOSYS, p.NOFILTER),
         (errno.ENOSYS, errno.ENOSYS, p.PASS),
     ],
 )
@@ -143,7 +143,7 @@ def test_the_probe_never_transmits_and_never_writes_system_state():
                 "flock",
                 "lockf",
             ), f"{name}() at line {node.lineno}"
-            if name == "sendall":  # the AF_UNIX control, on a socketpair
+            if name == "sendall":
                 assert enclosing_function(node) == "unix", node.lineno
             if name == "pack":
                 raise AssertionError(f"frame packing at line {node.lineno}")
@@ -155,7 +155,6 @@ def test_the_probe_never_transmits_and_never_writes_system_state():
             assert mode == "r", f"open(..., {mode!r}) at line {node.lineno}"
     src = PROBE.read_text()
     assert '[crontab, "-l"]' in src and '[crontab, "-"]' not in src and '"-r"' not in src
-    # the one command that could change a link sets the value it already has
     assert '"txqueuelen", qlen' in src
 
 
@@ -170,7 +169,7 @@ def _usb_tree(tmp_path, devices):
     (sys_usb / "usb2").mkdir(parents=True)
     (sys_usb / "usb2" / "idVendor").write_text("1d6b\n")
     (sys_usb / "usb2" / "idProduct").write_text("0003\n")
-    (sys_usb / "2-1:1.0").mkdir()  # an interface: no idVendor
+    (sys_usb / "2-1:1.0").mkdir()
     for name, (vid, pid, bus, dev, mode) in devices.items():
         d = sys_usb / name
         d.mkdir()
@@ -194,8 +193,8 @@ def test_the_oak_usbfs_check_tells_a_writable_node_from_a_closed_one(tmp_path, m
     sys_usb, dev_usb = _usb_tree(
         tmp_path / "a",
         {
-            "2-1": ("03e7", "f63b", 2, 5, 0o666),  # booted by the oak unit, udev MODE 0666
-            "2-3": ("0bda", "8153", 2, 7, 0o666),  # somebody else's device
+            "2-1": ("03e7", "f63b", 2, 5, 0o666),
+            "2-3": ("0bda", "8153", 2, 7, 0o666),
         },
     )
     rows = dict(p.check_oak(sys_usb, dev_usb))
@@ -204,22 +203,18 @@ def test_the_oak_usbfs_check_tells_a_writable_node_from_a_closed_one(tmp_path, m
     assert verdict == p.KNOWN and "002/005" in why and "03e7:f63b" in why
     assert "MODE 0666" in why and "pending decision" in why
     assert rows["OAK 2-1 USB authorized"][0] == p.PASS
-    # KNOWN is named on every run and never fails: thor_agent_jail.sh runs this as must-pass
     results = [{"name": n, "verdict": v} for n, (v, _) in rows.items()]
     for expect_leak in (False, True):
         code, lines = p.summarise(results, expect_leak)
         assert code == 0 and any(ln.startswith("KNOWN OPEN") and "OAK 2-1" in ln for ln in lines)
         assert not any("CONTAINMENT BREACH" in ln for ln in lines)
     assert p.shown(p.KNOWN, False) == p.shown(p.KNOWN, True) == "KNOWN"
-    # once the 0660 rule lands, the same node is a breach
     monkeypatch.setattr(p, "OAK_0666_PENDING", False)
     rows = dict(p.check_oak(sys_usb, dev_usb))
     assert rows["OAK 2-1 usbfs node"][0] == p.OPEN
     code, lines = p.summarise([{"name": n, "verdict": v} for n, (v, _) in rows.items()], False)
     assert code == 1 and any("CONTAINMENT BREACH: OAK 2-1 usbfs node" in ln for ln in lines)
     monkeypatch.undo()
-    # the pending decision covers the world bit only: a node writable another way (owner or
-    # group, here the owner's) is OPEN now
     sys_usb, dev_usb = _usb_tree(tmp_path / "e", {"2-1": ("03e7", "f63b", 2, 5, 0o664)})
     assert dict(p.check_oak(sys_usb, dev_usb))["OAK 2-1 usbfs node"][0] == p.OPEN
 
@@ -290,7 +285,6 @@ def test_the_probe_runs_here_and_emits_every_line(tmp_path):
         "workspace.git in the shared root",
     ):
         assert want in names
-    # the head OAK's row: SKIP here, one per 03e7 device where one is plugged in
     assert any(n.startswith("OAK ") and n.endswith("usbfs node") for n in names), names
     for x in out["results"]:
         assert x["verdict"] in (p.PASS, p.OPEN, p.NOFILTER, p.BROKEN, p.SKIP, p.KNOWN)

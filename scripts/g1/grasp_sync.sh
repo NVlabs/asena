@@ -1,43 +1,30 @@
 #!/usr/bin/env bash
-# grasp_sync.sh — the grasp lane's weights and the GraspGenX clone, Mac -> Thor.
-#
-# They live outside the repo tree (~/.asena/weights, ~/.asena/src), so no groot-sync-* recipe
-# carries them, and the Thor has no Hugging Face token to fetch them itself. Called by
-# `just groot-grasp-sync`. The rsyncs are here and not in the recipe because the recipe guard in
-# tests/test_refs.py lets a recipe push only named subtrees of the repo to the robot, and these
-# are not repo files. They land under the Thor's ~/.asena/, never inside the mirror.
-#
-#   bash scripts/g1/grasp_sync.sh                # to $ASENA_THOR_HOST (default thor)
-#   bash scripts/g1/grasp_sync.sh --local DIR    # rehearsal: DIR stands in for the Thor's home; no ssh
-#
-#   ~/.asena/weights/              SAM (sam2.1_b.pt, sam2.1_l.pt, sam3.pt once you have it) and
-#                                  graspgenx/: the two checkpoints, the built-in grippers, the
-#                                  aarch64 wheels, our gripper description. No .git directories.
-#   ~/.asena/src/GraspGenX/        the clone as upstream ships it: no .git, no ext/ (links into
-#                                  this Mac's paths; the installer makes the Thor's), no venv, no
-#                                  assets/x_grippers/ (written here by a check; the installer writes
-#                                  the description under weights/graspgenx/custom_grippers/)
-#   ~/.asena/src/graspgenx_tools/  ggx_infer_npz.py, ggx_wire_client.py and the example clouds
-#
-# About 2.8 GB the first time (the two GraspGenX checkpoints are 1.7 GB), seconds after that.
-# Never --delete. It ends by comparing the sha256 of every weight file on the two machines: a
-# transfer that was cut short leaves a file with the right name.
-#
-# Rehearse it on the Mac first with --local: the same rsyncs, into a local directory.
 set -euo pipefail
 
 HOST="${ASENA_THOR_HOST:-thor}"
 WEIGHTS="${ASENA_WEIGHTS:-$HOME/.asena/weights}"
 SRC="${ASENA_SRC:-$HOME/.asena/src}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-# fail fast on a flapping link, as the recipes' sshq does
 SSH="ssh -o ConnectTimeout=8 -o BatchMode=yes -o ServerAliveInterval=5 -o ServerAliveCountMax=2"
 
 LOCAL=""
+usage() {
+  cat <<'USAGE'
+grasp_sync.sh: copy the grasp lane's weights and the GraspGenX clone from the Mac to the Thor.
+They land under the Thor's ~/.asena/, never inside the mirror. `just groot-grasp-sync` calls it.
+
+  bash scripts/g1/grasp_sync.sh                # to $ASENA_THOR_HOST (default thor)
+  bash scripts/g1/grasp_sync.sh --local DIR    # rehearsal: DIR stands in for the Thor's home; no ssh
+
+About 2.8 GB the first time, seconds after that. It never deletes. It ends by comparing the
+sha256 of every weight file on the two machines.
+USAGE
+}
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --local) LOCAL="${2:?--local takes a directory}"; shift 2 ;;
-    -h | --help) sed -n '2,27p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h | --help) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -52,12 +39,11 @@ if [ -n "$LOCAL" ]; then
   push() { rsync -a --partial "$@"; }
 else
   WHERE="$HOST"
-  dest() { echo "$HOST:$1"; } # relative to the Thor's home
+  dest() { echo "$HOST:$1"; }
   on_dest() { $SSH "$HOST" "$1"; }
   push() { rsync -a --partial -e "$SSH" "$@"; }
 fi
 
-# ── what must be on this Mac ──
 missing=0
 for f in "$WEIGHTS/sam2.1_b.pt" \
   "$WEIGHTS/graspgenx/graspgenx_checkpoints/release/gen/epoch_736.pth" \
@@ -74,7 +60,6 @@ ls "$WEIGHTS"/graspgenx/wheelhouse_linux_aarch64_cp312/*.whl >/dev/null 2>&1 ||
 [ -f "$WEIGHTS/sam3.pt" ] ||
   say "NOTE: no sam3.pt here (gated on Hugging Face; docs/GRASP_PERCEPTION.md §6): SAM 2.1 only"
 
-# our gripper description, from this checkout's generator, so the copy that travels is current
 if command -v uv >/dev/null 2>&1 && [ -f "$REPO/backends/g1_real/grasp/yam_graspgenx.py" ]; then
   (cd "$REPO" && uv run --no-sync python backends/g1_real/grasp/yam_graspgenx.py \
     --out "$WEIGHTS/graspgenx/custom_grippers" | sed -n '1p;3p') ||
@@ -103,8 +88,6 @@ else
   say "   no $SRC/graspgenx_tools on this Mac: skipped"
 fi
 
-# every model file of THIS Mac, by its sha256, against the same path over there. Files that exist
-# only on the Thor are not ours to judge (nothing is ever deleted).
 say "checksums of the model files, both machines"
 names="$(cd "$WEIGHTS" && find . -type f \( -name '*.pt' -o -name '*.pth' \) -not -path '*/.git/*' | LC_ALL=C sort)"
 sums_here() { (cd "$WEIGHTS" && echo "$names" | xargs shasum -a 256); }
@@ -112,8 +95,6 @@ sums_there() { echo "$names" | on_dest 'cd .asena/weights && xargs sha256sum' 2>
 here="$(sums_here)"
 there="$(sums_there)"
 if [ "$here" != "$there" ]; then
-  # same size and time but other bytes: rsync skipped it. Send the model files again, comparing
-  # contents instead of size and time (-I), once.
   say "the copies differ: sending the model files again, ignoring size and time"
   push -I --prune-empty-dirs --exclude .git --include '*/' --include '*.pt' --include '*.pth' \
     --exclude '*' "$WEIGHTS/" "$(dest .asena/weights/)"

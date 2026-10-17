@@ -40,8 +40,8 @@ import capture as cap  # noqa: E402
 from fk import ArmFK, arm_q  # noqa: E402
 
 PORT = 5586
-STILL_DQ, STILL_S, MIN_ROT_DEG, MIN_MOVE_M = 0.03, 0.8, 12.0, 0.05  # capture.py's defaults
-AXIS_SPREAD_MIN = 0.2  # solve.py's consistency gate (README: "must be at least 0.2")
+STILL_DQ, STILL_S, MIN_ROT_DEG, MIN_MOVE_M = 0.03, 0.8, 12.0, 0.05
+AXIS_SPREAD_MIN = 0.2
 THUMB = (192, 120)
 
 
@@ -79,7 +79,7 @@ def rotvec(R) -> np.ndarray:
     if ang < math.pi - 1e-3:
         v = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
         return v / (2.0 * math.sin(ang)) * ang
-    w, V = np.linalg.eigh((R + R.T) / 2.0)  # near pi: the eigenvector of eigenvalue 1
+    w, V = np.linalg.eigh((R + R.T) / 2.0)
     v = V[:, int(np.argmax(w))]
     return v / np.linalg.norm(v) * ang
 
@@ -124,11 +124,11 @@ class Rig:
         self.stop = threading.Event()
         self.ready = threading.Event()
         self.error = None
-        self.frame = (None, None)  # (t_cap, rgb), replaced whole, read under the lock
+        self.frame = (None, None)
         self.oak_info: dict = {}
         self.intr_doc = None
-        self.session = None  # {dir, name, side, target}
-        self.captured: list = []  # T_torso_wrist per pose
+        self.session = None
+        self.captured: list = []
         self.poses: list = []
         self.auto = True
         self.view_side = "left"
@@ -140,7 +140,6 @@ class Rig:
         self.last_session = None
         self.pub: dict = {}
 
-    # ---- the camera thread -------------------------------------------------------------------
     def run(self) -> None:
         try:
             self.oak = self._oak_factory()
@@ -152,7 +151,7 @@ class Rig:
                 "depthai": getattr(self.oak, "version", ""),
             }
             self.body = self._body_factory()
-        except Exception as e:  # noqa: BLE001 — reported to the operator, then the process ends
+        except Exception as e:  # noqa: BLE001
             self.error = f"{type(e).__name__}: {e}"
             self.ready.set()
             return
@@ -250,7 +249,6 @@ class Rig:
         t_cap, rgb = self._fresh_frame(not_before=still_since + 0.1)
         if rgb is None:
             return {"accepted": False, "reason": "no fresh OAK frame; try again"}
-        # the arm must be still THROUGH the exposure; the joints are taken around it
         wait_until = time.monotonic() + 0.5
         while (
             not self.body.samples or self.body.samples[-1][0] < t_cap + cap.BRACKET_S
@@ -307,7 +305,6 @@ class Rig:
         self.body.samples.clear()
         return {"accepted": True, "i": idx + 1, "where": where}
 
-    # ---- requests (answered on the camera thread) --------------------------------------------
     def call(self, op: str, timeout: float = 8.0, **kw):
         req = {"op": op, "kw": kw, "done": threading.Event(), "out": None}
         self.requests.put(req)
@@ -323,7 +320,7 @@ class Rig:
                 return
             try:
                 req["out"] = getattr(self, "_op_" + req["op"])(**req["kw"])
-            except Exception as e:  # noqa: BLE001 — answered to the page, the thread lives on
+            except Exception as e:  # noqa: BLE001
                 req["out"] = (500, {"error": f"{type(e).__name__}: {e}"})
             req["done"].set()
 
@@ -430,7 +427,6 @@ class Rig:
         self._event(f"session {s['name']} finished with {len(self.captured)} poses")
         return 200, self.last_session
 
-    # ---- what the page reads -----------------------------------------------------------------
     def _event(self, text: str) -> None:
         with self.lock:
             self.events.append(f"{time.strftime('%H:%M:%S')}  {text}")
@@ -634,7 +630,7 @@ def make_handler(rig: Rig):
     cache: dict = {}
 
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, fmt, *args):  # quiet: the page polls
+        def log_message(self, fmt, *args):
             pass
 
         def _send(self, code: int, body: bytes, ctype: str, extra: dict | None = None):

@@ -1,12 +1,4 @@
 #!/bin/bash
-# Bring the wifi profile back when the device is not connected. Runs from
-# unitree's crontab every minute (wifi_keeper_install.sh); quiet when connected. Needs the polkit
-# rule the installer writes, or it prints "Not authorized" and does nothing.
-#
-# The adapter (rtl8852ce) wedges: its scan returns no network at all and no profile can come up.
-# When that lasts WEDGED_RUNS runs in a row, the driver is reloaded — the only thing that clears it
-# short of a reboot — through the sudoers line the installer adds (modprobe, nothing else).
-# the NetworkManager connection to keep up: no default (the cron line the installer writes sets it)
 PROFILE="${PROFILE:-${ASENA_WIFI_PROFILE:-}}"
 [ -n "$PROFILE" ] || { echo "wifi_keeper: set PROFILE (or ASENA_WIFI_PROFILE) to the NetworkManager connection name" >&2; exit 2; }
 DEV="${DEV:-wlP1p1s0}"

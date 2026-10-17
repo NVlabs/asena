@@ -48,36 +48,20 @@ from asena.sensors.head_oak_calib import (  # noqa: E402
     make_doc,
 )
 
-# The gates beyond solve.py's `trustworthy`, which alone passes a 6-frame result that never ran
-# leave-one-out and says nothing about the rms or the rotation. They are PRIORS: revisit them
-# against your own sessions' numbers.
-MIN_FRAMES = 8  # leave-one-out runs from 8 frames (solve.py)
-# Checked against real sessions (a board taped to the gripper, the arm hand-guided): rms 4.99 px (left) and 2.93 px (right), leave-one-out rotation 0.57 and 1.11 deg,
-# while the two arms agreed on the camera within 4.4 mm and 0.95 deg. The rms there is the mount
-# flexing under the guiding hand (per-frame error grew through the session), not the camera
-# estimate; the arm cross-check below is the gate that judges the camera.
-MAX_RMS_PX = 5.0  # was 1.5 (README: about 1 px with a rigid mount)
-MAX_LOO_TRANSLATION_MM = 10.0  # README: above 10 mm, capture more varied poses
-MAX_LOO_ROTATION_DEG = 1.2  # was 1.0; 1 deg of camera rotation is 8.2 mm at a 0.47 m reach
-MAX_ROTATION_STD_DEG = 0.5  # per torso_link axis
+MIN_FRAMES = 8
+MAX_RMS_PX = 5.0
+MAX_LOO_TRANSLATION_MM = 10.0
+MAX_LOO_ROTATION_DEG = 1.2
+MAX_ROTATION_STD_DEG = 0.5
 
-# The stock D435 slot the OAK sits in. A real mount lands a few cm from it (the gr00t preset from
-# another G1 is 4.4 cm away), so the distance is printed and recorded, not gated finely. Only a
-# GROSS miss refuses: that is not a mount but a transform read backwards (the inverse lands
-# 0.35 m and 59 deg off) or in the wrong frame (the D435 body axes are 120 deg off the optical).
 PRIOR_GROSS_M = 0.20
 PRIOR_GROSS_DEG = 30.0
 
-# two sessions measure the same camera: past this they disagree about where it is
 MAX_ARM_DISAGREEMENT_MM = 10.0
 MAX_ARM_DISAGREEMENT_DEG = 1.0
 
-#: the arms a session can name (result.json "side", which solve.py copies from session.json).
-#: A two-session install is one of each: two sessions of one arm, or one session given twice,
-#: cross-check nothing
 SIDES = ("left", "right")
 
-#: depthai's Perspective model: OpenCV's full vector k1..k6, s1..s4, tauX, tauY
 MODEL = "Perspective"
 N_DIST = 14
 
@@ -371,13 +355,11 @@ def build(sessions, one_arm: bool = False) -> tuple[dict | None, list[str]]:
             for c in cands
         ],
         "chosen": chosen["name"],
-        # false only for a --one-arm install: no other arm's session agreed with this one
         "cross_checked": len(cands) == 2,
         "installed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "git_sha": git.get("sha"),
         "git_dirty": git.get("dirty"),
         "fk_source": r.get("fk_source"),
-        # printed and kept, never gated finely (see PRIOR_GROSS_M)
         "prior": {
             "name": "stock D435 slot (ArmFK.d435_prior, OpenCV optical axes)",
             "distance_m": round(chosen["prior_m"], 4),
@@ -411,7 +393,7 @@ def _write_private(path: Path, data: bytes) -> None:
         f.write(data)
         f.flush()
         os.fsync(f.fileno())
-    os.chmod(path, 0o600)  # a file that already existed keeps its old mode through O_TRUNC
+    os.chmod(path, 0o600)
 
 
 def write_atomic(path: Path, data: bytes) -> None:

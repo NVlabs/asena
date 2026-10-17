@@ -30,25 +30,15 @@ def refs_text() -> str:
     return "\n".join(out)
 
 
-# ---- the negative property: earnable lessons are NOT pre-written ------------
-
-#: §6's genuinely-earnable list, as phrases that would give the lesson away.
-#: A hit here means the camera is filming a configured system, not a
-#: learning one.
 EARNABLE_GIVEAWAYS = [
-    "15 s", "15 seconds", "first sweep",          # watch arming lag
-    "reflects the corridor", "glass reflects",     # night-glass lesson
+    "15 s", "15 seconds", "first sweep",
+    "reflects the corridor", "glass reflects",
     "its own reflection",
-    "square-on", "square on",                      # door approach
-    "20 s", "20 seconds",                          # tracker TTL
-    "far wing first", "route order",               # route ordering
-    # building priors: the LESSON is "infrastructure concentrates in the
-    # lobby / check it first", not the word "lobby" — the patrol graph
-    # legitimately names a lobby node, and the agent will see the room on
-    # night one regardless. Pin the formulations that would hand the
-    # prior over.
+    "square-on", "square on",
+    "20 s", "20 seconds",
+    "far wing first", "route order",
     "infrastructure lives", "check the lobby first", "lobby is where",
-    "exposure",                                    # lighting-transition trick
+    "exposure",
 ]
 
 
@@ -79,21 +69,14 @@ def test_refs_does_carry_the_safety_facts():
     assert len(t) > 1500, "safety.md has been gutted"
 
 
-#: the modules whose words reach the agent through the device tools: the
-#: tools, and the head camera's picture, pins and refusals, its camera
-#: model and its calibration loader, whose reasons head_look and
-#: point_to_3d pass on verbatim
 PLATFORM_PROSE_FILES = (
     "asena/device/tools.py",
     "asena/device/head_view.py",
     "asena/sensors/oak_geometry.py",
     "asena/sensors/head_oak_calib.py",
-    "asena/device/client.py",  # Robot's docstrings: the agent's code reads them
+    "asena/device/client.py",
 )
 
-#: the parts of a module the agent reads when the rest is the harness's:
-#: the device server's /raw/oak* replies, which Robot.raw_oak* raise
-#: word for word as DeviceError
 PLATFORM_PROSE_PARTS = {
     "asena/device/server.py": ("_ask", "_OAK_DEPTH_NOTE", "_raw_oak"),
 }
@@ -142,11 +125,11 @@ def test_the_platform_prose_scan_reads_every_file_it_names():
     for rel, names in PLATFORM_PROSE_PARTS.items():
         assert set(_named_parts(rel, names)) == set(names), (rel, names)
     prose = _platform_prose()
-    assert "rulers are camera pixels" in prose  # head_look's own words (tools.py)
-    assert "not one you looked at" in prose  # the pins' refusal (head_view.py)
-    assert "not calibrated" in prose  # the calibration loader's reasons
-    assert "stale beyond" in prose  # /raw/oak's refusal (server.py)
-    assert "exactly as the camera sent it" in prose  # Robot.raw_oak (client.py)
+    assert "rulers are camera pixels" in prose
+    assert "not one you looked at" in prose
+    assert "not calibrated" in prose
+    assert "stale beyond" in prose
+    assert "exactly as the camera sent it" in prose
 
 
 @pytest.mark.parametrize("phrase", EARNABLE_GIVEAWAYS)
@@ -154,9 +137,6 @@ def test_the_platform_prose_does_not_pre_teach_either(phrase):
     assert phrase not in _platform_prose(), (
         f"a tool return or refusal teaches {phrase!r} — platform prose "
         "counts as TAUGHT (§6); the agent must be able to EARN it")
-
-
-# ---- the workspace template ----------------------------------------------------
 
 
 def test_the_template_contains_only_the_files_it_should():
@@ -180,9 +160,7 @@ def test_the_workspace_template_is_empty_but_shaped():
     for f in ("notes.md", "normal.md"):
         body = (t / f).read_text()
         assert "day zero" in body.lower()
-        # the entry FORMAT is taught
         assert "- [platform:" in body and "bullet" in body.lower()
-        # no lessons smuggled in as "examples"
         assert len(body) < 500, f"{f} has content — day zero must be empty"
 
 
@@ -193,7 +171,6 @@ def test_a_pull_from_the_robot_is_not_a_push():
             "    rsync -a -e '{{sshq}}' --include='*.mcap' --exclude='*' "
             "{{groot_host}}:{{groot_root}}/bags/ bags/\n")
     assert _offending_sync_sources(pull) == []
-    # and a push with the same flags is still caught
     push = ("groot-sync-bad:\n"
             "    rsync -a -e '{{sshq}}' logbook/ {{groot_host}}:{{groot_root}}/\n")
     assert _offending_sync_sources(push) == ["logbook/"]
@@ -211,14 +188,10 @@ def _rsync_sources(just_text: str) -> list[str]:
     for line in joined.splitlines():
         if "rsync" not in line or "{{groot_host}}" not in line:
             continue
-        # a PULL (the robot is the source, a local path follows it) ships
-        # nothing to the robot — groot-bags-pull brings bags to the Mac.
-        # Only the robot-as-DESTINATION shape is a push worth guarding.
         after = line.split("{{groot_host}}", 1)[1]
         trailing = [t for t in after.split()[1:] if t and not t.startswith("-")]
         if trailing:
             continue
-        # the source is the last token before the destination
         pre = line.split("{{groot_host}}")[0]
         toks = [t for t in pre.split() if t and not t.startswith("-")
                 and t not in ("rsync",)]
@@ -238,15 +211,8 @@ def test_the_sync_source_parser_actually_matches_the_recipes():
     assert any(s.startswith("refs/") for s in srcs)
 
 
-#: what a groot recipe is ALLOWED to rsync to the robot. An allow-list,
-#: not a denylist: a first version rejected three exact strings, so any OTHER way
-#: of writing the root sailed through.
 _SYNC_ALLOWED = ("asena/", "backends/", "refs/", "scripts/")
 
-# The ONE thing outside the repo that may reach the Thor, and only as this exact path: the
-# promoted catalog. Exact match, not a prefix: logbook/ itself — laps.jsonl, the scoreboard, the
-# census GT — stays flagged (the teeth below prove it). single FILES a recipe pushes (never a
-# tree): the object file `groot-twin-objects` ships to /tmp
 _SYNC_ALLOWED_EXACT = ("{{file}}",)
 
 
@@ -276,9 +242,6 @@ def test_that_guard_would_catch_a_bad_recipe(bad_src):
            f"    rsync -a --exclude x {bad_src} "
            "{{groot_host}}:{{groot_root}}/\n")
     assert _offending_sync_sources(bad) == [bad_src]
-
-
-# ---- the layout (docs/CODING_AGENT.md) --------------------------------------
 
 
 def test_the_g1_real_sync_stays_scoped():

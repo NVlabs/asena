@@ -4,7 +4,7 @@
 
 **ASENA brings coding agents into the physical world.**
 
-[![Project Page](https://img.shields.io/badge/Project-Page-2563eb)](https://asena-bot.github.io/)
+[![Project Page](https://img.shields.io/badge/Project-Page-76b900)](https://research.nvidia.com/labs/gear/asena/)
 [![arXiv](https://img.shields.io/badge/arXiv-2609.39207-b31b1b.svg)](https://arxiv.org/abs/2609.39207)
 
 [An-Chieh Cheng](https://anjiecheng.me/)<sup>1</sup>,
@@ -20,7 +20,9 @@
 
 <sup>1</sup>NVIDIA &nbsp;&nbsp; <sup>2</sup>University of California, San Diego &nbsp;&nbsp; <sup>3</sup>The University of Texas at Austin
 
-<img src="docs/media/asena.png" alt="ASENA: self-evolving agents for embodied navigation" width="85%">
+<img src="docs/media/asena_teaser.gif" alt="ASENA on a Unitree G1: the coding agent finds a Pringles can in the pantry, grasps it, carries it back and hands it over" width="90%">
+
+<sub>A fetch task on the real robot, sped up. The full film is on the <a href="https://research.nvidia.com/labs/gear/asena/">project page</a>.</sub>
 
 </div>
 
@@ -36,9 +38,10 @@ This repository contains the real-robot system of ASENA on a Unitree G1 humanoid
 - **A coding agent on the robot.** Claude Code (through the Claude Agent SDK) or Codex runs on the
   robot's Jetson AGX Thor. Its commands run as a separate UNIX user, under a seccomp wrapper and a
   per-user firewall.
-- **Raw sensors and a small set of tools.** The agent reads the 360° panorama, the lidar scan and the
-  SLAM pose, the body state and the head camera. It acts through 17 tools: look, walk, move the arms
-  and the grippers, grasp, speak and listen. Nine more tools act on the physics twin.
+- **Raw sensors, primitives and a few pre-built skills.** The agent reads the 360° panorama, the
+  lidar scan and the SLAM pose, the body state and the head camera. It acts through primitives
+  (look, walk, move the arms and the grippers, speak, listen, halt) and a few pre-built skills
+  (`observe`, `goto`, and a grasp skill). Everything else it writes itself.
 - **A person approves every motion.** Each motion is a card on a web page, the deck. Only a person's
   GO, with a gate token that the agent cannot read, makes the robot move.
 - **Grasping.** SAM 2.1 segments the object, GraspGenX proposes grasps, and the robot model checks
@@ -79,7 +82,7 @@ ASENA-VLN and the simulation experiments of the paper are not part of this relea
                                     agent harness (Claude Agent SDK, or Codex) ── the agent's Bash
                                       │                                           runs as a jailed
                                       ▼ MCP / HTTP                                user
-                                    device server :5580   17 tools (26 with the twin)
+                                    device server :5580   primitives, pre-built skills, twin tools
                                       │ proposals only
                                       ▼
                                     facade                terrain map, planner, cards, token gate
@@ -90,11 +93,8 @@ ASENA-VLN and the simulation experiments of the paper are not part of this relea
  sensors ─────────────────────────────┘ lidar + SLAM, the 360 camera, the head camera, the grippers
 ```
 
-- **The device server** serves the agent's 17 tools. To look: `state`, `observe`, `pano`,
-  `head_look`, `point_to_3d`. To move: `goto`, `walk`, `nudge`, `upper_body`, `gripper`. To grasp:
-  `grasp_look`, `grasp_plan`, `grasp_post`. To talk and stop: `say`, `listen`, `halt`, `escalate`.
-  The standard device unit also serves nine `twin_*` tools for the physics twin (26 in all). They
-  refuse while the twin is down. A motion tool returns after the card ends, with the outcome.
+- **The device server** serves the agent's tools (table below). A motion tool proposes a card and
+  returns after the card ends, with the outcome.
 - **The facade** turns a motion request into a plan on the lidar terrain map, checks it, and raises
   the card on the deck. Only a person's GO, with the gate token, makes it move.
 - **The drive** is the only path to motion. It speaks to SONIC, reads the remote, and enforces the
@@ -102,6 +102,19 @@ ASENA-VLN and the simulation experiments of the paper are not part of this relea
 - **The agent jail.** The agent's commands run as a separate UNIX user under a seccomp wrapper and a
   per-user firewall. The firewall lets it reach only two loopback ports: the device server and a
   proxy to its model API.
+
+The agent's tools:
+
+| Kind | Tools |
+|---|---|
+| Primitives: sense | `state`, `pano`, `head_look`, `point_to_3d` |
+| Primitives: act | `walk` (a path of its own), `nudge`, `upper_body` (a trajectory of its own), `gripper` |
+| Primitives: talk and stop | `say`, `listen`, `halt`, `escalate` |
+| Pre-built skills | `observe` (pose, nearest obstacles and views in one call); `goto` (a walk that the platform's route planner plans); `grasp_look` → `grasp_plan` → `grasp_post` (segment the object with SAM 2.1, plan with GraspGenX on the robot model, post the grasp as a chain of cards); the saved motions that `upper_body` replays (`refs/robot/motions/`) |
+| Twin tools | Nine `twin_*` tools that act on the physics twin. They refuse while the twin is down |
+
+The agent's own skills are code that it writes and keeps in its workspace (`skills/`). The workspace
+carries over between tasks.
 
 [`docs/CODING_AGENT.md`](docs/CODING_AGENT.md) describes the design, and
 [`docs/WIRE.md`](docs/WIRE.md) maps every port and message.

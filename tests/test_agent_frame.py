@@ -38,8 +38,6 @@ def _facade(**attrs):
     return f
 
 
-# ---- get_state: map_pose is the agent's pose of record --------------------
-
 def test_get_state_publishes_the_map_pose():
     f = _facade(_slam_fresh=lambda: (0.19, -10.31, math.radians(-136.3)))
     f.drive = _Drive({"status": "ok",
@@ -47,7 +45,6 @@ def test_get_state_publishes_the_map_pose():
     st = f.get_state()
     assert st["map_pose"]["position"] == [0.19, 10.31]
     assert abs(st["map_pose"]["heading_deg"] - 136.3) < 0.05
-    # odom fields untouched — the deck and drive metering still read them
     assert st["position"][:2] == [1.0, 2.0]
 
 

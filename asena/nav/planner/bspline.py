@@ -38,13 +38,8 @@ from asena.nav.planner.astar import STEP_M, resample
 
 __all__ = ["bspline", "smooth_path", "max_turn_deg", "SmoothResult"]
 
-#: Cubic, like SCAN-Planner's. Degree 2 barely rounds the corner; degree 4
-#: needs five control points before it does anything and overshoots more.
 DEGREE = 3
 
-#: Samples per control point when evaluating the curve. Only sets how finely
-#: the curve is traced before arclength resampling puts it back on the 0.25 m
-#: quantum, so it trades a little arithmetic for a more accurate arclength.
 SAMPLES_PER_CTRL = 12
 
 
@@ -128,11 +123,6 @@ def max_turn_deg(waypoints, start=(0.0, 0.0)) -> float:
     return float(np.minimum(dth, 360.0 - dth).max())
 
 
-#: Fallback pitch only. The real one is derived from the grid — see
-#: occupancy.SAMPLES_PER_CELL. This was a fixed 0.05, which matched check_path's
-#: old constant and inherited its bug: 0.05 IS the grid resolution on this rig,
-#: and a line sampled at its own cell size skips cells, so the "densified"
-#: measurement below still missed the cell holding the minimum.
 CHECK_STEP_M = 0.05
 
 
@@ -149,7 +139,7 @@ def _densify(poly: np.ndarray, step: float = CHECK_STEP_M) -> np.ndarray:
     for a, b in zip(P[:-1], P[1:]):
         d = float(np.hypot(*(b - a)))
         n = max(1, int(np.ceil(d / max(step, 1e-9))))
-        t = np.linspace(0.0, 1.0, n + 1)[1:]        # exclude a, include b
+        t = np.linspace(0.0, 1.0, n + 1)[1:]
         out.append(a + t[:, None] * (b - a))
     return np.vstack(out)
 
@@ -170,7 +160,6 @@ def smooth_path(grid, waypoints, *, agent_radius: float = AGENT_RADIUS_M,
     """
     pts = np.asarray(waypoints, dtype=float)
     if pts.ndim != 2 or len(pts) < 3:
-        # Two points are a straight line and a spline cannot improve one.
         return SmoothResult(list(map(tuple, pts.reshape(-1, 2))), False,
                             "fewer than 3 waypoints")
     pts = pts[:, :2]
@@ -178,12 +167,6 @@ def smooth_path(grid, waypoints, *, agent_radius: float = AGENT_RADIUS_M,
     ctrl = np.vstack([np.asarray(start, float), pts])
 
     curve = bspline(ctrl, DEGREE)
-    # DEFAULT CAP FROM LENGTH, NOT FROM THE INPUT COUNT. It used to default to
-    # len(pts), which truncates whenever the smoothed curve needs even one more
-    # sample than the polyline did — and truncation drops the LAST point, which
-    # is the endpoint the whole detour contract rests on. The refusal below
-    # caught it, so nothing unsafe shipped, but smoothing silently never
-    # applied to paths that filled their horizon.
     length = float(np.linalg.norm(np.diff(curve, axis=0), axis=1).sum())
     cap = max_wp or (int(np.ceil(length / max(step, 1e-9))) + 1)
     sm, _trunc = resample(curve, step=step, max_wp=cap)
@@ -192,24 +175,9 @@ def smooth_path(grid, waypoints, *, agent_radius: float = AGENT_RADIUS_M,
 
     arr = np.asarray(sm, float)
     if np.hypot(*(arr[-1] - goal)) > endpoint_tol_m:
-        # Should not happen with a clamped spline; if it does, the endpoint
-        # contract outranks smoothness.
         return SmoothResult(list(map(tuple, pts)), False,
                             f"endpoint moved {np.hypot(*(arr[-1] - goal)):.3f} m")
 
-    # DENSIFY BEFORE MEASURING. Sampling clearance only AT the waypoints is not
-    # a collision check — it is a check of eight isolated points. check_path
-    # densifies at 0.05 m for exactly this reason ("so a waypoint pair
-    # straddling an obstacle cannot jump over it"), and this function was not.
-    #
-    # The gap is not hypothetical. Clearance is 1-Lipschitz, so between two
-    # waypoints STEP_M (0.25 m) apart that each sit at exactly agent_radius
-    # (0.35 m), the midpoint may legitimately dip to 0.35 - 0.125 = 0.225 m —
-    # well inside the robot's disk. The guard's reroute hands its smoothed path
-    # straight to follow_path with no check_path behind it, so this was the last
-    # word on that path's safety, and it was measuring the wrong thing.
-    # Walk the cells each segment crosses, not samples of the line — a fixed
-    # pitch skips cells (occupancy.segment_cell_points).
     def _min_clear(poly):
         P = np.asarray(poly, float).reshape(-1, 2)
         return min(float(grid.clearance(segment_cell_points(grid, a, b)).min())
@@ -217,23 +185,6 @@ def smooth_path(grid, waypoints, *, agent_radius: float = AGENT_RADIUS_M,
 
     before = _min_clear(np.vstack([np.asarray(start, float), pts]))
     after = _min_clear(np.vstack([np.asarray(start, float), arr]))
-    # THE BAR IS "THE ROBOT STILL FITS", NOT "CLEARANCE NEVER DROPS". The first
-    # version required clearance never to decrease at all, which refused nearly
-    # every real path: a searched route through a gap sits AT the radius by
-    # construction (A*'s comfort term is a preference, not a guarantee), so any
-    # rounding at all looked like a loss. Margin exists to be spent; collision
-    # does not. Measured on a person at 0.2 m off-centre this still refuses,
-    # because there the curve genuinely cuts to 0.335 m against a 0.35 m radius.
-    #
-    # LIMIT WORTH KNOWING: `clearance` is distance to OCCUPIED, so it does not
-    # see UNKNOWN. A* prices unknown as traversable on purpose, so requiring
-    # otherwise here would reject routes it legitimately planned. The caller's
-    # check_path — which does treat UNKNOWN as blocked — remains the authority
-    # before anything executes; this only refuses to make a path WORSE.
-    # The epsilon is a FLOAT GUARD, not a safety margin. A searched path through
-    # a tight gap sits at exactly agent_radius by construction, so a bare `<`
-    # rejects it on the last bit of the mantissa and smoothing never applies
-    # anywhere it is most needed. check_path accepts >= agent_radius; match it.
     if after < agent_radius - 1e-6:
         return SmoothResult(list(map(tuple, pts)), False,
                             f"clearance {before:.3f} -> {after:.3f} m, "

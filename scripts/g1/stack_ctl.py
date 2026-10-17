@@ -67,7 +67,7 @@ def main() -> int:
         ok = r.get("status") != "error"
         extra = ""
         if ok and r.get("note"):
-            extra = f" — {r['note']}"          # e.g. 'stopped lidar first (shared port)'
+            extra = f" — {r['note']}"
         print(f"[{a.action}] {u}: {'ok' if ok else r.get('message', 'error')}{extra}")
         rc = rc or (0 if ok else 1)
     return rc

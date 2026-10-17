@@ -19,16 +19,15 @@ sent — NOT body-relative. The caller tracks the anchor.
 import json
 import struct
 
-HEADER_SIZE = 1280  # deployed C++ constant; do not change
+HEADER_SIZE = 1280
 
 TOPIC_COMMAND = b"command"
 TOPIC_PLANNER = b"planner"
-STATE_TOPIC = b"g1_debug"  # default --zmq-out-topic of the deploy binary
+STATE_TOPIC = b"g1_debug"
 
-# LocomotionMode (localmotion_kplanner.hpp) — only the modes we use
 MODE_IDLE = 0
-MODE_SLOW_WALK = 1  # intended band 0.1–0.8 m/s (NOT clamped by SONIC on the ZMQ path)
-MODE_WALK = 2       # intended band 0.8–2.5 m/s
+MODE_SLOW_WALK = 1
+MODE_WALK = 2
 
 _DTYPE_FMT = {"f32": "f", "i32": "i", "u8": "B"}
 
@@ -83,10 +82,6 @@ def planner_frame(mode: int, movement: tuple[float, float, float],
         if len(upper_body) != 17:
             raise ValueError("upper_body must have 17 joint positions")
         fields.append(("upper_body_position", "f32", [float(v) for v in upper_body]))
-        # nav_eval's _normalize_upper_body (zmq_vel_streamer.py:264) substitutes
-        # zeros when only a position is given, and its sender always emits BOTH
-        # fields. The C++ reads them independently (zmq_manager.hpp:902/:933) so
-        # position alone parses — but matching the reference means sending both.
         if upper_body_velocity is None:
             upper_body_velocity = [0.0] * 17
         if len(upper_body_velocity) != 17:

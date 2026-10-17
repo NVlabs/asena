@@ -41,15 +41,9 @@ def _sh(cmd: list[str], timeout: float = 30.0) -> tuple[int, str, str]:
         return 1, "", str(exc)
 
 
-#: the trees `groot-sync-all` actually carries (mirror of the recipes in
-#: just/g1-real.just). Dirtiness OUTSIDE them — a doc edit — does
-#: not change one byte on the robot, and a drift check that cries DIRTY over
-#: unrelated open work gets ignored. The `_groot-stamp` recipe scopes its
-#: `dirty` the same way.
 SYNCED_PATHS = ("asena", "backends/g1_real", "backends/g1_mujoco",
                 "scripts/g1", "scripts/eval", "scripts/coding_agent", "refs")
 
-#: the Thor workspace (ASENA_HOME) and the repo in it (ASENA_ROOT), as the recipes read them
 ASENA_HOME = os.environ.get("ASENA_HOME", "/home/unitree/asena")
 
 
@@ -76,8 +70,6 @@ def check_sync(host: str, root: str, head: str,
         return False, f"the sync stamp is not JSON: {out[:120]}"
     got = str(stamp.get("commit", ""))
     if got != head:
-        # HOW FAR behind, not just "behind": one commit is a reflex, ten
-        # is a conversation about what else went out untested.
         rc2, cnt, _ = _sh(["git", "rev-list", "--count", f"{got}..{head}"])
         behind = f"{cnt} commit(s) behind" if rc2 == 0 and cnt else \
             "on a different commit"
@@ -115,10 +107,6 @@ def check_running(host: str, root: str) -> tuple[bool, str]:
     """
     _, out, _ = _sh(
         ["ssh", "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", host,
-         # the whole STAMP, so each unit is judged against the epoch of
-         # the trees IT loads: a tree-wide epoch flags the device server
-         # for a scripts/eval sync it holds none of — and a drift check
-         # that cries wolf gives the real drift cover
          f"cat {root}/.sync-stamp.json 2>/dev/null; echo ---; "
          "for p in $(pgrep -f '[c]apra\\.device\\.server|[s]tack_supervisor"
          "|[g]1_real_viewer|[n]av_facade|[d]rive_server|[s]tream_server' "
@@ -127,11 +115,6 @@ def check_running(host: str, root: str) -> tuple[bool, str]:
          "| cut -c1-240)\"; done"],
         30.0)
     head, _, tail = out.partition("---")
-    #: which synced trees each unit actually LOADS — the stamp's per-tree
-    #: epochs only accuse a unit when one of ITS trees changed
-    # every long-running unit that loads synced code is listed: one left
-    # out — the deck, the facade (the safety-ladder holder!), the drive
-    # server, a sensor lane — is invisible to the staleness check entirely
     UNIT_TREES = {"asena.device.server": ("asena", "refs"),
                   "stack_supervisor": ("backends/g1_real",
                                        "backends/g1_mujoco"),
@@ -146,15 +129,11 @@ def check_running(host: str, root: str) -> tuple[bool, str]:
                        or stamp.get("synced_at_epoch") or 0) or None
         trees = {k: float(v.get("at") or 0)
                  for k, v in (stamp.get("trees") or {}).items()}
-        # per-UNIT epochs (stamp_sync.UNIT_WATCH) are authoritative when
-        # present: tree granularity cries wolf — drive_server flagged for
-        # a supervisor edit sharing its tree, the viewer for static/ HTML
-        # it serves from disk per request
         units = {k: float(v.get("at") or 0)
                  for k, v in (stamp.get("units") or {}).items()}
     except (ValueError, AttributeError):
         try:
-            synced = float(head.strip())      # pre-epoch stamp: bare mtime
+            synced = float(head.strip())
         except ValueError:
             pass
     if synced is None and not trees and not units:
@@ -179,8 +158,6 @@ def check_running(host: str, root: str) -> tuple[bool, str]:
                     "stream_server"):
             if tag in cmd:
                 return tag
-        # a bash -c / tmux WRAPPER whose payload got cut off is named as
-        # a wrapper, not as a separate stale unit named 'bash' (pure noise)
         return (cmd.split() or ["?"])[0].rsplit("/", 1)[-1] + "(wrapper)"
 
     procs = []
@@ -209,9 +186,7 @@ def check_running(host: str, root: str) -> tuple[bool, str]:
                   "started after the sync")
 
 
-#: the facade's read-only probe (asena/device/config.py facade_probe)
 FACADE_PROBE = "tcp://127.0.0.1:5566"
-#: the runtime venv's python on the Thor (ASENA_PY, as the recipes read it)
 THOR_PY = os.environ.get("ASENA_PY", f"{ASENA_HOME}/.venv/bin/python")
 
 
@@ -285,9 +260,6 @@ def main() -> int:
 
     head, dirty = local_head(a.repo)
     rows = [("sync", *check_sync(a.host, a.root, head, dirty))]
-    # the process checks need a reachable robot; if sync could not even
-    # read the stamp, do not print three variations of "ssh failed" as if
-    # they were three findings
     if rows[0][1] or "cannot read the sync stamp" not in rows[0][2]:
         rows.append(("running", *check_running(a.host, a.root)))
         rows.append(("guard", *check_guard(a.host)))

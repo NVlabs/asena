@@ -29,9 +29,6 @@ import subprocess
 import sys
 import time
 
-#: images staged by the tool call IN FLIGHT — per-call by construction,
-#: so concurrent calls cannot steal each other's pictures and a failed
-#: call cannot leak its own onto the next reply
 _CALL_IMAGES: contextvars.ContextVar = contextvars.ContextVar("asena_call_images", default=None)
 
 
@@ -42,7 +39,6 @@ def _outcome_text(outcome) -> str:
     return str(outcome or "no result")
 
 
-#: the twin lane: the agent's experiment room — served only where a twin is configured
 TWIN_TOOLS = frozenset(
     {
         "twin_scene",
@@ -56,16 +52,8 @@ TWIN_TOOLS = frozenset(
         "twin_view",
     }
 )
-#: the head camera: served only where an OAK wire is configured. They stay listed while the
-#: camera unit is off and refuse then (the MCP tool list is fixed at process start, and the unit
-#: runs on demand)
 HEAD_TOOLS = frozenset({"head_look", "point_to_3d"})
-#: the gripper: the jaws' own card, served only where a gripper wire is configured — listed while
-#: its service is down (it refuses then), the head tools' rule. Both grippers are served
 GRIP_TOOLS = frozenset({"gripper"})
-#: the grasp lane: a look, the planner, the chain on the cards — served where a head camera AND
-#: a gripper wire are configured (the planner needs the one, the chain the other); the jailed
-#: agent cannot run the planner itself (asena/device/grasp_lane.py)
 GRASP_TOOLS = frozenset({"grasp_look", "grasp_plan", "grasp_post"})
 LANE_TOOLS = (
     frozenset({"upper_body", "observe", "walk"})
@@ -73,7 +61,7 @@ LANE_TOOLS = (
     | GRIP_TOOLS
     | TWIN_TOOLS
     | GRASP_TOOLS
-)  # coding-agent's own verbs + the twin lane
+)
 
 
 def _enter_dir(fd: int, name: str) -> int:
@@ -148,23 +136,10 @@ class _ScratchSink:
             pass
 
 
-# ---- head_look's helpers ------------------------------------------------------------------------
-
-#: how long a look waits for a frame the camera captured after the call started: a look taken
-#: right after a motion must not show the scene from before the motion ended (the unit sends 10 Hz)
 HEAD_WAIT_S = 0.6
-#: pixel points and torso points a look marks, at most, of each
 HEAD_MARKS_MAX = 16
-#: a torso point's mark, in another colour than the caller's pixel points
 TORSO_MARK = (80, 220, 255)
-#: the pinned JPEG rides the artifact event inline up to this size, as the harness's own artifacts
-#: do (scripts/coding_agent/harness.py ARTIFACT_INLINE_MAX); above it, its hash and size only
 HEAD_ARTIFACT_INLINE_MAX = 512 * 1024
-#: the gripper overlay's jaw width is the gripper service's own reading (its telemetry, 50 Hz,
-#: stamped t_wall on this computer's clock), taken only when it is at most this far from the moment
-#: drawn: the frame's capture for gripper="now"; the call for a proposal or a pose, whose jaws stay
-#: as wide as they are (jaw motions are cards). Further off, or null (not homed), the
-#: width is unknown and both the open and the closed jaws are drawn
 HEAD_JAW_TOL_S = 2.0
 
 
@@ -173,7 +148,7 @@ def _head_gripper_args(gripper, q17, side) -> tuple[str, list[float] | None]:
     joints for gripper="pose", else None). A ValueError says what to give."""
     from asena.device.head_view import GRIPPER_MODES, GRIPPER_SIDES
 
-    def real(x) -> bool:  # a number, never a bool or a text that reads as one
+    def real(x) -> bool:
         return isinstance(x, int | float) and not isinstance(x, bool) and math.isfinite(x)
 
     mode = "" if gripper is None else gripper
@@ -453,7 +428,6 @@ def _head_depth_arrays(meta: dict, payload: bytes) -> dict | None:
     }
 
 
-#: the files a look's save writes into its frame's folder, and the only ones the folder holds
 HEAD_SAVE_FILES = ("raw.jpg", "meta.json", "calib.json", "depth.npz")
 
 
@@ -514,7 +488,7 @@ def _head_save(sink: _ScratchSink, pin, calib, why: str) -> tuple[object, list[s
         put("meta.json", _json.dumps(doc, indent=1, default=str).encode())
         if calib is not None:
             put("calib.json", _json.dumps(calib.doc, indent=1).encode())
-        else:  # the reason is on the calibration line, and in meta.json
+        else:
             out.append("calib.json not written (no calibration applies to this frame)")
         arrays = None if pin.depth is None else _head_depth_arrays(pin.depth[0], pin.depth[1])
         if pin.depth is None:
@@ -523,9 +497,9 @@ def _head_save(sink: _ScratchSink, pin, calib, why: str) -> tuple[object, list[s
             out.append("depth.npz not written (its depth frame is malformed)")
         else:
             buf = io.BytesIO()
-            np.savez(buf, **arrays)  # uncompressed, like /raw/oak_depth: 2 MB in ms, not 130 ms
+            np.savez(buf, **arrays)
             put("depth.npz", buf.getvalue())
-        for stale in set(HEAD_SAVE_FILES) - set(out):  # an earlier save's file must not stay
+        for stale in set(HEAD_SAVE_FILES) - set(out):
             try:
                 folder.unlink(stale)
             except OSError:
@@ -535,55 +509,21 @@ def _head_save(sink: _ScratchSink, pin, calib, why: str) -> tuple[object, list[s
         folder.close()
 
 
-# ---- upper_body(grasp=)'s helpers ---------------------------------------------------------------
-
-#: grasp's keys: the gripper, the target in the torso frame, the head-camera frame it came from
 GRASP_KEYS = ("side", "target", "frame")
-#: a grasp target further than this from torso_link's origin is out of any reach: a target in
-#: millimetres, or in another frame, is refused rather than put on the card a metre off
 GRASP_TARGET_MAX_M = 1.5
-#: the jaws straddle a target that sits along the fingers within the jaws (the spec's "jaws" box,
-#: base to finger ends), along the jaw inside the fully open jaws with this much to spare each
-#: side, and across both within the jaws' own half-thickness (the same box)
 GRASP_GAP_SPARE_M = 0.01
-#: from this torso turn between now and the motion's end the card's picture says so: the head
-#: camera rides the torso, so the live picture moves off the drawn jaws while such a motion plays
-#: (measured: 5° of waist yaw moves the reach grip ~43 px)
 GRASP_WAIST_NOTE_DEG = 1.0
-#: the card's picture (nav_upper_body's params.preview) holds at most this many
-#: points per line and this many characters per string: the facade refuses a block past them
 PREVIEW_LINE_MAX = 16
 PREVIEW_TEXT_MAX = 120
 
-# ---- the grasp verbs' bounds: the stage chain, the jaw card, the sidestep ----------------------
 
-#: a chain's stages at most — an open, a reach, a close, a lift, a release (the facade's STAGE_MAX)
 STAGES_MAX = 6
-#: how far a later arm stage's row 0 may sit from the previous arm stage's final pose, per joint.
-#: Tighter than validate's START_TOL_RAD 0.3 (the belt: the facade's join tolerance and the
-#: drive's UB_START_TOL): the drive seeds the next job from row 0 and slews at 2.5 rad/s, so a
-#: 0.3 rad join snaps the arm ~0.12 s with the bag in the jaws
 STAGE_JOIN_TOL_RAD = 0.02
-#: both YAM grippers — the facade's GRIPPER_SIDES
 GRIPPER_SIDES_SERVED = ("right", "left")
-#: open and close ride the drive's token-gated `gripper` verb, release its tokenless
-#: `gripper_release`; the facade routes them — the facade's GRIPPER_ACTIONS
 GRIPPER_ACTIONS = ("open", "close", "release")
-#: the jaws' travel a width may name (mm), inside the service's own open bounds — the closed-at-
-#: hold width + 1 to the stroke − 1, 3..91.5 mm with the shipped priors — refused before any card
 GRIPPER_WIDTH_MM = (3.0, 91.0)
-#: nudge(sideways_m)'s bounds, the facade's SIDESTEP_MIN_M/MAX_M: under the drive's arrival
-#: tolerance (0.10 m) the gait does not step; past 0.30 m a sidestep is a walk
 SIDESTEP_MIN_M = 0.12
 SIDESTEP_MAX_M = 0.30
-#: how far ahead of the body's centre a pose carried through a walk (hold=True) may reach — the
-#: furthest forward of the wrist, the grip point and the finger ends of either hand at the
-#: motion's final pose (upper_body.forward_extent): the planner's AGENT_RADIUS_M, mirrored from
-#: asena/nav/map/footprint.py the way STAGES_MAX mirrors STAGE_MAX. That radius covers the
-#: walking pose's 0.33 m half-WIDTH; a held pose rides every later walk, and nothing else checks
-#: its reach ahead: the grippers reach 0.19 m ahead at SONIC's idle and 0.14 m at the walking
-#: pose, present_right's apex 0.55 m, a grip point tucked to the chest ~0.26 m — so a carried bag
-#: past the radius would meet the door frame the planner clears
 CARRY_FORWARD_MAX_M = 0.35
 
 
@@ -627,15 +567,10 @@ def _grasp_args(grasp) -> tuple[str, list[float], int | None]:
     return side, target, frame
 
 
-# ---- the grasp verbs' arguments: gripper()'s and a chain's stages' -----------------------------
-
-#: the jaw actions in words, for gripper()'s refusal and a gripper stage's
 GRIPPER_ACTION_WORDS = (
     "'open' (to width_mm, default fully open), 'close' (squeeze until the jaws stop, then hold) "
     "or 'release' (open fully from a hold)"
 )
-#: a stage's keys: an arm stage names its trajectory or a saved motion, a gripper stage the
-#: gripper and, with open or close, a width
 STAGE_ARM_KEYS = ("name", "trajectory", "motion")
 STAGE_GRIP_KEYS = ("name", "gripper", "width_mm")
 STAGE_SHAPE = (
@@ -726,8 +661,6 @@ def _carry_refused(model, q_end) -> str | None:
 
     reach = ub.forward_extent(q_end, model)
     side = max(reach, key=reach.__getitem__, default=None)
-    # the rows' joints are rounded (as_rows, 4 dp) and so is the reach: the boundary belongs to
-    # the agent, as the join's does
     if side is None or reach[side] <= CARRY_FORWARD_MAX_M + 1e-9:
         return None
     return (
@@ -828,7 +761,7 @@ def _grasp_words(side: str, geo: dict) -> tuple[str, str, str]:
     the agent's line) for a _grasp_geometry answer."""
 
     def mm(x: float) -> int:
-        return int(round(x * 1000.0)) or 0  # never "-0"
+        return int(round(x * 1000.0)) or 0
 
     d, a, j, c = mm(geo["dist"]), mm(geo["along"]), mm(geo["jaw"]), mm(geo["across"])
     verdict = geo["miss"][0][0] if geo["miss"] else "jaws straddle it"
@@ -1006,48 +939,21 @@ def _grasp_picture_words(pic: dict) -> str:
     return line
 
 
-# ---- point_to_3d's helpers ----------------------------------------------------------------------
-
-#: the stereo window must be at least this full of depth to be read as the point's depth; below it
-#: the counter plane stands in (holes: shiny or crinkled film, glass, screens)
 P3D_MIN_VALID = 0.4
-#: a counter height given above the soles is known to about this, 1-sigma: the model's
-#: straight-legged stance stands ~2 cm taller than SONIC's bent knees, not corrected (not
-#: measured on the robot)
 P3D_STANCE_SIGMA_M = 0.02
-#: the pelvis IMU's up, 1-sigma, for the plane methods. Open: not measured while SONIC balances
 P3D_UP_SIGMA_DEG = 0.5
-#: a counter plane from the stereo depth needs this many depth pixels in the band under the target,
-#: and at least this share of them on the plane
 P3D_PLANE_MIN_POINTS = 30
 P3D_PLANE_MIN_INLIERS = 0.5
-#: a single pixel's band: under its 9x9 depth window, this many colour pixels wide and tall
 P3D_POINT_BAND = (64, 32)
-#: at most this many band pixels are read (an even stride): plenty for the fit, cheap to invert
 P3D_BAND_MAX = 4000
-#: a box's top row is searched for up the vertical through its base, this far
 P3D_BOX_MAX_H_M = 1.5
-#: a box narrower or shorter than this (camera pixels) is no box
 P3D_BOX_MIN_PX = 2.0
-#: the grasp budget: a point is within it when 2-sigma along its least sure direction is at most
-#: this, its depth window is not MIXED and every term of its sigma is known (reported, never
-#: refused: the person sees it on the card)
 P3D_BUDGET_M = 0.02
-#: the newest body sample is fresh when its capture time "t" is at most this old (the capture
-#: time, never the receipt time)...
 P3D_BODY_MAX_AGE_S = 2.0
-#: ...and at most this far ahead of the device server's clock: the drive stamps its samples on the
-#: same Thor clock, so a stamp further ahead is a clock that stepped, not a sample taken now
 P3D_BODY_AHEAD_S = 0.5
-#: a box's front face is sought with its normal within this of the line of sight: any face the
-#: camera sees (_p3d_face_plane)
 P3D_FACE_MAX_DEG = 89.0
-#: past this angle off the lens axis the factory model extrapolates: it puts the corners 75-76.5°
-#: off-axis, while the device reports a 127° diagonal
 P3D_EDGE_DEG = 60.0
-#: the picture a pointing attaches: a window at this zoom on the target
 P3D_PICTURE_ZOOM = 2.0
-#: the depth window's box and the counter band, drawn in the picture
 P3D_WINDOW_MARK = (120, 255, 120)
 
 
@@ -1209,19 +1115,16 @@ def _p3d_top_height(base, up, v0: float, K, dist) -> float | None:
 
     base, up = np.asarray(base, dtype=np.float64), np.asarray(up, dtype=np.float64)
 
-    def over(h):  # > 0 while the vertical is still below row v0 in the picture
+    def over(h):
         return og.project(base[None, :] + np.atleast_1d(h)[:, None] * up, K, dist)[0][:, 1] - v0
 
     hs = np.linspace(0.0, P3D_BOX_MAX_H_M, 301)
     s = over(hs)
-    # a crossing needs both ends finite: project gives NaN at and behind the camera plane, so a
-    # vertical that reaches that plane before row v0 (a head pitched past ~60°) has no crossing
-    # there, never a sign flip taken for the top (checked at 47°, 60° and 75°)
     idx = np.flatnonzero(np.isfinite(s[:-1]) & np.isfinite(s[1:]) & (s[:-1] > 0) & (s[1:] <= 0))
     if not idx.size:
         return None
     lo, hi = float(hs[idx[0]]), float(hs[idx[0] + 1])
-    while hi - lo > 1e-7:  # bisection: 16 steps from the 5 mm bracket
+    while hi - lo > 1e-7:
         mid = 0.5 * (lo + hi)
         if over(mid)[0] > 0:
             lo = mid
@@ -1258,7 +1161,7 @@ def _p3d_on_plane(K, dist, kind: str, target, n, d, up, on: str = "stand"):
     if on == "face":
         nn = np.asarray(n, dtype=np.float64) / np.linalg.norm(n)
         w = None if up is None else np.asarray(up) - (np.asarray(up) @ nn) * nn
-        if w is None or np.linalg.norm(w) < 0.3:  # no up, or a face lying nearly flat
+        if w is None or np.linalg.norm(w) < 0.3:
             top = og.ray_plane(og.pixel_ray([[um, v0]], K, dist)[0], n, d)
             if top is None:
                 return None
@@ -1317,7 +1220,7 @@ def _p3d_plane_cov(K, dist, kind: str, target, n, d, up, s_n: float, s_d: float,
             else:
                 ux = _p3d_tilt(up, 0.0, sign * h)
             r = _p3d_on_plane(K, dist, kind, x, nx, dx, ux, on)
-            if r is None:  # a grazing plane: the answer is not differentiable here
+            if r is None:
                 return None
             pair.append(r[0])
         cols.append((pair[0] - pair[1]) / (2.0 * h))
@@ -1400,7 +1303,7 @@ def _p3d_band_plane(calib, depth: dict, kind: str, target, up_c) -> tuple[dict |
     if fit is None or fit["inlier_frac"] < P3D_PLANE_MIN_INLIERS:
         return None, "no level surface was found in the band under it"
     n, d = fit["n"], fit["d"]
-    inl = np.abs(pts @ n + d) < 0.005  # fit_plane's own inlier threshold
+    inl = np.abs(pts @ n + d) < 0.005
     s_n, s_d, _ = _p3d_plane_sigmas(pts[inl], n, d, depth)
     return {
         "n": n,
@@ -1470,20 +1373,15 @@ def _p3d_face_plane(depth: dict, win: dict) -> dict | None:
         return None
     centroid = pts.mean(axis=0)
     sv = np.linalg.svd(pts - centroid, compute_uv=False)
-    if sv[1] < 1e-4:  # the points lie along a line: no face to take a normal of
+    if sv[1] < 1e-4:
         return None
-    # near: within the stereo noise, so a clean face keeps its points whatever its range, while
-    # a second surface a few noise widths back is not taken in by a plane tilted across the two
-    # (within MIXED_SPREAD_M, 15 mm, a tilted plane holds 90 % of that 40 mm step, either surface
-    # 50 %)
     s_st = _p3d_stereo_sigma(depth, float(np.median(pts[:, 2])))
     near = max(0.005, 2.0 * s_st) if math.isfinite(s_st) else 0.005
-    # "up" here is toward the camera: fit_plane turns the normal along it
     fit = og.fit_plane(pts, -centroid, max_tilt_deg=P3D_FACE_MAX_DEG, thresh_m=near)
     if fit is None:
         return None
     n, d = fit["n"], fit["d"]
-    inl = np.abs(pts @ n + d) < near  # fit_plane's own inliers
+    inl = np.abs(pts @ n + d) < near
     s_n, s_d, _ = _p3d_plane_sigmas(pts[inl], n, d, depth)
     spread = float(np.subtract(*np.percentile(pts @ n + d, [75.0, 25.0]))) / og.IQR_TO_SIGMA
     return {
@@ -1535,9 +1433,8 @@ def _p3d_compute(
         um, vm = (u0 + u1) / 2.0, (v0 + v1) / 2.0
         centre = (um, vm)
         named = {"c": (um, vm), "bm": (um, v1), "tm": (um, v0), "bl": (u0, v1), "br": (u1, v1)}
-        named.update(tl=(u0, v0), tr=(u1, v0), ml=(u0, vm), mr=(u1, vm))  # the rim, for depth
+        named.update(tl=(u0, v0), tr=(u1, v0), ml=(u0, vm), mr=(u1, vm))
         what = "box"
-    # every ray this answer needs in one inversion (the lens inverse is most of its cost)
     ray_arr = og.pixel_ray(list(named.values()), K, dist)
     if not np.isfinite(ray_arr).all():
         return {
@@ -1557,7 +1454,7 @@ def _p3d_compute(
     try:
         tf = _ub.torso_frame(q17, model) if q17 is not None else None
         tf_why = "" if q17 is not None else "the frame's body sample carries no joint positions"
-    except Exception as exc:  # noqa: BLE001 — no model here: the stereo method still answers
+    except Exception as exc:  # noqa: BLE001
         tf, tf_why = None, f"the robot model cannot be loaded here: {type(exc).__name__}: {exc}"
     up_t, up_why = None, ""
     if tf is None:
@@ -1565,17 +1462,14 @@ def _p3d_compute(
     else:
         try:
             up_t = og.up_in_torso(tf["R"], quat)
-        except (TypeError, ValueError):  # zeros (before the IMU's first packet), or not numbers
+        except (TypeError, ValueError):
             up_why = (
                 "this frame's body sample carries no IMU orientation, so which way is up is unknown"
             )
     up_c = None if up_t is None else R_tc.T @ up_t
 
-    # ---- stereo: the depth window at the pixel (the central part of a box)
     win = None
     if depth is not None:
-        # the depth pixel of a colour pixel: its ray through the depth frame's own lens
-        # (oak_geometry.to_depth_pixel, on the rays already inverted)
         Kd, dd = depth["K"], depth["dist"]
         if kind == "point":
             win = og.depth_window(depth["depth_mm"], center_d=og.project(rays["c"], Kd, dd)[0][0])
@@ -1595,12 +1489,8 @@ def _p3d_compute(
         method = "stereo"
         z = float(win["z_m"])
         s_st = _p3d_stereo_sigma(depth, z)
-        if not math.isfinite(s_st):  # not counted, and said: see noise_missing below
+        if not math.isfinite(s_st):
             s_st = 0.0
-        # a box answers the middle of its front face, as the plane methods do: its window's
-        # face, from its bottom row up to its top row. The box's centre pixel is not that middle:
-        # seen 47° down the face leans in the picture, and the synthetic bag's centre pixel sits
-        # 3.5 cm to its side
         fp = _p3d_face_plane(depth, win) if kind == "box" else None
         got = None
         if fp is not None:
@@ -1610,14 +1500,6 @@ def _p3d_compute(
         if got is not None:
             p_c, onb, cov_c = got
             if fp["mixed"]:
-                # two surfaces in the window: which one the object is does not average away. The
-                # face's s_d is its fit's standard error, the spread / sqrt(N): how well the plane
-                # is placed, not which surface it is (a window of 470 and 530 mm depths would
-                # answer 5.6 mm at 2-sigma, "within", 30 mm from either surface). So the spread
-                # goes in whole, as depth along the ray, as the pixel's window spread does below:
-                # the larger of the window's depth spread and the spread about the face, the
-                # latter as depth (a gap g along the normal is g / |n. r| in depth along the ray r
-                # = [x, y, 1])
                 r = p_c / p_c[2]
                 s_amb = max(
                     float(win["spread_m"]),
@@ -1645,7 +1527,6 @@ def _p3d_compute(
                     "centre pixel at the window's median depth, not the middle of its face"
                 )
     else:
-        # ---- a plane: the counter under the target, from the stereo depth or the given height
         why_not = []
         if depth is None:
             why_not.append(depth_why)
@@ -1668,8 +1549,6 @@ def _p3d_compute(
             else:
                 pos = np.asarray(tf["pos"], dtype=np.float64)
                 up_b = np.asarray(tf["R"], dtype=np.float64) @ up_t
-                # the torso origin's height above the floor along gravity (the floor through the
-                # body frame's origin, under the soles): pos[2] with the pelvis level
                 h_t0 = float(up_b @ pos)
                 cam_h = h_t0 + float(up_t @ t_tc)
                 if counter_h > cam_h - 0.05:
@@ -1693,7 +1572,6 @@ def _p3d_compute(
                     "metres) to point on the counter instead"
                 )
             return {"refused": "; ".join(w for w in why_not if w)}
-        # why the stereo method did not answer, said first on the depth line
         plane["instead_of"] = "; ".join(w for w in why_not if w)
         x = centre if kind == "point" else (um, v1, v0)
         got = _p3d_plane_cov(
@@ -1725,11 +1603,7 @@ def _p3d_compute(
     p_t = R_tc @ p_c + t_tc
     cov_t = og.cov_torso(cov_c, R_tc, p_t - t_tc, calib.pos_std_m, calib.rot_std_rad)
     cov_t = 0.5 * (cov_t + cov_t.T)
-    off = math.degrees(math.atan(math.hypot(rays["c"][0], rays["c"][1])))  # off_axis_deg's rule
-    # the stereo methods' sigma counts the stereo unit's own depth noise from the depth frame's
-    # baseline_m and fx_mono; a unit that could not read its stereo calibration leaves them unset,
-    # and the sigma is then without that term (at 1.1 m that answers "within" at 7.5 mm, where
-    # the stereo noise alone is 22.7 mm at 2-sigma). plane:given reads no depth
+    off = math.degrees(math.atan(math.hypot(rays["c"][0], rays["c"][1])))
     noise_missing = method != "plane:given" and not math.isfinite(_p3d_stereo_sigma(depth, 1.0))
     if noise_missing:
         notes.append(
@@ -1772,22 +1646,11 @@ class Toolbox:
         self.probe = probe
         self.main = main
         self.events = events
-        #: the toolset label /tools reports: "raw", "raw+twin" where a twin is configured (set by
-        #: build_toolbox)
         self.toolset_name = "raw"
-        #: the read-only wire tap behind /raw/scan|pose|body;
-        #: None when the device server runs without the sensor wires
         self.tap = None
-        self.twin = None  # the twin lane, set by the server when configured
-        #: reflection | idle — set via POST /phase (token-gated), never by a tool: the reflection
-        #: turn must not be able to move the robot, and that has to hold server-side, not as a
-        #: sentence in the prompt.
+        self.twin = None
         self.phase = "idle"
-        #: per gripper side, the (state, frozen) pair the agent last saw of it on a decorated
-        #: reply: a slip, a fault and a freeze are pushed once each, on the transition
         self._grip_seen: dict = {}
-
-    # ---- plumbing -----------------------------------------------------------
 
     def _emit(self, kind: str, **fields) -> None:
         self.events.emit(kind, **fields)
@@ -1805,17 +1668,12 @@ class Toolbox:
             if soc is not None:
                 fl = " · BATTERY FLOOR" if st.get("battery_floor") else ""
                 notes.append(f"soc={int(soc)}%{fl}")
-                # the soft wrap-up threshold rides the trailer, on every
-                # decorated reply
                 if st.get("battery_floor") is not True and int(soc) <= 24:
                     notes.append(
                         "WRAP UP NOW: return toward HOME with "
                         "margin — the drive refuses all motion "
                         "at 20%"
                     )
-            # a HALT that fired BETWEEN tool calls: pushed ONCE on the
-            # next decorated reply, so the agent learns of it — mid-goto
-            # the wait loop already reports it
             lh = st.get("last_halt")
             if (
                 isinstance(lh, dict)
@@ -1823,16 +1681,8 @@ class Toolbox:
                 and lh["t"] != getattr(self, "_halt_seen_t", None)
             ):
                 age = max(0.0, time.time() - float(lh["t"]))
-                # age-capped: _halt_seen_t lives in THIS process while
-                # last_halt persists in the facade, so without the cap
-                # every device restart would re-surface a halt from a
-                # previous session as a fresh alarm. Also never announce
-                # the operator's own verb. MARK SEEN ONLY WHAT GETS
-                # HANDLED: marking before the filters would permanently
-                # swallow a real halt whose announcement is merely late
-                # (a first tool call 11 min after the button).
                 if lh.get("why") == "device halt()":
-                    self._halt_seen_t = lh["t"]  # own verb: not news
+                    self._halt_seen_t = lh["t"]
                 elif age < 600:
                     self._halt_seen_t = lh["t"]
                     notes.append(
@@ -1852,12 +1702,6 @@ class Toolbox:
         except Exception:  # noqa: BLE001
             pass
         try:
-            # the jaws: a slip, a fault, a freeze that happened BETWEEN tool calls,
-            # pushed ONCE each on the next decorated reply, the halt's rule — read off the
-            # drive's snapshot the facade passes through in the same get_state. The first sight
-            # of a side seeds silently: the device restarts, and a hold that predates this
-            # process is not news. An event that began and ended between two
-            # replies shows only as the jaws' end state (the tap keeps no event frames).
             for side, g in (st.get("grippers") or {}).items():
                 if isinstance(g, dict) and g:
                     self._grip_seen[side], line = _grip_news(
@@ -1874,9 +1718,6 @@ class Toolbox:
             pass
         return ("\n[" + " | ".join(notes) + "]") if notes else ""
 
-    # ---- perception ---------------------------------------------------------
-
-    #: where tools may save files for the agent: its scratch root (set from the config)
     agent_scratch_root: str = "/srv/asena_agent/scratch"
 
     def _scratch_dir(self, path: str, arg: str = "save_dir") -> tuple[_ScratchSink | None, str]:
@@ -1903,12 +1744,12 @@ class Toolbox:
         cand = _P(path).expanduser()
         try:
             cand = (cand if cand.is_absolute() else root / cand).resolve()
-        except (OSError, ValueError, RuntimeError) as exc:  # a NUL byte, a loop of links
+        except (OSError, ValueError, RuntimeError) as exc:
             return None, f"ERROR: {arg} {str(path)[:120]!r} is not a directory name ({exc})"
         if root not in cand.parents and cand != root:
             return None, f"ERROR: {arg} must be inside your scratch ({root})"
         try:
-            if not os.path.isdir(base):  # the operator's side, made by name as before
+            if not os.path.isdir(base):
                 os.makedirs(base, exist_ok=True)
             return _ScratchSink.walk(base, [*head, *cand.relative_to(root).parts], cand), ""
         except (OSError, ValueError) as exc:
@@ -1960,7 +1801,6 @@ class Toolbox:
                 return err
             out_dir = sink.path
 
-        # ---- the scan: still_s of registered frames, already in the agent's map frame
         pts_list: list = []
         seen_t: set = set()
         if tap is not None:
@@ -1984,11 +1824,7 @@ class Toolbox:
         sector_txt, free_ahead, n_pts, floor_z = "no scan frames (SLAM lane down?)", None, 0, None
         topdown_png = None
         P = _np.concatenate(pts_list) if pts_list else _np.zeros((0, 3), dtype="<f4")
-        if P.shape[0] >= 50:  # an empty or near-empty window is 'no scan', not a crash
-            # the slam_scan wire IS the agent's map frame — x forward at boot, y RIGHT, z DOWN,
-            # the numbers goto()/state() speak (tap.py, /raw/scan?frame=map). No flip: a flip
-            # here would mirror every sector about the map's y=0 line and read the ceiling as the
-            # floor
+        if P.shape[0] >= 50:
             n_pts = int(P.shape[0])
             dx, dy = P[:, 0] - x0, P[:, 1] - y0
             rng = _np.hypot(dx, dy)
@@ -2001,7 +1837,7 @@ class Toolbox:
             band = (
                 (P[:, 2] < floor_z - 0.15) & (P[:, 2] > floor_z - 1.8) & (rng > 0.3) & (rng <= 8.0)
             )
-            bearing = _np.degrees(_np.arctan2(dy, dx)) - hdg  # clockwise-positive, like the heading
+            bearing = _np.degrees(_np.arctan2(dy, dx)) - hdg
             rel = (bearing + 180.0) % 360.0 - 180.0
             sec = (_np.round(rel / 30.0).astype(int)) % 12
             names = [
@@ -2073,7 +1909,6 @@ class Toolbox:
                 except OSError as exc:
                     notes.append(f"points.npz not written ({exc.strerror or exc})")
 
-        # ---- the views: the camera wire's equirect cut into levelled perspectives
         sheet_jpg = None
         cam_txt = "no camera frame"
         if tap is not None and int(views) > 0:
@@ -2175,12 +2010,7 @@ class Toolbox:
         lines += notes
         return "\n".join(lines)
 
-    # ---- the head camera ----------------------------------------------------------------------
-
-    #: the installed head-camera calibration (build_toolbox sets it from --head-calib)
     head_calib_path: str = "~/.asena/head_oak_calib.json"
-    #: the frames the agent looked at (head_view.PinStore), shared with /raw/oak?seq=; build_toolbox
-    #: makes one, a Toolbox built by hand gets one at its first look
     head_pins = None
 
     def _head_pins(self):
@@ -2228,17 +2058,10 @@ class Toolbox:
             return next((f for f in reversed(frames) if has_depth(f)), None) if want_depth else None
 
         def captured_after(f) -> bool:
-            # a capture time ahead of this clock proves nothing: such a frame is never "new", and
-            # the caller refuses it by its age (else a frame stamped 30 s ahead would be taken
-            # over the newest one, which has no capture time at all)
             tc = hv.capture_time(f[0])
             return tc is not None and t_call < tc <= time.time() + hv.OAK_STALE_S
 
         def pairing(f, kept) -> bool:
-            # whether f's unit sends depth: a depth=false frame alone says nothing, since the
-            # stereo unit marks every second frame so (at the real 10 Hz the odd frame comes
-            # first in about half the looks, and would be pinned without depth 0.1 s before its
-            # successor's pair arrives)
             if not want_depth:
                 return False
             run = f[0].get("run")
@@ -2255,12 +2078,12 @@ class Toolbox:
             got = newest_paired(new)
             if got is not None:
                 return got, True
-            if new and not pairing(new[-1], kept):  # colour only: no depth to wait for
+            if new and not pairing(new[-1], kept):
                 return new[-1], True
             if time.time() >= deadline:
                 break
             await asyncio.sleep(0.02)
-        if new:  # no frame of the call's had its depth within the wait: the newest, without
+        if new:
             return new[-1], True
         if not kept:
             return None, False
@@ -2273,7 +2096,7 @@ class Toolbox:
         one to come."""
         try:
             pr = await self.probe.acall("pixel_proposal", {}, rcv_ms=2500)
-        except Exception as exc:  # noqa: BLE001 — the probe's own errors come back as a dict
+        except Exception as exc:  # noqa: BLE001
             pr = {"status": "error", "message": f"{type(exc).__name__}: {exc}"}
         if not isinstance(pr, dict) or pr.get("status") != "ok":
             msg = str((pr or {}).get("message") or "no reply")[:120]
@@ -2417,7 +2240,6 @@ class Toolbox:
         tap = getattr(self, "tap", None)
         if tap is None:
             return refuse("this device server taps no sensor wires, so it has no head camera")
-        # the arguments first, then the scratch: a typo must cost no wait
         try:
             pts = _coords(
                 points, 2, "points must be a list of [u, v] camera pixels (the rulers' units)"
@@ -2438,14 +2260,13 @@ class Toolbox:
                 return err
         try:
             pins = self._head_pins()
-            fresh = False  # this look pinned the frame for the first time
+            fresh = False
             after_call = False
             if frame is not None:
-                # a pin from before a restart, or a number two runs share, is refused by name
                 pin, why = self._head_pin(tap, frame)
                 if pin is None:
                     return refuse(why)
-                if pin.depth is None:  # pinned before its depth arrived: the ring may hold it now
+                if pin.depth is None:
                     late = tap.by_seq("oak_depth", pin.seq, run=pin.run)
                     pin = pin if late is None else dataclasses.replace(pin, depth=late)
             else:
@@ -2464,7 +2285,6 @@ class Toolbox:
                 meta = rgb[0]
                 now = time.time()
                 age = hv.capture_age_s(meta, now)
-                # stale by CAPTURE time, however recently it arrived
                 if age is None:
                     return refuse(
                         "the newest head-camera frame carries no capture time, so its age is "
@@ -2497,7 +2317,7 @@ class Toolbox:
                 body = near[0] if near is not None else None
                 grips = _head_grip_readings(tap, t_cap)
                 old, _ = pins.get(seq, run=run, now=now)
-                if old is not None:  # the camera sent nothing newer: the same frame again
+                if old is not None:
                     pin = dataclasses.replace(
                         old,
                         depth=old.depth or depth,
@@ -2521,7 +2341,6 @@ class Toolbox:
             )
             title = f"frame {pin.seq} · {where} · rulers: camera pixels"
             marks = [{"u": u, "v": v, "label": str(i + 1)} for i, (u, v) in enumerate(pts)]
-            # the gripper overlay's joints and jaw width; the calibration is _draw's
             grip = await self._head_gripper(tap, pin, mode, q_pose, side) if mode else None
             model = None
             if grip is not None:
@@ -2541,15 +2360,13 @@ class Toolbox:
                     ]
                 gm, grip_why = None, ""
                 if grip is not None:
-                    # without a calibration for this frame the overlay refuses first, whatever
-                    # else it lacks; the picture still comes
                     grip_why = why if calib is None else grip["why"]
                     if not grip_why:
                         try:
                             gm = hv.gripper_marks(
                                 grip["q_pose"], grip["q_cam"], side, calib, grip["width_m"], model
                             )
-                        except Exception as exc:  # noqa: BLE001 — no model here: the picture stays
+                        except Exception as exc:  # noqa: BLE001
                             grip_why = (
                                 f"the robot model could not place your arm here "
                                 f"({type(exc).__name__}: {str(exc)[:160]})"
@@ -2560,20 +2377,15 @@ class Toolbox:
                     for i, (u, v, ok) in enumerate(projected)
                     if ok
                 ]
-                # the caption is not lengthened for the overlay: the idle gripper is drawn in the
-                # caption's band (picture rows 418-459, the caption's 450-467), and naming the
-                # gripper there brings its end to 20 px of the jaws (measured); the text names
-                # the overlay instead
                 return calib, why, projected, gm, grip_why, hv.render(pin.jpeg, win, shown, title)
 
             try:
                 calib, why_uncal, projected, gm, grip_why, png = await asyncio.to_thread(_draw)
-            except Exception as exc:  # noqa: BLE001 — a frame that will not decode is refused
+            except Exception as exc:  # noqa: BLE001
                 return refuse(
                     f"frame {pin.seq}'s picture could not be made ({type(exc).__name__}: "
                     f"{str(exc)[:120]}); look again"
                 )
-            # pinned once it rendered; a look at a pinned frame restarts its time
             pin = dataclasses.replace(pin, t_pin=time.time())
             pins.put(pin)
 
@@ -2597,7 +2409,6 @@ class Toolbox:
             if sink is not None:
                 saved_at, saved = await asyncio.to_thread(_head_save, sink, pin, calib, why_uncal)
 
-            # ---- the text
             lines = []
             cap_age = hv.capture_age_s(meta)
             age_txt = (
@@ -2675,9 +2486,6 @@ class Toolbox:
             if sink is not None:
                 lines.append(f"saved: {saved_at} ({', '.join(saved)})")
             if len(pins.runs_of(pin.seq)) > 1:
-                # said now, not at the pointing: a look that drew a number the camera's previous
-                # run left pinned would otherwise cost the agent a refused call (frame=N alone
-                # never settles for the newer of the two)
                 lines.append(
                     f"pinned: frame {pin.seq}, but a frame from before the camera restarted is "
                     f"pinned as frame {pin.seq} too, so frame={pin.seq} names two pictures and "
@@ -2702,7 +2510,6 @@ class Toolbox:
                 calibrated=calib is not None,
                 attached=attached,
                 pins=len(pins),
-                # only when asked: a plain look's event carries no gripper block
                 **(
                     {}
                     if grip is None
@@ -2720,8 +2527,6 @@ class Toolbox:
                 ),
             )
             if fresh:
-                # the frame the agent saw, byte for byte, into the deck's gallery and the bag
-                # ('frame', not 'seq': the events lane stamps its own seq on every event)
                 jpeg = pin.jpeg
                 art = {
                     "tool": "head_look",
@@ -2812,17 +2617,12 @@ class Toolbox:
         except ValueError as exc:
             return refuse(str(exc))
         calib_path = getattr(self, "head_calib_path", "")
-        # 1. a calibration at all, first: an uncalibrated robot answers alike whatever frame is
-        # named (a first load inverts the lens over the whole frame, ~30 ms: off the loop)
         calib, why = await asyncio.to_thread(hoc.load_head_calib, calib_path)
         if calib is None:
             return refuse(why)
-        # 2. the pinned frame, in the camera's current run, and the only one of its number
         pin, why = self._head_pin(tap, frame)
         if pin is None:
             return refuse(why)
-        # 1b. the calibration was solved in THAT frame's image: only the pin says which image. Off
-        # the loop: a reinstall since step 1 reloads, and the lens check costs ~30 ms
         calib, why = await asyncio.to_thread(hv.load_calib_for, pin.meta, calib_path)
         if calib is None:
             return refuse(why)
@@ -2833,25 +2633,17 @@ class Toolbox:
                     f"({cu:g}, {cv:g}) is outside the {W}x{H} frame: give full-frame camera "
                     "pixels, read off the rulers as they are"
                 )
-        # 3-4. the body sample of the frame's capture time against the newest one (fresh by its
-        # capture time): the frame's pixels mean what they meant only while the torso stays put.
-        # Both by their capture times alone: never by when a sample arrived, and a sample stamped
-        # in the future never passes as fresh. A look pins only a sample found by its capture
-        # time (WireTap.nearest), so a pinned one without it is no sample of the frame's time
         then = pin.body if _p3d_stamp(pin.body) is not None else None
         body_now, now_why = _p3d_body_now(tap)
         why = now_why if then is not None and now_why else hv.body_moved(then, body_now)
         if why:
             return refuse(why)
         odom_note = hv.odometry_not_compared(then, body_now)
-        # the frame's depth: pinned with it, or arrived since
         dep = pin.depth or tap.by_seq("oak_depth", pin.seq, run=pin.run)
         depth, depth_why, depth_fix = None, "", "ask the person to check the oak_stereo unit"
         if dep is None:
             depth_why = f"frame {pin.seq} has no depth"
             if pin.meta.get("depth") is True:
-                # the stereo unit sent it this frame's depth, and it never arrived: the unit is up,
-                # so asking the person to start it would cost a round trip for nothing
                 depth_fix = "look again (the stereo unit is running; this frame's depth was lost)"
             else:
                 depth_fix = "ask the person to start the oak_stereo unit, then look again"
@@ -2860,8 +2652,6 @@ class Toolbox:
             if depth is None:
                 depth_why = f"frame {pin.seq}'s depth frame is malformed"
             elif depth["geometry"] == "unknown":
-                # never guessed raw or pinhole: a guess puts the pixel on the wrong
-                # depth pixel, near an edge on the wrong surface
                 depth_why = (
                     f"frame {pin.seq}'s depth does not say which lens it is aligned to (geometry "
                     "unknown), and a pixel is never matched to depth by a guess"
@@ -2884,7 +2674,7 @@ class Toolbox:
                 model,
                 pin.body.get("quat_wxyz"),
             )
-        except Exception as exc:  # noqa: BLE001 — a failed measurement is a refusal, not a crash
+        except Exception as exc:  # noqa: BLE001
             return refuse(
                 f"frame {pin.seq}: the point could not be computed ({type(exc).__name__}: "
                 f"{str(exc)[:120]}); look again"
@@ -2892,7 +2682,6 @@ class Toolbox:
         if "refused" in res:
             return refuse(res["refused"])
 
-        # ---- the text
         method, win, plane, face = res["method"], res["win"], res["plane"], res["face"]
         p_t, sig = res["p_t"], res["sigma"]
         if kind == "point":
@@ -2909,9 +2698,6 @@ class Toolbox:
             f"[{sig[0] * 1000:.1f}, {sig[1] * 1000:.1f}, {sig[2] * 1000:.1f}] mm per torso "
             f"axis{grav}" + (", without the stereo noise term (below)" if no_noise else "")
         )
-        # the verdict: never "within" for a MIXED window, whatever its sigma, and never "within"
-        # with a term of the sigma missing: unknown then, unless the sigma without it is already
-        # past the budget (the missing term only adds)
         budget = f"the {P3D_BUDGET_M * 100:g} cm grasp budget"
         worst = f"2-sigma along its least sure direction is {res['worst_2s'] * 1000:.1f} mm"
         if res["mixed"]:
@@ -3029,8 +2815,6 @@ class Toolbox:
                 )
         lines += res["notes"]
 
-        # ---- the picture: the frame at zoom 2 on the target (a box: zoomed out until it fits),
-        # what was sampled, and the point projected back
         if picture:
             if kind == "point":
                 win_pic = hv.window(target, P3D_PICTURE_ZOOM, W, H)
@@ -3070,7 +2854,7 @@ class Toolbox:
 
             try:
                 png = await asyncio.to_thread(_draw)
-            except Exception as exc:  # noqa: BLE001 — the answer stands without its picture
+            except Exception as exc:  # noqa: BLE001
                 lines.append(f"picture not made ({type(exc).__name__}: {str(exc)[:120]})")
             else:
                 before = len(self._attach_slot())
@@ -3107,7 +2891,7 @@ class Toolbox:
             valid=None if win is None else round(float(win["valid_frac"]), 3),
             spread_mm=round(spread * 1000, 2) if math.isfinite(spread) else None,
             mixed=res["mixed"],
-            within_budget=within,  # None: unknown (a term of the sigma is missing)
+            within_budget=within,
             body=r5(body),
         )
         return "\n".join(lines)
@@ -3124,8 +2908,6 @@ class Toolbox:
             f"pano {r.get('w')}x{r.get('h')} (frame {r.get('frame_id')}, "
             f"age {r.get('age_s')}s; ticks F/R/B/L)" + await self._decorations()
         )
-
-    # ---- state / comms --------------------------------------------------------
 
     async def state(self) -> str:
         r = await self.probe.acall("get_state", {}, rcv_ms=2500)
@@ -3150,21 +2932,13 @@ class Toolbox:
             )
             + f" · guard={'on' if r.get('guard_enabled') else 'observe-only'}"
             + f" · last: {str(r.get('last_result'))[:120]}"
-            # the jaws, where the drive serves a gripper: its snapshot as the facade passes it
-            # through — a drive without grippers reports none, and the line then carries no jaws
             + _grip_state_line(r.get("grippers"))
-            # state() is the tool the failure paths explicitly send the
-            # agent to ("check state()"), so it carries the decorations:
-            # without them the one place a confused agent is told to look
-            # would be a place the HALTED announcement could never appear
             + await self._decorations()
         )
 
-    #: speech is ~14 chars/second aloud; the relay blocks until the
-    #: utterance finishes, so the deadline must follow the TEXT
     SAY_CHARS_PER_S = 14.0
     SAY_MAX_CHARS = 300
-    SAY_TAIL_S = 1.0  # silence kept after the estimated end of the utterance
+    SAY_TAIL_S = 1.0
 
     async def say(self, text: str) -> str:
         """Speak. The deadline scales with the text, and a truncation is
@@ -3177,10 +2951,6 @@ class Toolbox:
         raw = str(text)
         spoken = raw[: self.SAY_MAX_CHARS]
         budget = int(len(spoken) / self.SAY_CHARS_PER_S * 1000) + 8000
-        # The drive answers when playback has STARTED, not when it has ended, so a second say (or
-        # any next action) would step on the first while the person is still listening. One
-        # utterance at a time, and the tool returns only after the estimated speaking time has
-        # passed.
         lock = getattr(self, "_say_lock", None)
         if lock is None:
             lock = self._say_lock = asyncio.Lock()
@@ -3223,14 +2993,12 @@ class Toolbox:
             g = await self.main.acall("listen_result", {}, rcv_ms=4000)
             if g.get("status") == "ok" and not g.get("listening"):
                 self._emit("device_result", tool="listen", ok=True)
-                return f"heard: {g.get('text') or '(nothing)'}"  # mic_capture's key is `text`
+                return f"heard: {g.get('text') or '(nothing)'}"
             if g.get("status") == "error":
                 self._emit("device_result", tool="listen", ok=False)
                 return f"ERROR: {g.get('message')}"
         self._emit("device_result", tool="listen", ok=False)
         return "ERROR: listen did not finish in time"
-
-    # ---- locomotion (proposals only — the device layer never GOes) ------------
 
     async def _propose_and_wait(
         self,
@@ -3265,27 +3033,12 @@ class Toolbox:
         t_prop = None
         misses = 0
         loop = asyncio.get_event_loop()
-        # TWO clocks: `wait_s` is how long the card may sit UNANSWERED on the deck;
-        # PROPOSAL_HARD_CAP_S bounds the whole call. A walk that the person approved keeps this
-        # call open until it ends — the tool's return IS the agent's outcome channel, and a
-        # "STILL RUNNING" while the robot walks sends the agent polling state() and reading
-        # platform code to learn what happened to its own request.
-        # A leg card (leg_pending) is the walk's own pause, not silence: the facade times it out.
-        # A stage card (stage_pending) is the chain's: the arm's keep bounds it, and the
-        # facade denies the card itself when the keep ends.
         answer_deadline = loop.time() + wait_s
         hard_deadline = loop.time() + self.PROPOSAL_HARD_CAP_S
         while loop.time() < hard_deadline:
             await asyncio.sleep(1.0)
             pr = await self.probe.acall("pixel_proposal", {}, rcv_ms=2500)
             p = pr.get("proposal") or {}
-            # A FAILED POLL IS NOT EVIDENCE OF ANYTHING. Read as "the
-            # timestamp changed", a transient error (empty proposal,
-            # t=None) would report SUPERSEDED while the robot is still
-            # walking — and if the FIRST poll failed, t_prop would latch
-            # None and every later poll would look superseded. Errors are
-            # retried; only a genuinely different, non-null timestamp
-            # seen twice means someone took the slot.
             if pr.get("status") == "error" or not p.get("t"):
                 misses += 1
                 if misses >= 8:
@@ -3310,8 +3063,6 @@ class Toolbox:
             if st in ("denied", "done_arrived", "done_stopped") and resolved is not None:
                 resolved.update({"t": t_prop, "state": st, "t_resp": p.get("t_resp")})
                 if "stages" in p:
-                    # a chain's card: which stages played and how, the stage the card
-                    # ended on, the chain's outcome — the tool reports them stage by stage
                     resolved.update(
                         {
                             "stages": p.get("stages"),
@@ -3321,7 +3072,6 @@ class Toolbox:
                     )
             if st == "denied":
                 why = p.get("deny_reason") or "operator DECLINED"
-                # WHO resolved it: the deck's record of each card's answer
                 self._emit(
                     "proposal_resolved",
                     tool=tool,
@@ -3345,18 +3095,9 @@ class Toolbox:
             "stop it"
         )
 
-    #: the whole of one motion call, approved walk included: a 12 m goal is six 2 m cards, each
-    #: waiting on a person, so minutes are normal; half an hour is not
     PROPOSAL_HARD_CAP_S = 1800.0
 
-    #: attached images are resized to this width — ~700-900 tokens per
-    #: image at Claude vision rates; 4 cardinals ~= 3-4k tokens per look
     ATTACH_MAX_W = 768
-    #: images per TASK (reset when the harness posts its task_start note): an agent looking
-    #: every turn burns ~4k image tokens per turn, without end. Past this, tools still work and
-    #: still describe what they saw —
-    #: they just stop attaching, and SAY so, instead of leaving the agent wondering why it went
-    #: blind.
     IMAGE_BUDGET = 120
 
     def _reset_image_budget(self) -> None:
@@ -3396,11 +3137,6 @@ class Toolbox:
                 )
             buf = io.BytesIO()
             img.convert("RGB").save(buf, "JPEG", quality=80)
-            # the format is what we ACTUALLY encoded, not what the
-            # caller asked for: _attach always re-encodes to JPEG, so a
-            # caller's fmt="png" would produce an image/png MCP block over
-            # JPEG bytes — which the API rejects, erroring the agent's
-            # whole turn every time it looks
             self._attach_slot().append({"format": "jpeg", "label": label, "data": buf.getvalue()})
         except Exception as exc:  # noqa: BLE001
             self._emit("device_result", tool="_attach", ok=False, error=str(exc)[:80])
@@ -3408,9 +3144,6 @@ class Toolbox:
     def take_attachments(self) -> list[dict]:
         """Pop the images staged by THIS call (contextvar-scoped)."""
         out = list(_CALL_IMAGES.get(None) or [])
-        # back to None, not to a REUSED empty list: _attach_slot() would
-        # otherwise keep appending to the same object, so a later call in
-        # the same context would inherit the earlier one's slot
         _CALL_IMAGES.set(None)
         return out
 
@@ -3493,13 +3226,8 @@ class Toolbox:
             params["summary"] = str(summary)[:160]
         return await self._propose_and_wait("nav_campaign", params, "walk", wait_s=600.0)
 
-    #: where the upper-body validator finds the robot model (set by build_toolbox from the config)
     robot_model: str = "backends/g1_mujoco/assets/menagerie/unitree_g1/g1_with_yam.xml"
-    #: saved motions by name: the shipped library, then the agent's workspace
     motion_dirs: tuple = ("refs/robot/motions", "/srv/asena_agent/workspace/motions")
-    #: lane tools (LANE_TOOLS) this box serves: upper_body, observe and walk, HEAD_TOOLS where an
-    #: OAK wire is configured, GRIP_TOOLS where a gripper wire is and TWIN_TOOLS where a twin is
-    #: (build_toolbox); empty on a box built by hand
     lanes: frozenset = frozenset()
 
     async def upper_body(
@@ -3596,10 +3324,6 @@ class Toolbox:
         model = _P(self.robot_model)
         if not model.is_absolute():
             model = _P(__file__).resolve().parents[2] / model
-        # Where the arms ARE: the measured joints from the body wire (SONIC's idle pose is not this
-        # process's neutral: validating against the commanded default snaps both arms and the
-        # waist at every onset). A held pose overrides (the drive commands it); the drive's
-        # commanded pose is the last resort.
         q_now = None
         cur: dict = {}
         try:
@@ -3611,7 +3335,7 @@ class Toolbox:
                 pose = cur.get("upper_body_pose")
                 if isinstance(pose, list) and len(pose) == 17:
                     q_now = [float(v) for v in pose]
-        except Exception:  # noqa: BLE001 — no drive: the validator falls back to neutral
+        except Exception:  # noqa: BLE001
             q_now = None
         measured = _ub.measured_upper_body(getattr(self, "tap", None))
         held_now = cur.get("upper_body_hold") if isinstance(cur, dict) else None
@@ -3622,10 +3346,6 @@ class Toolbox:
             and measured is None
             and not (isinstance(held_now, list) and len(held_now) == 17)
         ):
-            # the body wire is configured but silent: nobody knows where the arms ARE, and the
-            # drive's commanded default is not an answer (a saved motion anchored to NEUTRAL while
-            # the arms sit at SONIC's idle snaps 0.55 rad at the shoulder yaw on the first frame).
-            # Refuse; never guess.
             self._emit("device_result", tool="upper_body", ok=False, refused="no measured pose")
             return (
                 "REFUSED: no fresh measured arm pose — the body wire (/raw/body) has no frame "
@@ -3633,9 +3353,6 @@ class Toolbox:
                 "state() and the body wire, then retry"
             )
         refuse = self._upper_body_refused
-        # the grasp is checked before anything is proposed, like the record's home below; with a
-        # frame, the torso the target was measured in must still be the torso now, the rule
-        # point_to_3d measured it under
         g_side, g_target, q_cap = None, None, None
         if grasp is not None:
             from asena.device import head_view as hv
@@ -3662,7 +3379,6 @@ class Toolbox:
                     why = "its body sample carries no joints, so where your torso was is unknown"
                 if why:
                     return refuse(f"grasp's frame {g_frame}: {why}")
-        # the record's home is checked BEFORE anything is proposed: a typo must not cost the play
         rec_sink = None
         rec_path = None
         if record_dir:
@@ -3680,14 +3396,11 @@ class Toolbox:
         }
         try:
             if stages is not None:
-                # a STAGE CHAIN: one card per stage, the arm kept between the cards
                 if trajectory or motion:
                     return refuse("give stages OR a trajectory/motion, not both")
                 return await self._upper_body_chain(stages, hold, summary, scene, **run)
             return await self._upper_body_one(trajectory, hold, summary, motion, scene, **run)
         finally:
-            # closed on EVERY way out: a refusal after the sink opened — a saved motion's name,
-            # a validation — would leak its fd
             if rec_sink is not None:
                 rec_sink.close()
 
@@ -3764,7 +3477,7 @@ class Toolbox:
                 q_end,
                 caption,
             )
-        except Exception as exc:  # noqa: BLE001 — the line stays without its picture
+        except Exception as exc:  # noqa: BLE001
             pic = {
                 "preview": None,
                 "why": f"the picture could not be drawn ({type(exc).__name__}: {str(exc)[:120]})",
@@ -3840,17 +3553,12 @@ class Toolbox:
             return f"REFUSED: {exc}"
         rows = _ub.as_rows(t, Q)
         if hold:
-            # a held pose rides every later walk: its reach ahead of the centre is checked here,
-            # before any card, against the planner's clearance
             why = _carry_refused(model, [float(v) for v in rows[-1][1:]])
             if why:
                 return refuse(why)
         scene_txt = str(rep.get("scene_text") or "")
         if scene_txt:
-            # the person sees what the agent says is there and how close the motion comes to it
             summary = (f"{summary} · " if summary else "") + scene_txt
-        # the grasp (_grasp_card): judged at the card's own last row, the camera where
-        # the body wire measures the torso now
         gc: dict = {}
         if grasp is not None:
             q_end = [float(v) for v in rows[-1][1:]]
@@ -3860,8 +3568,6 @@ class Toolbox:
                 gc = await self._grasp_card(model, grasp, q_cam, q_end)
             except ValueError as exc:
                 return refuse(str(exc))
-            # FIRST in the summary: the tool and the facade both cut it at 160 characters, and the
-            # agent's words and the scene text come after
             summary = gc["card"] + (f" · {summary}" if summary else "")
         pic = gc.get("pic") or {}
         self._emit(
@@ -3872,15 +3578,12 @@ class Toolbox:
             hold=bool(hold),
             motion=str(motion or ""),
             scene=scene_txt[:200],
-            # only when asked: a motion's event without a grasp carries no grasp block
             **({} if not gc else {"grasp": self._grasp_event(gc)}),
         )
-        # the body sampled while the card waits and the motion plays (_arm_sampler)
         sampler, samples, stamps = self._arm_sampler(getattr(self, "tap", None))
         resolved: dict = {}
         params = {"rows": rows, "hold": bool(hold), "summary": str(summary)[:160]}
         if pic.get("preview") is not None:
-            # the card's picture, inside the bounds nav_facade._valid_preview holds it to
             params["preview"] = pic["preview"]
         try:
             result = await self._propose_and_wait(
@@ -3899,8 +3602,6 @@ class Toolbox:
             result += "\nscene: " + scene_txt
         if result.startswith("ARRIVED") and samples:
             traj_cmd = {"t": list(t), "q": Q.tolist()}
-            # the samples began while the card waited: the arm's rest is read just before the GO,
-            # its motion only after it
             t_go = resolved.get("t_resp")
             try:
                 land = await asyncio.to_thread(
@@ -3910,7 +3611,7 @@ class Toolbox:
                     "device_result", tool="upper_body", ok=True, landing=land.get("text", "")[:240]
                 )
                 result += "\n" + land["text"]
-            except Exception as exc:  # noqa: BLE001 — a landing that cannot be computed is not a failure
+            except Exception as exc:  # noqa: BLE001
                 land = {}
                 result += f"\nlanding unknown ({type(exc).__name__})"
             if rec_sink is not None:
@@ -3930,7 +3631,7 @@ class Toolbox:
                     result += (
                         f"\nrecord: {rec_path} (t on the command's clock, q_meas, q_cmd, wrists)"
                     )
-                except Exception as exc:  # noqa: BLE001 — the play happened; the file is a courtesy
+                except Exception as exc:  # noqa: BLE001
                     result += f"\nrecord not written ({type(exc).__name__}: {str(exc)[:80]})"
         return result
 
@@ -3964,11 +3665,6 @@ class Toolbox:
                 plans.append({**_stage_args(st, k), "k": k})
         except ValueError as exc:
             return refuse(str(exc))
-        # each arm stage from where the previous one ENDS: the trajectory as given, or a saved
-        # motion anchored there; the join checked BEFORE validate's own belt (0.3 rad, worded for
-        # a first motion: 'start where the arms are'), on the rows the facade and the drive
-        # compare — the drive seeds the next job from row 0 and slews at its cap, so a join the
-        # belt lets through snaps the arm with the object in the jaws (STAGE_JOIN_TOL_RAD)
         q_prev = q_now
         prev_arm = None
         for p in plans:
@@ -3995,8 +3691,6 @@ class Toolbox:
             if prev_arm is not None:
                 devs = [abs(float(a) - float(b)) for a, b in zip(rows[0][1:], q_prev)]
                 j = max(range(len(devs)), key=devs.__getitem__)
-                # the rows are rounded to 3 decimals, so an exact 0.02 rad step reads as
-                # 0.020000000000000018: the boundary belongs to the agent
                 if devs[j] > STAGE_JOIN_TOL_RAD + 1e-9:
                     return refuse(
                         f"{who} must start where stage {prev_arm['k']} ({prev_arm['name']}) ends: "
@@ -4017,19 +3711,13 @@ class Toolbox:
                 duration_s=rep["duration_s"],
                 scene_text=str(rep.get("scene_text") or ""),
             )
-            q_prev = [float(v) for v in rows[-1][1:]]  # the pose the facade and the drive join on
+            q_prev = [float(v) for v in rows[-1][1:]]
             prev_arm = p
-        # the chain's hold rides every later walk with the LAST arm stage's final pose, and only
-        # when the chain ends on it (the facade's rule: after a release the arm relaxes, nothing
-        # is parked): that pose's reach ahead of the centre is checked here like the join, before
-        # any card, against the planner's clearance
         if hold and prev_arm is not None and plans[-1]["kind"] == "arm":
             why = _carry_refused(model, q_prev)
             if why:
                 return refuse(f"stage {prev_arm['k']} ({prev_arm['name']}): {why}")
         arms = [p for p in plans if p["kind"] == "arm"]
-        # the grasp stage: the arm stage before the first close — the pose the jaws close in —
-        # else the last arm stage
         first_close = next(
             (p["k"] for p in plans if p["kind"] == "gripper" and p["action"] == "close"), None
         )
@@ -4048,8 +3736,6 @@ class Toolbox:
                 return refuse(str(exc))
         pic = gc.get("pic") or {}
         for p in arms:
-            # the stage's card line: the chain's summary (a saved motion's own when the chain has
-            # none), the scene text after it, the grasp line FIRST on the grasp stage's
             s = summary or p.get("saved", "")
             if p["scene_text"]:
                 s = (f"{s} · " if s else "") + p["scene_text"]
@@ -4078,7 +3764,6 @@ class Toolbox:
             if p["kind"] == "arm":
                 st = {"kind": "arm", "name": p["name"], "rows": p["rows"], "summary": p["summary"]}
                 if p is grasp_stage and pic.get("preview") is not None:
-                    # the card's picture, inside the bounds nav_facade._valid_preview holds it to
                     st["preview"] = pic["preview"]
             else:
                 keys = ("kind", "name", "side", "action", "width_mm", "expect_width_mm")
@@ -4096,8 +3781,6 @@ class Toolbox:
                 sampler.cancel()
         ended = resolved.get("stage") or {}
         if result.startswith("DENIED: ") and ended:
-            # the card the chain ended on, before the facade's reason (an operator's or a halt's
-            # names no stage)
             word = str(ended.get("name") or "?").upper()
             label = f"{word} {ended.get('k', '?')}/{ended.get('n', '?')}"
             result = f"DENIED at {label}: " + result[len("DENIED: ") :]
@@ -4121,7 +3804,6 @@ class Toolbox:
             if played:
                 lines.append(f"stage {p['k']} {p['name']}: {fate.get('outcome') or 'done'}")
             elif gc and p is grasp_stage:
-                # the grasp was judged before any card: its line is news whether or not it played
                 lines.append(f"stage {p['k']} {p['name']}: not played")
             if gc and p is grasp_stage:
                 lines += [gc["agent"], _grasp_picture_words(pic)]
@@ -4133,9 +3815,6 @@ class Toolbox:
                 if p["scene_text"]:
                     lines.append("scene: " + p["scene_text"])
                 if samples:
-                    # this stage's samples: up to the next card's GO — the arm stands kept until
-                    # then — the last stage's to the end; the report reads the rest just before
-                    # this stage's own GO and the motion only after it
                     t_go = _grip_num(fate.get("t_resp"))
                     t_next = next((g for g in gos if t_go is not None and g > t_go), None)
                     keep = [i for i, s in enumerate(stamps) if t_next is None or s < t_next]
@@ -4152,7 +3831,7 @@ class Toolbox:
                             landing=land.get("text", "")[:240],
                         )
                         lines.append(land["text"])
-                    except Exception as exc:  # noqa: BLE001 — a landing that cannot be computed is not a failure
+                    except Exception as exc:  # noqa: BLE001
                         land = {}
                         lines.append(f"landing unknown ({type(exc).__name__})")
                     doc["trajectory"], doc["landing"] = p["traj"], land
@@ -4183,7 +3862,7 @@ class Toolbox:
                     f"\nrecord: {rec_path} (each arm stage's play: t on the command's clock, "
                     "q_meas, q_cmd, wrists)"
                 )
-            except Exception as exc:  # noqa: BLE001 — the plays happened; the file is a courtesy
+            except Exception as exc:  # noqa: BLE001
                 result += f"\nrecord not written ({type(exc).__name__}: {str(exc)[:80]})"
         return result
 
@@ -4205,8 +3884,6 @@ class Toolbox:
         params = {"turn_deg": float(turn_deg), "forward_m": float(forward_m)}
         sw = float(sideways_m)
         if sw:
-            # the sidestep rides the wire only when asked for — a plain
-            # nudge's params carry no sideways_m
             if params["turn_deg"] or params["forward_m"]:
                 return "REFUSED: sideways_m is used alone — turn or step first, then sidestep"
             if not (SIDESTEP_MIN_M <= abs(sw) <= SIDESTEP_MAX_M):
@@ -4216,8 +3893,6 @@ class Toolbox:
                 )
             params["sideways_m"] = sw
         return await self._propose_and_wait("nudge", params, "nudge", wait_s=60.0)
-
-    # ---- the grasp lane: look, plan, post -------------------------------------------------------
 
     def _grasp_gate(self, tool: str) -> str:
         if tool not in self.lanes:
@@ -4385,17 +4060,10 @@ class Toolbox:
             )
             return f"REFUSED: {why}"
 
-        # the belts before any card, in order, with the facade's own numbers (GRIPPER_*): the
-        # side, the action, a width where none is read, a width the service would refuse — one
-        # rule with a chain's gripper stage (_grip_args)
         try:
             width = _grip_args(side, action, width_mm)
         except ValueError as exc:
             return refuse(str(exc))
-        # the service must be speaking on its wire before a card goes up: a card the person
-        # approves that a silent service never answers teaches nothing. What the drive's snapshot
-        # refuses — not homed, a latched FAULT, a close over a hold, no gripper on the drive — is
-        # the facade's belt and comes back as 'error: …' in its own words (nav_gripper)
         tap = getattr(self, "tap", None)
         if tap is None:
             return refuse(
@@ -4408,8 +4076,6 @@ class Toolbox:
                 f"the {side} gripper service is not running (no reading on its wire within "
                 f"{HEAD_JAW_TOL_S:g} s): ask the person to start it"
             )
-        # open rides its width, close the width the agent EXPECTS (the service's note, not its
-        # verdict: HOLDING is the jaws stopping above the empty width + 4 mm)
         params = {"side": side, "action": action, "summary": str(summary or "")[:160]}
         if width is not None:
             params["width_mm" if action == "open" else "expect_width_mm"] = width
@@ -4427,9 +4093,6 @@ class Toolbox:
             "nav_gripper", params, "gripper", wait_s=600.0, resolved=resolved
         )
         if resolved.get("state") in ("done_arrived", "done_stopped"):
-            # the card's outcome is the facade's reading of the drive's snapshot; the device's own
-            # ear on the service's wire says where the jaws are NOW, in the service's words — the
-            # verdict is the telemetry, and a service that fell silent since is news
             snap, dist = _grip_telemetry(tap, side, time.time())
             if snap is not None and dist is not None and dist <= HEAD_JAW_TOL_S:
                 result += f"\ntelemetry: {_grip_words(snap)}"
@@ -4439,8 +4102,6 @@ class Toolbox:
                     "— its service stopped publishing after the card"
                 )
         return result
-
-    # --- the twin lane: the agent's experiment room -------------------------------------------
 
     def _twin_off(self) -> str | None:
         if getattr(self, "twin", None) is None:
@@ -4471,7 +4132,7 @@ class Toolbox:
             r = await self.twin.scene_set(list(objects or []), replace=bool(replace))
         except TwinError as exc:
             return f"REFUSED: {exc}"
-        except Exception as exc:  # noqa: BLE001 — a bad spec is the agent's to fix
+        except Exception as exc:  # noqa: BLE001
             return f"REFUSED: {type(exc).__name__}: {exc}"
         self._emit("device_result", tool="twin_scene", ok=True, n=len(r.get("placed", [])))
         return "twin scene now:\n" + scene_text(r.get("scene", {}))
@@ -4582,7 +4243,7 @@ class Toolbox:
             st = await self.twin.sim_state()
         except TwinError as exc:
             return f"REFUSED: {exc}"
-        except Exception as exc:  # noqa: BLE001 — a bad view name is the agent's to fix
+        except Exception as exc:  # noqa: BLE001
             return f"REFUSED: {type(exc).__name__}: {exc}"
         self._attach(png, f"twin {view}", fmt="png")
         return (
@@ -4622,8 +4283,6 @@ class Toolbox:
         model = _P(self.robot_model)
         if not model.is_absolute():
             model = _P(__file__).resolve().parents[2] / model
-        # where the SIMULATED arms are: a held pose overrides (the twin drive commands it and
-        # checks row 0 against it — the same rule as the real drive), else the measured joints
         held = None
         try:
             held = (await tw.drive_status()).get("upper_body_hold")
@@ -4678,8 +4337,6 @@ class Toolbox:
         traj_cmd = {"t": list(t), "q": Q.tolist()}
         if res.get("samples"):
             try:
-                # the twin's own GO (it sampled the rest before it), and only a play that ran to
-                # its end ("done"; not "stopped", "halt", "error", "aborted") holds its pose
                 done = (res.get("result") or {}).get("status") == "done"
                 land = await asyncio.to_thread(
                     _ub.landing_report,
@@ -4691,7 +4348,7 @@ class Toolbox:
                     done,
                 )
                 text += "\n" + land["text"]
-            except Exception as exc:  # noqa: BLE001 — a landing that cannot be computed is not a failure
+            except Exception as exc:  # noqa: BLE001
                 land = {}
                 text += f"\nlanding unknown ({type(exc).__name__})"
         else:
@@ -4699,8 +4356,6 @@ class Toolbox:
             text += "\nlanding unknown (no twin body samples)"
         text += "\nobjects: " + scene_delta_text(res["scene_before"], res["scene_after"])
         if record_dir:
-            # the one scratch rule, reached by fd (a check by name, then a mkdir and an open by
-            # name, would leave the race _scratch_dir closes)
             sink, err = self._scratch_dir(record_dir, "record_dir")
             if sink is None:
                 text += f"\nrecord not written ({err.removeprefix('ERROR: ')})"
@@ -4727,7 +4382,7 @@ class Toolbox:
                     with sink.open(name) as fh:
                         fh.write(_json.dumps(doc).encode())
                     text += f"\nrecord: {sink.path / name}"
-                except Exception as exc:  # noqa: BLE001 — the play happened; the file is a courtesy
+                except Exception as exc:  # noqa: BLE001
                     text += f"\nrecord not written ({type(exc).__name__})"
                 finally:
                     sink.close()
@@ -4765,10 +4420,6 @@ class Toolbox:
         self._emit("device_result", tool="halt", ok=r.get("status") == "ok")
         if r.get("status") != "ok":
             return f"ERROR: {r.get('message')}"
-        # absorb OUR OWN halt's stamp so the decoration only ever
-        # announces halts the operator did NOT cause — matched on the WHY:
-        # a blind absorb would swallow a human HALT landing in the window
-        # between our nav_halt and this read
         try:
             st = await self.probe.acall("get_state", {}, rcv_ms=1500)
             lh = st.get("last_halt")

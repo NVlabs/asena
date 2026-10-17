@@ -127,8 +127,6 @@ def iter_depth(
         if not isinstance(data, str):
             raise ValueError(f"{topic} at {t_ns}: no data")
         try:
-            # a corrupt payload raises zlib.error / binascii.Error bare, without the message it
-            # came from: one ValueError names every failure
             raw = zlib.decompress(base64.b64decode(data, validate=True))
         except (zlib.error, ValueError, TypeError) as exc:
             raise ValueError(f"{topic} at {t_ns}: undecodable depth ({exc})") from exc

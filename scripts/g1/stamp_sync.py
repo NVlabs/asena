@@ -22,15 +22,9 @@ import subprocess
 import sys
 import time
 
-#: mirror of deploy_check.SYNCED_PATHS / the groot-sync-* recipes
 SYNCED_PATHS = ("asena", "backends/g1_real", "backends/g1_mujoco",
                 "scripts/g1", "scripts/eval", "scripts/coding_agent", "refs")
 
-#: what each long-running unit actually LOADS — per-unit epochs, because
-#: tree granularity cries wolf (drive_server flagged for a
-#: stack_supervisor.py edit in the same tree; the viewer flagged for
-#: static/ HTML it serves from DISK per request, no restart needed).
-#: Paths may be files or directories; deploy_check reads the same names.
 UNIT_WATCH = {
     "asena.device.server": ["asena/device", "asena/nav", "refs"],
     "stack_supervisor": ["backends/g1_real/stack_supervisor.py"],
@@ -67,8 +61,8 @@ def tree_hash(repo: str, path: str) -> str:
         e = entries[i]
         st, fp = e[:2], e[3:]
         fps.append(fp)
-        if "R" in st or "C" in st:          # rename/copy: next record is
-            i += 1                          # the source path
+        if "R" in st or "C" in st:
+            i += 1
             if i < len(entries):
                 fps.append(entries[i])
         i += 1
@@ -90,7 +84,6 @@ def content_hash(repo: str = ".") -> str:
 
 
 def main() -> int:
-    # `just _groot-stamp` passes both; the defaults are the recipes' own variables
     host = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("ASENA_THOR_HOST", "thor")
     home = os.environ.get("ASENA_HOME", "/home/unitree/asena")
     root = (sys.argv[2] if len(sys.argv) > 2
@@ -101,16 +94,6 @@ def main() -> int:
     ch = content_hash()
     now = time.time()
     content_at = now
-    # PER-TREE epochs: with one epoch for everything, a sync of scripts/eval
-    # accuses the device server, which loads none of it. Each tree keeps
-    # its own hash+epoch; deploy_check compares a running unit only against
-    # the trees that unit actually loads.
-    # FIRST-SEEN entries carry epoch 0, not `now`: a stamp that has never
-    # observed this content change has no basis to accuse a running
-    # process — initializing to `now` flags the ENTIRE fleet once per
-    # format migration, and this tool's cardinal sin is crying wolf. An
-    # OBSERVED change (hash differs from the previous stamp) bumps the
-    # epoch to now below.
     trees = {p: {"hash": tree_hash(".", p), "at": 0.0} for p in SYNCED_PATHS}
     units = {u: {"hash": "".join(tree_hash(".", w) for w in ws), "at": 0.0}
              for u, ws in UNIT_WATCH.items()}
@@ -119,8 +102,7 @@ def main() -> int:
             [*ssh, f"cat {root}/.sync-stamp.json"], capture_output=True,
             text=True, timeout=20).stdout)
         if prev.get("content_hash") == ch and prev.get("content_at"):
-            content_at = float(prev["content_at"])   # unchanged bytes:
-            #                                          the epoch stands
+            content_at = float(prev["content_at"])
         for coll, prev_coll in ((trees, prev.get("trees") or {}),
                                 (units, prev.get("units") or {})):
             for k, rec in prev_coll.items():
@@ -128,15 +110,13 @@ def main() -> int:
                 if cur is None:
                     continue
                 if rec.get("hash") == cur["hash"]:
-                    cur["at"] = float(rec.get("at") or 0.0)   # unchanged
+                    cur["at"] = float(rec.get("at") or 0.0)
                 else:
-                    cur["at"] = now                # the OBSERVED change
-    except Exception:  # noqa: BLE001 — first stamp, old format, bad link
+                    cur["at"] = now
+    except Exception:  # noqa: BLE001
         pass
     dirty = bool(_sh(["git", "status", "--porcelain", "--", *SYNCED_PATHS]))
     stamp = {"commit": _sh(["git", "rev-parse", "HEAD"]),
-             # every recording binds to a deliberate version when one exists
-             # — the Thor has no.git, so the tag travels in the stamp
              "tag": _sh(["git", "describe", "--tags", "--exact-match", "HEAD"]),
              "describe": _sh(["git", "describe", "--tags", "--always", "--dirty"]),
              "dirty": dirty,

@@ -32,7 +32,6 @@ import time
 import urllib.request
 
 SSH = ["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes"]
-#: the coding agent's model API (Claude); pass --provider-host chatgpt.com for Codex
 PROVIDER_HOST = "api.anthropic.com"
 REMOTE = r"""
 W=$(nmcli -t -f DEVICE,TYPE dev status 2>/dev/null | grep ':wifi' | cut -d: -f1 | head -1)
@@ -71,7 +70,7 @@ for host in ("__PROVIDER_HOST__",):
 PY
 """
 
-ROAM_STORM = 4  # associations in 5 min; a parked robot on one AP should show 0–1
+ROAM_STORM = 4
 
 
 def remote_script(provider_host: str) -> str:
@@ -120,7 +119,7 @@ def link_words(link: str) -> str:
     if len(parts) < 2:
         return ""
     try:
-        freq = int(float(parts[1]))  # iw prints "freq: 2457.0" on newer builds
+        freq = int(float(parts[1]))
     except ValueError:
         return ""
     if 2400 <= freq < 2500:
@@ -154,7 +153,6 @@ def verdict(facts: dict[str, str], wire_ok: str, wifi_ok: str = "",
     profile = facts.get("WIFI_PROFILE") or con or "<profile>"
     state = facts.get("WIFI_STATE") or "?"
 
-    # The wifi itself first: without an address there is no provider and no deck over wifi.
     if facts.get("WIFI_DEV") and not wifi_ip:
         what = f"wifi '{con}' is associated but has NO address" if con else "wifi is DOWN"
         out.append(
@@ -162,7 +160,6 @@ def verdict(facts: dict[str, str], wire_ok: str, wifi_ok: str = "",
             "reach the model"
         )
     if drvfail:
-        # A band lock cannot fix a driver that refuses to send the association.
         out.append(
             f"the wifi DRIVER refused {drvfail} association request(s) in 5 min (rtl8852ce "
             "wedged; the AP is never reached) — reset the radio (sudo, on the Thor): "

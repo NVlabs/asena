@@ -35,8 +35,6 @@ from asena.nav.offline import flightbag
 from asena.web import minimap
 
 _HDRS = {"Cache-Control": "no-store"}
-#: A bag is immutable once finalized, so its renders can be cached hard. This
-#: is what makes scrubbing feel like scrubbing rather than like waiting.
 _FROZEN = {"Cache-Control": "public, max-age=86400"}
 
 CAMERA = "/camera/rgb360"
@@ -44,9 +42,6 @@ OAK_CAMERA = flightbag.OAK_TOPIC
 OAK_FRAME_WINDOW_NS = 2_000_000_000
 SLAM_MAP = "/slam/map"
 POSE = "/slam/pose"
-#: the agent's lane: the device server's event PUB (:5581), as the recorder
-#: writes it — one JSON event per message, the same events the deck's
-#: timeline shows live
 OPERATOR = "/operator/events"
 DRIVE = "/drive/state"
 PLAN = "/nav/plan"
@@ -68,8 +63,6 @@ def _bag(bags_dir: Path, name: str) -> Path:
     return p
 
 
-#: {path: (mtime, payload)} — bags are immutable, so the only invalidation
-#: that matters is a file being replaced under the same name.
 _CACHE: dict = {}
 
 
@@ -88,7 +81,7 @@ def _summary(p: Path) -> dict:
         try:
             counts = flightbag.topics(p)
             t0, t1 = flightbag.span(p)
-        except Exception as e:  # noqa: BLE001 — a truncated bag must still list
+        except Exception as e:  # noqa: BLE001
             return {"error": f"{type(e).__name__}: {e}", "topics": {},
                     "t0": 0, "t1": 0}
         return {"topics": counts, "t0": t0, "t1": t1}
@@ -120,9 +113,6 @@ def _scan_operator(p: Path) -> tuple[list, list]:
     rows, imgs = [], []
     for t, m in flightbag.iter_channel(p, OPERATOR):
         pics = _imgs_of(m)
-        # the row keeps the story, not the bytes: an artifact's inline copy
-        # (any file the agent touched, up to the agent harness's inline cap)
-        # and a result's thumbnails ride /api/img instead
         slim = {k: v for k, v in m.items() if k not in ("inline_b64", "thumbs")}
         rows.append({"t": round((t - t0) / 1e9, 2),
                      "kind": m.get("kind") or "?",
@@ -234,7 +224,6 @@ def router(bags_dir: Path, static_dir: Path,
             return out
         return JSONResponse(_cached(p, "session", build), headers=_HDRS)
 
-    # ---- per-bag evaluation: the report ON the bag page -----------------
     _EVAL_PROCS: dict = {}
 
     @r.get("/api/eval")
@@ -299,14 +288,14 @@ def router(bags_dir: Path, static_dir: Path,
         p = _bag(bags_dir, cmd.name)
         try:
             live = active_bag() if callable(active_bag) else None
-        except Exception:  # noqa: BLE001 — a broken probe must not permit a delete
+        except Exception:  # noqa: BLE001
             raise HTTPException(503, "cannot tell if a recording is live") from None
         if live and Path(live).resolve() == p:
             raise HTTPException(409, "that bag is being recorded right now — "
                                      "stop the recording first")
         size = p.stat().st_size
         p.unlink()
-        _CACHE.clear()          # every cached summary keyed on this path is now a lie
+        _CACHE.clear()
         return JSONResponse({"status": "ok", "deleted": p.name,
                              "freed_mb": round(size / 1e6, 1)}, headers=_HDRS)
 
@@ -420,17 +409,8 @@ def router(bags_dir: Path, static_dir: Path,
         d = flightbag.nearest(p, DRIVE, t_ns, 4_000_000_000)
         if d:
             st = d[1]
-            # THE DRIVE NESTS ITS POSE, THE FACADE DOES NOT. `/drive/state` is
-            # polled straight from the drive server (:5562), whose reply puts
-            # pose under `odom`; the facade's (:5569) is flat. Reading only the
-            # flat shape gives a replay with a null pose beside a live `armed`
-            # flag — the half-populated panel that looks like a sensor fault.
             odom = st.get("odom") if isinstance(st.get("odom"), dict) else {}
             out["pose"] = odom.get("position", st.get("position"))
-            # The drive reports YAW IN RADIANS; the facade reports HEADING in
-            # degrees. Reading only "heading" leaves the field blank on a lane
-            # that carries the number all along, under another name and in
-            # another unit — the quietest way to lose a signal.
             if odom.get("yaw") is not None:
                 out["heading"] = round(math.degrees(float(odom["yaw"])), 1)
             elif st.get("heading") is not None:

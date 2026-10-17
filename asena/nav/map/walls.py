@@ -22,70 +22,15 @@ these are compared as `height_dm >= *_DM`.
 
 from __future__ import annotations
 
-#: Tall enough to be part of the building, for drawing.
-#:
-#: NOT 2.0. A taller bar does stop desks and monitors inking as wall — and it
-#: also stops inking genuine 1.4-2 m partitions, while leaving the actual
-#: eyesore untouched: long parallel streaks across open floor that match the
-#: ceiling TRUSS. The height plane stores the MAXIMUM height per cell, so a
-#: beam 3 m above empty floor marks that floor as 3 m tall, and it clears a
-#: 2 m bar exactly as easily as a 1.4 m one. Raising the number trades real
-#: walls for nothing.
-#:
-#: Separating a wall from a beam needs a LOWER bound as well — a wall reaches
-#: the floor, a beam does not. That is `WALL_BASE_MAX_M` below, and it needs
-#: the SLAM bridge's height BAND per cell rather than a maximum; no threshold
-#: here can substitute for it.
 WALL_DRAW_M = 1.4
 WALL_DRAW_DM = int(WALL_DRAW_M * 10)
 
-#: Tall enough to stop the robot. EQUAL to the drawing bar, but kept
-#: separate on purpose: they answer different questions, and the next person
-#: who raises one should have to notice they are not raising the other.
 BLOCK_H_M = 1.4
 BLOCK_H_DM = int(BLOCK_H_M * 10)
 
-#: A wall is also PERSISTENT. The height plane never decays, so a person who
-#: walked past leaves a 1.7 m record in those cells forever; without a hit
-#: count that path gets drawn as architecture (phantom corridors across open
-#: rooms). Walls saturate the counter; transients measure 3-12.
 WALL_HITS_MIN = 25
 
 
-#: How far above the floor a structure may START and still be a WALL.
-#:
-#: This is the number that tells a wall from a ceiling truss, and nothing else
-#: can. Height alone cannot: the grid stores one number per cell, and a beam
-#: 2.4 m over empty floor makes that floor read 2.4 m tall — indistinguishable
-#: from a partition, and it clears any bar a partition clears. The difference
-#: is not how HIGH the structure reaches but whether it comes DOWN: a wall
-#: meets the floor, a truss hangs with air beneath it.
-#:
-#: 1.6 m, and the number is MEASURED, not reasoned. The obvious choice is
-#: 1.0 m — "a wall's foot is near the floor" — and a live grid shows that it
-#: deletes 40 % of the cells drawn as wall. The reason is sampling, not
-#: architecture: a STATIONARY robot sees each wall cell only at the few
-#: heights its lidar rings happen to cross, so a real wall reports whatever
-#: slice was hit. Measured on a live grid, base decimetres over drawn-wall
-#: cells: p10/25/50/75/90 = 2/4/9/13/14, and the cells with a saturated hit
-#: count — unambiguous walls — sit at 4.
-#:
-#: With the obstacle band ending at 2.0 m (GlobalMap.BAND_HI_M), base > 1.6
-#: means the structure lives entirely in the band's top 40 cm: a soffit or a
-#: duct, not a wall. That bar costs 1 % of drawn-wall cells on a grid built
-#: without the robot moving, and less once it walks and the vertical sampling
-#: of each cell fills in. Deliberately conservative — the band's upper edge is
-#: the load-bearing defence and this is the second one, so it should fire only
-#: when it is certain.
-#:
-#: It is ABOVE the wall-drawing bar on purpose (16 > 14): the claim is not
-#: "walls start low" but "this thing lies entirely above the height that would
-#: have made it a wall".
-#:
-#: WHY IT IS NOT ONLY COSMETIC: `global_route` treats the height plane as its
-#: blocking mask with NO hit-count gate, so without this bound every square
-#: metre of floor under a beam is unroutable. The eyesore on the map is the
-#: symptom; a planner refusing to cross an empty room is the cost.
 WALL_BASE_MAX_M = 1.6
 WALL_BASE_MAX_DM = int(WALL_BASE_MAX_M * 10)
 
@@ -103,7 +48,7 @@ def overhead(height_dm, base_dm):
     INT array, and a caller's `~occupied` on that is bitwise-not — nonzero, so
     truthy, everywhere.
     """
-    import numpy as np  # noqa: PLC0415 — keep this module import-cheap
+    import numpy as np  # noqa: PLC0415
 
     if height_dm is None:
         return False
@@ -128,36 +73,11 @@ def blocking(height_dm, base_dm):
     return (height_dm >= BLOCK_H_DM) & ~overhead(height_dm, base_dm)
 
 
-# ── the one traversability rule ────────────────────────────────────────────
-#
-# Every module that asks "can the robot walk here?" of the same grid uses the
-# answers below, so they agree. Separate rules on one grid disagree wildly:
-# "no to any cell with two band hits", "no only to 1.4 m walls" and "every
-# seen cell is floor" give 3.9 m², 112 m² and 300 m² of walkable floor on the
-# same live map.
-
-#: In-band structure this tall is an OBSTACLE to a walking G1 even though it
-#: is not a wall: desks (0.7 m), chairs, boxes, racks. Below it is the band's
-#: bottom edge (0.25 m) plus the slack a re-tracked floor_z and the wire's
-#: uint8 truncation add — "hits" there are grazing floor, not things (on one
-#: measured grid, 187 of 18120 occupied cells sit at ≤ 0.2 m).
 LOW_OBST_M = 0.5
 LOW_OBST_DM = int(LOW_OBST_M * 10)
 
-#: ... and PERSISTENT enough not to be a passer-by: hits >= 5 (a walker
-#: leaves 3-12 over a whole session, but only 1-2 on any one cell as they
-#: cross it). The hit counter never decays, so this bar is what stands between
-#: a busy aisle and a permanent fence. Walls are exempt (see `blocking`: no
-#: hit gate).
 LOW_OBST_HITS = 5
 
-#: Radius within which the robot's own pose may free non-wall OBSTACLE cells
-#: before any connectivity is computed (see `carve`). The Mid-360 rides on the
-#: head and sees the robot's own shoulders and arms: without the grid builder's
-#: self-filter (`GlobalMap.add_scan(pose_xy=)`) a standing robot is ringed by
-#: saturated 1.0-1.3 m "structure" 0.14-0.64 m from its pose, and its own cell
-#: belongs to no free component. SELF_RADIUS_M (0.50) plus slack for the arms,
-#: so maps recorded without the filter still work.
 SELF_CARVE_M = 0.6
 
 
@@ -172,14 +92,11 @@ def obstacle(hits, height_dm, base_dm):
     goal test: an object the agent navigates to usually sits ON furniture
     (a cup on a desk), so `plan_route` refuses a goal only inside a WALL.
     """
-    import numpy as np  # noqa: PLC0415 — keep this module import-cheap
+    import numpy as np  # noqa: PLC0415
 
     occ = np.asarray(hits) >= 2
     if height_dm is None:
         return occ
-    # ... and not what merely HANGS (a lintel over a doorway, a beam over the
-    # floor): `blocking` exempts overhead structure, and so must this term,
-    # or a doorway with a header reads as a desk.
     low = ((np.asarray(hits) >= LOW_OBST_HITS)
            & (np.asarray(height_dm) >= LOW_OBST_DM)
            & ~overhead(height_dm, base_dm))

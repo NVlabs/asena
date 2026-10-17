@@ -37,21 +37,18 @@ def equirect_to_pinhole(eq: np.ndarray, yaw_rad: float, out_w: int = 640,
     cx, cy = (out_w - 1) / 2.0, (out_h - 1) / 2.0
     u, v = np.meshgrid(np.arange(out_w, dtype=np.float64),
                        np.arange(out_h, dtype=np.float64))
-    # camera-frame ray: +z forward, +x right, +y down
     x = (u - cx) / fx
     y = (v - cy) / fx
     z = np.ones_like(x)
     n = np.sqrt(x * x + y * y + z * z)
     x, y, z = x / n, y / n, z / n
-    # pitch (about camera x): +pitch looks UP
     if pitch_rad:
         cp, sp = math.cos(pitch_rad), math.sin(pitch_rad)
         y, z = y * cp - z * sp, y * sp + z * cp
-    # yaw (about world up = -y in this x-right/y-down frame): +yaw looks LEFT
     cyw, syw = math.cos(yaw_rad), math.sin(yaw_rad)
     xw = x * cyw - z * syw
     zw = x * syw + z * cyw
-    lon = np.arctan2(xw, zw)          # 0 = forward, + = right in the panorama
+    lon = np.arctan2(xw, zw)
     lat = np.arcsin(np.clip(-y, -1.0, 1.0))
     eu = (lon / (2.0 * math.pi) + 0.5) * (w - 1)
     ev = (0.5 - lat / math.pi) * (h - 1)
@@ -60,9 +57,9 @@ def equirect_to_pinhole(eq: np.ndarray, yaw_rad: float, out_w: int = 640,
         v0 = np.floor(ev).astype(np.int64)
         fu = (eu - u0)[..., None]
         fv = (ev - v0)[..., None]
-        u1 = (u0 + 1) % w                       # longitude wraps
+        u1 = (u0 + 1) % w
         u0 = np.clip(u0, 0, w - 1)
-        v1 = np.clip(v0 + 1, 0, h - 1)          # latitude clamps at the poles
+        v1 = np.clip(v0 + 1, 0, h - 1)
         v0 = np.clip(v0, 0, h - 1)
         top = eq[v0, u0] * (1.0 - fu) + eq[v0, u1] * fu
         bot = eq[v1, u0] * (1.0 - fu) + eq[v1, u1] * fu
@@ -93,8 +90,8 @@ def pinhole_ray_to_yaw_pitch(u: float, v: float, hfov_deg: float,
     fx = (out_w / 2.0) / math.tan(math.radians(hfov_deg) / 2.0)
     x = (float(u) * (out_w - 1) - (out_w - 1) / 2.0) / fx
     y = (float(v) * (out_h - 1) - (out_h - 1) / 2.0) / fx
-    yaw_off = math.degrees(math.atan(x))                    # + = right
-    pitch = -math.degrees(math.atan2(y, math.sqrt(1.0 + x * x)))  # y down
+    yaw_off = math.degrees(math.atan(x))
+    pitch = -math.degrees(math.atan2(y, math.sqrt(1.0 + x * x)))
     return (view_yaw_right_deg + yaw_off) % 360.0, pitch
 
 
@@ -107,17 +104,8 @@ def pinhole_intrinsics(out_w: int = 640, out_h: int = 480,
             "hfov_deg": hfov_deg, "camera": "theta_x_equirect_crop"}
 
 
-# --- cardinal-view contract (surround sensing on the robot) ---
-#
-# The Theta X equirect is the robot's surround RGB sensor; we post-process it
-# into four named perspective views. GEOMETRIC order (front first, index 0) so
-# the index keys are stable. yaw_right_deg is positive = clockwise/right;
-# equirect_to_pinhole wants math-positive-LEFT yaw, so we pass
-# -radians(yaw_right).
 CARDINALS: tuple[tuple[str, float], ...] = (
     ("front", 0.0), ("right", 90.0), ("back", 180.0), ("left", 270.0))
-# How the four views are laid out for a human (agent prompt / web UI) — a pure
-# presentation reorder that must NOT touch the geometric index / yaw_right_deg.
 DISPLAY_ORDER: tuple[str, ...] = ("left", "front", "right", "back")
 _CARDINAL_BY_YAW: dict[int, str] = {int(y) % 360: n for n, y in CARDINALS}
 

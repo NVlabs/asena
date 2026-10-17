@@ -42,13 +42,9 @@ from asena.device import upper_body as ub  # noqa: E402
 
 OUT = REPO / "refs/robot/motions"
 GESTURES = REPO / "refs/robot/poses/gestures.json"
-#: the provenance this builder writes; a file carrying another is not its to overwrite
 SOURCE = "gestures.json + solve_hands"
-#: the regeneration gate (tests/test_model_floor.py): a rebuild within this of the
-#: committed rows is the same motion
 SAME_Q_RAD = 1e-3
 SAME_T_S = 2e-3
-#: a catalogue entry's own build parameters, read over the command line's defaults
 ENTRY_KEYS = ("duration_s", "hold_s", "gain", "back")
 
 
@@ -135,7 +131,7 @@ def main(argv=None) -> int:
     played_names = {spec.partition("=")[0] for spec in a.played}
     for name, ent in lib.items():
         if name.startswith("_") or name == "idle" or name in played_names:
-            continue  # a motion that PLAYED on the robot outranks the gesture-derived one
+            continue
         path = OUT / f"{name}.json"
         why = _kept(path)
         if why:

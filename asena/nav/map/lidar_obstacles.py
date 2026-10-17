@@ -61,17 +61,6 @@ __all__ = ["LidarExtrinsic", "ObstacleParams", "ObstacleCloud",
            "fit_ground_plane", "GroundFit"]
 
 
-#: Sign applied to imu.rpy[1] when gravity-levelling. Determined ON HARDWARE,
-#: not from a datasheet: with the body at roll +3.32 / pitch +5.33 deg, the
-#: floor residual cancelled for roll at +1 (3.796 -> 0.441 deg) and for pitch
-#: only at -1. So `rt/odommodestate` does NOT use the same handedness for the
-#: two, which no amount of reasoning about conventions was going to settle.
-#:
-#: PROVISIONAL. It was measured at a single pose, on a robot that was sagging
-#: with control cut, so it separates "sign" from "mount offset" only for roll.
-#: Confirm with the robot STANDING (body rpy ~ 0 makes levelling a no-op, so
-#: the floor fit then reads the mount extrinsic directly) and at a second,
-#: deliberately different lean.
 _IMU_PITCH_SIGN = -1.0
 
 
@@ -116,9 +105,6 @@ class LidarExtrinsic:
     tx: float = 0.0
     ty: float = 0.0
     tz: float = 1.265
-    #: rt/utlidar/cloud_livox_mid360 publishes +y to the RIGHT. A mirror is not
-    #: a rotation, so no angle above can undo it. Corrected at the source in
-    #: stream/stream_server.py (the lidar unit), hence False here.
     flip_y: bool = False
 
     def rotation(self) -> np.ndarray:
@@ -130,77 +116,12 @@ class LidarExtrinsic:
 class ObstacleParams:
     """What counts as an obstacle, and what gets thrown away first."""
 
-    #: Floor of the obstacle band: 0.30 m, not 0.10.
-    #:
-    #: 0.10 m was set from the plane fit's 14 mm residual, which measures how
-    #: FLAT the floor is, not how well the extrinsic tracks it in motion. Those
-    #: are different numbers: the fit was taken standing still, and a walking G1
-    #: pitches and rolls by degrees between lidar sweeps. At 3 m a 2 deg
-    #: residual lean lifts floor returns 0.10 m, so the floor itself crossed the
-    #: threshold and the far field filled with phantom obstacles — which is
-    #: fail-CLOSED, so it shows up as a robot that refuses to move rather than
-    #: as an error anyone would notice.
-    #:
-    #: 0.30 m buys ~5.7 deg of levelling error at 3 m. What it gives up is real
-    #: and worth stating: curbs, sills, cables and low thresholds below 0.30 m
-    #: are now invisible to the checker. That is an acceptable trade only
-    #: because this band exists to stop the robot walking into TABLES AND WALLS,
-    #: and a humanoid steps over most of what sits under 0.30 m. Ground-plane
-    #: estimation (SysNav's 25th-percentile grid) is the actual fix and would
-    #: let this come back down; see WHAT THIS DELIBERATELY DOES NOT DO above.
     band_lo: float = 0.30
-    #: RANGE-PROPORTIONAL FLOOR SLOPE — SysNav's `disRatioZ`, and the fix for
-    #: "the floor ahead looks like obstacles". A pitch/levelling error of
-    #: theta lifts floor returns by r*tan(theta): proportional to RANGE, in
-    #: ONE direction (down-tilt ahead lifts the floor ahead; behind, it sinks
-    #: and is harmlessly ignored). A FLAT band floor can only answer that by
-    #: being high everywhere — 0.30 m buys 5.7 deg at 3 m and pays for it at
-    #: every range — and it still loses the moment the residual tilt exceeds
-    #: what it bought, which is exactly the observed failure: the calibration
-    #: has pitch dialled in, and the LEFTOVER error walled off the far floor
-    #: on whichever side the residual points.
-    #:
-    #: A sloped floor has the same shape as the error. 0.04 tolerates ~2.3 deg
-    #: of residual tilt at any range, ON TOP of the calibration.
-    #:
-    #: THE PRICE, in numbers, so nobody reads this as free: the blind zone
-    #: under the cut is band_lo + 0.04*r — 0.32 m at 0.5 m, 0.44 m at 3.5 m. A
-    #: real ~40 cm object (a toolbox, a crouched cat) is invisible at range
-    #: and re-enters the band as the robot approaches: at the guard's stopping
-    #: envelope (~1.5 m at 0.9 m/s with the 0.8 s emergency threshold) the cut
-    #: is 0.36 m, so anything taller than 36 cm is still seen WITH stopping
-    #: room. That number is what makes the trade acceptable; if walk speed
-    #: ever rises materially, this slope must be revisited with it.
     band_lo_slope: float = 0.04
-    #: The sensor's own reach at max_range: h + 3.5*tan(7.2 deg) = 1.71 m.
-    #: Comfortably above the G1's 1.32 m, so nothing that can hit the robot is
-    #: excluded, and deliberately no higher -- a larger ceiling would describe
-    #: headroom the FOV cannot sample. Note the reach is LOWER close in
-    #: (~1.39 m at 1 m), which no single constant can express; that residual is
-    #: the overhead blind spot, not a tuning error.
     band_hi: float = 1.70
-    max_range: float = 3.5         # SysNav adjacentRange
-    #: Cylinder about the SENSOR axis, applied in the lidar frame because
-    #: self-hits are fixed there. Measured standing: a blob at 0.10 m on the
-    #: right-rear, everything else >= 0.63 m. 0.50 m is deliberately generous —
-    #: arms swing forward while walking and the near corridor is FOV-blind
-    #: anyway, so this costs range we do not have, not safety we do.
-    #: WARNING, measured: 0.50 does NOT filter the whole robot. Every
-    #: planner dry run — cluttered, open, veering, short, long — reports the same
-    #: 0.658 m clearance at waypoint 1, and it grows with the waypoint step, so
-    #: the nearest obstacle is the ORIGIN: the G1's own structure at 0.63-0.66 m,
-    #: exactly where a survey of the near field put it ("everything else >= 0.63 m").
-    #:
-    #: Harmless while agent_radius is 0.35. It becomes a permanent, total stop
-    #: the moment agent_radius passes ~0.66 (it must grow for the
-    #: G1) — every chunk would block in an empty room, reading as clutter rather
-    #: than as self-collision. Raise this to ~0.70 BEFORE raising agent_radius.
+    max_range: float = 3.5
     self_radius: float = SELF_RADIUS_M
-    #: 3D voxel, then project. Voxelising in 2D would collapse a chair leg to a
-    #: single point and defeat min_pts below — the exact obstacle the threshold
-    #: exists for.
     voxel_m: float = 0.05
-    #: Speckle rejection, after voxelisation (SysNav's pointPerPathThre = 2).
     min_pts: int = 2
 
 
@@ -208,24 +129,13 @@ class ObstacleParams:
 class ObstacleCloud:
     """Obstacle points plus the counts a caller needs to fail closed."""
 
-    xy: np.ndarray                 # (M,2) reference-FLU ground points
-    #: (M,) height of each surviving voxel above the floor. Free with the xy —
-    #: _voxel_filter already keeps 3D points and we were discarding the z at
-    #: the last step. The CHECKER does not use it (anything inside the band is
-    #: equally an obstacle), but a display that colours by height distinguishes
-    #: a 0.4 m box from a 1.7 m wall, which the operator very much cares about.
+    xy: np.ndarray
     z: np.ndarray = None           # type: ignore[assignment]
     n_raw: int = 0
-    n_self: int = 0                # dropped as the robot's own body
-    n_in_band: int = 0             # before voxelisation
+    n_self: int = 0
+    n_in_band: int = 0
     n_voxels: int = 0
-    #: Which frame ``xy`` is in. BODY as produced here — the sweep is levelled
-    #: and lifted about the CURRENT pose. A consumer that checks a trajectory
-    #: must first move it to the frame those waypoints are in; see
-    #: asena.nav.geometry.frames and nav_facade._cloud_to_anchor.
     frame: str = frames.BODY
-    #: Facade-owned floor transform generation, used to discard work computed
-    #: before calibration changed. Pure geometry callers leave this at zero.
     calibration_revision: int = 0
 
     @property
@@ -264,13 +174,6 @@ def lidar_to_body(pts: np.ndarray, extr: LidarExtrinsic,
         xyz[:, 1] = -xyz[:, 1]
     xyz = xyz @ extr.rotation().T
     if level and rpy is not None and len(rpy) >= 2:
-        # POSITIVE rpy. `xyz @ R.T` applies R to each row, and body->world is
-        # R(+roll, +pitch): the IMU reports how the body is oriented relative to
-        # gravity, so rotating BY that angle takes body vectors into the world.
-        # The negated version did the opposite and ADDED the lean -- measured on
-        # the real robot at roll +3.38 / pitch +5.39 deg, levelling moved the
-        # floor residual by +3.33 / +5.25 instead of cancelling it. Caught by
-        # fit_ground_plane, which is the point of having a ground truth.
         xyz = xyz @ rot_rpy(float(rpy[0]),
                             _IMU_PITCH_SIGN * float(rpy[1])).T
     xyz += np.array([extr.tx, extr.ty, extr.tz])
@@ -313,13 +216,13 @@ def _plane_from_low_cells(pts: np.ndarray, cell: float, trim: float,
 class GroundFit:
     """Residual between the current extrinsic and the floor the sensor sees."""
 
-    d_roll_deg: float = 0.0     # ADD these to the extrinsic to level the floor
+    d_roll_deg: float = 0.0
     d_pitch_deg: float = 0.0
-    height: float = 0.0         # sensor height implied by the fitted plane
-    d_tz: float = 0.0           # ADD to tz to put the floor at z = 0
+    height: float = 0.0
+    d_tz: float = 0.0
     rms_mm: float = 0.0
     n_inliers: int = 0
-    ok: bool = False            # rms small enough and enough support to trust
+    ok: bool = False
 
     def to_dict(self) -> dict:
         return {"d_roll_deg": round(self.d_roll_deg, 3),
@@ -355,12 +258,6 @@ def fit_ground_plane(body_xyz: np.ndarray, *, band: float = 0.25,
     rho = np.hypot(xyz[:, 0], xyz[:, 1])
     in_rng = (rho >= min_range) & (rho <= max_range)
 
-    # TWO PASSES, because the band that isolates the floor presupposes the floor
-    # is already near z=0 -- which is exactly what is in doubt. A 5 deg residual
-    # puts the floor 0.44 m off level at 5 m, so a +/-0.25 m band clips one side
-    # of it and fits a wedge. Pass 1 opens the band wide enough to hold a tilted
-    # floor (measured on the real robot: 5.3 deg residual, 58 mm rms with a
-    # single tight pass); pass 2 re-selects about the plane pass 1 found.
     coarse = max(band, max_range * math.sin(math.radians(12.0)))
     cand = xyz[in_rng & (np.abs(xyz[:, 2]) <= coarse)]
     if len(cand) >= 50:
@@ -375,7 +272,6 @@ def fit_ground_plane(body_xyz: np.ndarray, *, band: float = 0.25,
         return GroundFit()
 
     ij = np.floor(cand[:, :2] / cell).astype(np.int64)
-    # np.ptp(), not ndarray.ptp() — the method was removed in NumPy 2.
     key = ((ij[:, 0] - ij[:, 0].min()) * (np.ptp(ij[:, 1]) + 1)
            + (ij[:, 1] - ij[:, 1].min()))
     order = np.argsort(key)
@@ -403,8 +299,6 @@ def fit_ground_plane(body_xyz: np.ndarray, *, band: float = 0.25,
             break
         keep = new
 
-    # Plane z = a x + b y + c. Its normal tilt IS the residual mis-level, and
-    # c is how far the floor sits from z = 0.
     n = np.array([-a, -b, 1.0])
     n /= np.linalg.norm(n)
     d_roll = math.atan2(n[1], n[2])
@@ -427,13 +321,6 @@ def band_mask(body_xyz: np.ndarray, params: ObstacleParams) -> np.ndarray:
     if len(xyz) == 0:
         return np.zeros(0, dtype=bool)
     rho = np.hypot(xyz[:, 0], xyz[:, 1])
-    # The floor of the band RISES with range (band_lo_slope): a levelling
-    # error lifts floor returns by r*tan(theta), so the cut has to have the
-    # error's own shape or it fails far first. The CEILING stays flat — no
-    # calibration error puts the ceiling in doubt, and raising it would only
-    # re-admit overhead structure. getattr: LIDAR_CAL round-trips these params
-    # through a dict the deck can edit live, and an old dict without the new
-    # key must mean "no slope", not AttributeError.
     lo = params.band_lo + getattr(params, "band_lo_slope", 0.0) * rho
     return ((xyz[:, 2] >= lo) & (xyz[:, 2] <= params.band_hi)
             & (rho <= params.max_range))
@@ -451,11 +338,6 @@ def _voxel_filter(xyz: np.ndarray, voxel: float, min_pts: int) -> np.ndarray:
     """3D voxelise; keep voxels with >= min_pts; return one point per voxel."""
     if len(xyz) == 0 or voxel <= 0:
         return xyz
-    # Flatten (i,j,k) to ONE int64 key and use a single np.unique. Two
-    # np.unique(axis=0) calls are two full lexsorts of an (M,3) array: measured
-    # 14.2 ms vs 2.4 ms for the flat key at ~33k in-band points, identical
-    # output. The grid is ~140x140x38 cells at 0.05 m over a 3.5 m range, so
-    # the packed key cannot come close to overflowing int64.
     ijk = np.floor(xyz / voxel).astype(np.int64)
     ijk -= ijk.min(axis=0)
     span = ijk.max(axis=0) + 1

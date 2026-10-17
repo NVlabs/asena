@@ -1,30 +1,12 @@
 #!/usr/bin/env bash
-# twin_install.sh — the physics twin's SIM side, on the Thor.
-#
-# Clones the public NVlabs/GR00T-WholeBodyControl at the pinned commit (PIN_SHA,
-# the same as scripts/install_gear_sonic.sh) into the ASENA mirror's canonical
-# path and builds its MuJoCo sim venv (.venv_sim):
-# the two stages of scripts/install_gear_sonic.sh a sim-only host needs.
-# Nothing here touches motion — no controller, no binary build, no DDS
-# traffic. The twin's controller is the robot's own native SONIC, launched by
-# a human in sim mode (loopback), exactly as on the real robot.
-#
-# Runs ON the Thor (aarch64; upstream's install_mujoco_sim.sh is arch-agnostic:
-# uv, Python 3.10, gear_sonic[sim], unitree_sdk2_python). Idempotent — re-run
-# to resume. Started detached by `just groot-twin-install`; follow with
-# `just groot-twin-install-log`.
-#
-#   bash scripts/g1/twin_install.sh [clone] [simvenv] [verify]   (default: all)
-# Env: ASENA_ROOT  mirror root (default: the repo this script sits in)
-#      TWIN_LOG    log file (default /tmp/twin-install.log)
 set -euo pipefail
 
-PIN_SHA=021df739f0b36e514399f0030e3a195683a46383   # == scripts/install_gear_sonic.sh
+PIN_SHA=021df739f0b36e514399f0030e3a195683a46383
 REPO_URL=https://github.com/NVlabs/GR00T-WholeBodyControl.git
 ASENA_ROOT="${ASENA_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 DEST="$ASENA_ROOT/backends/gear_sonic/GR00T-WholeBodyControl"
 TWIN_LOG="${TWIN_LOG:-/tmp/twin-install.log}"
-export PATH="$HOME/.local/bin:$PATH"     # uv lives there on the Thor
+export PATH="$HOME/.local/bin:$PATH"
 
 STAGES=("$@"); [ $# -eq 0 ] && STAGES=(clone simvenv verify)
 want() { local s; for s in "${STAGES[@]}"; do [ "$s" = "$1" ] && return 0; done; return 1; }
@@ -35,7 +17,6 @@ exec > >(tee -a "$TWIN_LOG") 2>&1
 T0=$(date +%s)
 say "host $(hostname) $(uname -m) · stages: ${STAGES[*]} · dest: $DEST"
 
-# ── clone (pinned; LFS objects except motionbricks' big checkpoints) ─────────
 if want clone; then
   STAGE=clone
   command -v git-lfs >/dev/null || { say "git-lfs missing (sudo apt install git-lfs)"; exit 1; }
@@ -54,12 +35,8 @@ if want clone; then
   say "checked out $(git -C "$DEST" rev-parse --short HEAD) · $(du -sh "$DEST" | cut -f1)"
 fi
 
-# ── simvenv (upstream's own installer → .venv_sim) ───────────────────────────
 if want simvenv; then
   STAGE=simvenv
-  # cyclonedds (unitree_sdk2py's DDS binding) has no aarch64 wheel: it builds
-  # against the C library. The Thor's is the one under /usr/local — the same
-  # libddsc.so.0 the drive server's venv links, NOT ROS's copy (SONIC_NATIVE.md).
   export CYCLONEDDS_HOME="${CYCLONEDDS_HOME:-/usr/local}"
   [ -f "$CYCLONEDDS_HOME/include/dds/dds.h" ] || \
     say "WARNING: no dds.h under $CYCLONEDDS_HOME — the cyclonedds build will fail; set CYCLONEDDS_HOME"
@@ -76,7 +53,6 @@ if want simvenv; then
   fi
 fi
 
-# ── verify (imports our sim_loop.py wrapper needs; no process started) ───────
 if want verify; then
   STAGE=verify
   PY="$DEST/.venv_sim/bin/python"

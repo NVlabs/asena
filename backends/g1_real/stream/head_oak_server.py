@@ -87,23 +87,20 @@ import cam_a  # noqa: E402
 
 PORT, REP_PORT, DEPTH_PORT = 5583, 5584, 5585
 STATUS_EVERY_S = 2.0
-NO_FRAME_S = 3.0  # 30 frame periods at 10 fps: the pipeline is gone, not slow
+NO_FRAME_S = 3.0
 BACKOFF_S = (2.0, 4.0, 8.0, 10.0)
-PREFLIGHT_S = 0.8  # the supervisor calls a start ok once the child survives 1.5 s, from Popen
+PREFLIGHT_S = 0.8
 PROC_STAT, PROC_UPTIME = Path("/proc/self/stat"), Path("/proc/uptime")
-SYNC_THRESHOLD_MS = 50  # half a frame at 10 fps: colour and depth of the same exposure
+SYNC_THRESHOLD_MS = 50
 PRESET = "DEFAULT"
-SNDHWM = 4  # drop stale frames rather than queue lag
+SNDHWM = 4
 USB_SYSFS = Path("/sys/bus/usb/devices")
 
-# The fake scene: asena/sensors/oak.py's OAK-D-W CAM_A intrinsics, pinhole, looking 47 degrees
-# down from 0.45 m above a counter at a chip bag 0.40 m ahead (0.20 m wide, 0.25 m tall). The
-# bag is its front face only; the counter shows around and behind it.
 FAKE_SIZE = (1280, 800)
 FAKE_K = ((567.18, 0.0, 639.5), (0.0, 567.06, 388.3), (0.0, 0.0, 1.0))
 FAKE_PITCH_DEG = 47.0
 FAKE_CAM_H_M = 0.45
-FAKE_BOX_M = (0.40, 0.20, 0.25)  # distance ahead (horizontal), width, height
+FAKE_BOX_M = (0.40, 0.20, 0.25)
 FAKE_BASELINE_M = 0.075
 FAKE_MAX_Z_M = 5.0
 
@@ -124,14 +121,14 @@ def fake_scene(K, w: int, h: int) -> tuple[np.ndarray, np.ndarray]:
     u, v = np.meshgrid(np.arange(w, dtype=float), np.arange(h, dtype=float))
     rays = np.stack([(u - K[0, 2]) / K[0, 0], (v - K[1, 2]) / K[1, 1], np.ones_like(u)], -1)
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
-        t_plane = -FAKE_CAM_H_M / (rays @ up)  # up . X = -h: the counter
-        t_box = dist_m / (rays @ fwd)  # fwd . X = D: the bag's front face
+        t_plane = -FAKE_CAM_H_M / (rays @ up)
+        t_box = dist_m / (rays @ fwd)
         t_plane[~(t_plane > 0)] = np.inf
         P = rays * t_box[..., None]
         rise = P @ up + FAKE_CAM_H_M
         box = (t_box > 0) & (rise >= 0) & (rise <= height_m) & (np.abs(P @ left) <= width_m / 2)
         box &= t_box < t_plane
-    z = np.where(box, t_box, t_plane)  # rays have z = 1, so the ray parameter IS the depth
+    z = np.where(box, t_box, t_plane)
     z[~np.isfinite(z) | (z > FAKE_MAX_Z_M)] = 0.0
     return np.round(z * 1000.0).astype("<u2"), box
 
@@ -172,8 +169,8 @@ class FakeSource:
             "frame_geometry": None,
         }
         self._base = np.empty((H, W, 3), np.uint8)
-        self._base[:] = (150, 120, 90)  # the counter
-        self._base[fake_scene(K, W, H)[1]] = (220, 40, 40)  # the bag
+        self._base[:] = (150, 120, 90)
+        self._base[fake_scene(K, W, H)[1]] = (220, 40, 40)
         self._jpeg: dict[int, bytes] = {}
         self.depth_info = None
         self._depth = None
@@ -194,7 +191,6 @@ class FakeSource:
         self._next = time.monotonic()
 
     def _frame_jpeg(self) -> bytes:
-        # a white bar that walks along the bottom edge: a frozen stream looks frozen
         slot = self._n % 16
         if slot not in self._jpeg:
             img = self._base.copy()
@@ -284,12 +280,11 @@ class OakSource:
         right = self.pipe.create(dai.node.Camera).build(S.CAM_C)
         st = self.pipe.create(dai.node.StereoDepth)
         st.setDefaultProfilePreset(getattr(dai.node.StereoDepth.PresetMode, a.preset))
-        # explicit after the preset, so the meta states what actually runs
         st.setLeftRightCheck(True)
         st.setSubpixel(bool(a.subpixel))
         st.setExtendedDisparity(bool(a.extended))
-        cfg = getattr(st, "initialConfig", None)  # the tests' fake node has none
-        if a.confidence is not None and cfg is not None:  # A/B only (depth checks)
+        cfg = getattr(st, "initialConfig", None)
+        if a.confidence is not None and cfg is not None:
             cfg.setConfidenceThreshold(int(a.confidence))
         self.stereo_effective = {"preset": a.preset, "confidence": a.confidence}
         if cfg is not None:
@@ -306,7 +301,7 @@ class OakSource:
             al = self.pipe.create(dai.node.ImageAlign)
             al.setOutputSize(dw, dh)
             st.depth.link(al.input)
-            out.link(al.inputAlignTo)  # THE output the encoder encodes
+            out.link(al.inputAlignTo)
             aligned = al.outputAligned
         else:
             st.setDepthAlign(S.CAM_A)
@@ -338,8 +333,6 @@ class OakSource:
         if depth is not None:
             dg = cam_a.frame_geometry(depth)
             if dg is None or not dg["dist"]:
-                # the frame does not say: consumers must refuse, not guess raw or pinhole. Its K is
-                # depthai's default then (the identity), so it is not passed on either
                 self.depth_info.update(geometry="unknown", K=None, dist=None)
             else:
                 geometry = cam_a.geometry_label(dg, self.info["dist"])
@@ -435,7 +428,6 @@ class Server:
         self.pub_depth = self._bind(ctx, zmq.PUB, a.depth_port) if a.depth else None
         rep = self._bind(ctx, zmq.REP, a.rep_port)
         self._closing = threading.Event()
-        # the REP socket is handed to its thread here and never used from this one again
         self._rep_thread = threading.Thread(target=self._rep_loop, args=(rep,), daemon=True)
         self._rep_thread.start()
 
@@ -458,8 +450,6 @@ class Server:
     @staticmethod
     def _new_window() -> dict:
         return {"t": time.monotonic(), "rgb": 0, "depth": 0, "bytes": 0}
-
-    # ---- the REP thread (read-only) -------------------------------------------------------
 
     def _rep_loop(self, rep) -> None:
         try:
@@ -525,8 +515,6 @@ class Server:
             "counters": totals,
         }
 
-    # ---- the frame loop ---------------------------------------------------------------------
-
     def _adopt(self) -> None:
         with self._lock:
             self._info = dict(self.src.info)
@@ -547,7 +535,7 @@ class Server:
         delay = BACKOFF_S[min(self._backoff_i, len(BACKOFF_S) - 1)]
         self._backoff_i += 1
         self._reopen_at = time.monotonic() + delay
-        self._last_dev_seq = None  # the device counts again from its own start
+        self._last_dev_seq = None
         with self._lock:
             self.reconnects += 1
             self.state, self.err = "down", why
@@ -642,7 +630,6 @@ class Server:
                 "stereo": self.stereo,
                 "dt_rgb_ms": round((fr["depth_t_cap"] - fr["t_cap"]) * 1000.0, 3),
             }
-            # depth first: a consumer that sees `depth: true` on the rgb frame finds it waiting
             parts = [b"oak_depth", json.dumps(dmeta).encode(), fr["depth"]]
             nbytes += self._send(self.pub_depth, parts)
         meta = {
@@ -909,13 +896,11 @@ def _install_sigterm() -> None:
     for sig in (signal.SIGTERM, signal.SIGHUP):
         try:
             signal.signal(sig, _term)
-        except (ValueError, OSError):  # not on the main thread / unsupported
+        except (ValueError, OSError):
             pass
 
 
 def _install_signals() -> None:
-    # SIGINT explicitly too: a child started with SIGINT ignored (a background job) inherits
-    # the ignore, and the supervisor stops its units with SIGINT to the process group.
     signal.signal(signal.SIGINT, signal.default_int_handler)
     _install_sigterm()
 

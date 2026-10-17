@@ -105,7 +105,7 @@ def main(argv=None) -> int:
     if max_points > 0 and len(pts) > max_points:
         pts = pts[np.random.default_rng(seed).choice(len(pts), max_points, replace=False)]
     if gripper == yg.NAME:
-        yg.ensure(assets)  # written where missing or stale; GraspGenX then loads it by name
+        yg.ensure(assets)
     t0 = time.time()
     try:
         logging.disable(logging.INFO)
@@ -135,7 +135,7 @@ def main(argv=None) -> int:
     }
     out = Path(req["out"]).expanduser()
     out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out, "wb") as f:  # a file object: np.savez would append ".npz" to another suffix
+    with open(out, "wb") as f:
         np.savez(
             f,
             grasps=np.asarray(grasps, np.float32).reshape(-1, 4, 4),

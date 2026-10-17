@@ -52,10 +52,10 @@ class Plant:
         self.t_rotor = 30
         self.nan = False
         self.vibrate = False
-        self.extra_friction = 0.0  # a hand or an edge holding the jaws for a while
+        self.extra_friction = 0.0
 
     @property
-    def k(self):  # mm per rad
+    def k(self):
         return self.w_mm / self.span
 
     def width(self):
@@ -124,13 +124,13 @@ class Sim:
         self.enable_fault = False
         self.max_open_vel = 0.0
         self.max_release_tau = -1.0
-        self.fast_run = 0  # consecutive ticks moving faster than 1.5x the commanded speed
+        self.fast_run = 0
         self.max_fast_run = 0
-        self.fast_travel = 0.0  # radians covered while faster than that
+        self.fast_travel = 0.0
         self.feedback = True
         self.max_close_vel = 0.0
         self.states = []
-        self.client_alive = True  # a live commander pings every second, as the drive's link does
+        self.client_alive = True
         self._last_ping = self.t
 
     def req(self, action, **p):
@@ -221,9 +221,6 @@ def _torque_never_exceeds_its_limit(request):
         assert s.max_abs_tau <= dmcan.TORQUE_CEILING_NM + 1e-9
 
 
-# ---- authority
-
-
 def test_a_telemetry_only_service_refuses_every_motion_and_answers_the_rest():
     s = Sim(allow_motion=False)
     for action in ("home", "open", "close"):
@@ -242,10 +239,7 @@ def test_motion_before_homing_is_refused():
         assert r["status"] == "refused" and "not homed" in r["reason"]
 
 
-# ---- homing
-
-
-@pytest.mark.parametrize("start", [None, -3.0, 3.5])  # mid-stroke, at the open stop, near closed
+@pytest.mark.parametrize("start", [None, -3.0, 3.5])
 def test_home_finds_the_open_stop_from_anywhere(start):
     p = Plant(start=start)
     s = Sim(p).homed()
@@ -256,7 +250,7 @@ def test_home_finds_the_open_stop_from_anywhere(start):
 
 def test_a_slow_creep_is_not_taken_for_the_stop():
     """Another gripper service's calibration took 1 rad/s of continuous motion for a hard stop."""
-    p = Plant(start=-3.0 + 0.5, gain=0.5)  # (0.3 - 0.1) * 0.5 = 0.1 rad/s
+    p = Plant(start=-3.0 + 0.5, gain=0.5)
     s = Sim(p).homed()
     assert s.c.theta_open == pytest.approx(p.open_at, abs=0.03)
 
@@ -283,18 +277,14 @@ def test_no_stop_at_all_is_a_travel_cap_fault():
 
 
 def test_the_stroke_straddling_the_encoder_wrap_is_unwrapped():
-    p = Plant(open_at=10.0, span=6.6)  # the stroke runs through +12.5 -> -12.5
+    p = Plant(open_at=10.0, span=6.6)
     s = Sim(p).homed()
     assert s.c.width_mm() == pytest.approx(92.5, abs=1.0)
     s.req("close")
     s.settle("EMPTY")
-    # the core's unwrapped frame may sit whole encoder turns from the plant's; only the width counts
     turns = (s.c.theta - p.theta) / (2 * dmcan.P_MAX)
     assert p.theta > 12.5 and abs(turns - round(turns)) < 1e-3
     assert s.c.width_mm() == pytest.approx(p.width(), abs=0.5) and s.c.width_mm() < 8.0
-
-
-# ---- the calibration sweep
 
 
 def _calibrate(s, **p):
@@ -318,16 +308,16 @@ def test_a_full_sweep_measures_the_span_and_stores_it_by_serial():
     assert c.cal.w_stroke_mm == 91.0 and c.cal.stroke_measured and c.cal.sn == SN
     assert 0.0 <= c.cal.w_closed_at_hold_mm < 3.0
     assert saved and saved[0].as_dict()["sn"] == SN
-    assert c.width_mm() > 85.0  # reopened
+    assert c.width_mm() > 85.0
     assert "calibrated" in c.reason
 
 
 @pytest.mark.parametrize(
     "plant, why, end",
     [
-        (Plant(obj_mm=40.0, k_obj=50.0), "shorter than", "FROZEN"),  # something between the jaws
-        (Plant(sign=-1), "wrong direction", "FAULT"),  # the motor turns the other way
-        (Plant(friction=0.35), "shorter than", "FROZEN"),  # friction beats the sweep torque
+        (Plant(obj_mm=40.0, k_obj=50.0), "shorter than", "FROZEN"),
+        (Plant(sign=-1), "wrong direction", "FAULT"),
+        (Plant(friction=0.35), "shorter than", "FROZEN"),
     ],
 )
 def test_a_bad_sweep_is_refused_before_any_squeeze_and_nothing_is_committed(plant, why, end):
@@ -345,9 +335,9 @@ def test_a_bad_sweep_is_refused_before_any_squeeze_and_nothing_is_committed(plan
     )
     assert saved == [] and not s.c.cal.measured and not s.c.homed
     assert why in s.c.calibrating["refused"] and s.c.state == end, s.c.calibrating
-    assert "theta_squeezed" not in s.c.calibrating  # never squeezed what was in the way
+    assert "theta_squeezed" not in s.c.calibrating
     if end == "FROZEN":
-        assert abs(s.c.tau_cmd) <= gc.KD_IDLE * 2  # the jaws are left un-clamped
+        assert abs(s.c.tau_cmd) <= gc.KD_IDLE * 2
     else:
         assert not s.p.enabled
 
@@ -369,9 +359,6 @@ def test_a_stored_calibration_applies_only_to_the_motor_it_was_measured_on():
     other.homed()
     assert not other.c.cal.measured
     assert any(e["event"] == "calibration_mismatch" for e in other.c.events)
-
-
-# ---- the grasp
 
 
 def _homed_cal(plant):
@@ -400,7 +387,6 @@ def test_a_grasp_on_nothing_reports_empty():
 
 def test_the_jaws_close_at_the_commanded_speed_not_at_the_torque_limit():
     """A pinch closes at ~1 rad/s (~14 mm/s) even on a mechanism that could go much faster."""
-    # free-running this mechanism would close at (0.5 - 0.05) * 20 = 9 rad/s
     s = _homed_cal(Plant(gain=20.0, friction=0.05))
     s.req("close")
     s.settle("EMPTY")
@@ -427,14 +413,11 @@ def test_an_object_pulled_out_is_lost_and_the_jaws_stay_closed_never_open():
     s = _homed_cal(p)
     s.req("close")
     s.settle("HOLDING")
-    p.obj_mm = None  # pulled out
+    p.obj_mm = None
     s.run(3.0)
     assert s.c.state == "EMPTY" and "LOST" in s.c.reason
     assert any(e["event"] == "lost" for e in s.c.events)
-    assert 0.0 <= s.c.tau_cmd <= gc.LIGHT_HOLD_NM + 0.01  # a light CLOSING torque, never opening
-
-
-# ---- stop tiers
+    assert 0.0 <= s.c.tau_cmd <= gc.LIGHT_HOLD_NM + 0.01
 
 
 def test_halt_during_a_close_freezes_the_jaws_damped_not_squeezing():
@@ -446,7 +429,7 @@ def test_halt_during_a_close_freezes_the_jaws_damped_not_squeezing():
     assert s.req("halt")["tier"] == "freeze"
     s.run(0.3)
     assert s.c.state == "FROZEN" and s.c.frozen
-    assert abs(s.c.tau_cmd) <= gc.KD_IDLE * 1.0 + 1e-6  # damping only
+    assert abs(s.c.tau_cmd) <= gc.KD_IDLE * 1.0 + 1e-6
 
 
 def test_halt_while_holding_keeps_holding_never_tighter():
@@ -482,7 +465,7 @@ def test_release_from_a_hold_opens_fully():
 def test_release_when_not_homed_opens_to_the_stop():
     s = Sim()
     s.req("home")
-    s.run(0.02)  # enabled, homing just begun
+    s.run(0.02)
     s.req("halt")
     s.run(0.1)
     s.c.homed = False
@@ -495,7 +478,7 @@ def test_release_never_enables_a_limp_motor_and_cancels_a_pending_close():
     s = Sim()
     r = s.req("release")
     assert r["status"] == "ok" and "already limp" in r["note"]
-    s.req("home")  # would enable on the next tick
+    s.req("home")
     s.req("release")
     s.run(0.5)
     assert s.enables == 0 and s.c.state == "OFF"
@@ -509,7 +492,7 @@ def test_open_to_a_width_and_a_blocked_open_freezes():
     s.req("open", width_mm=50)
     s.settle("READY")
     assert s.c.width_mm() == pytest.approx(50.0, abs=1.5)
-    p.friction = 0.6  # something holds the jaws
+    p.friction = 0.6
     s.req("open", width_mm=80)
     s.run(5.0, until=lambda c: c.state == "FROZEN")
     assert s.c.state == "FROZEN" and "blocked" in s.c.reason
@@ -522,9 +505,6 @@ def test_an_open_that_would_squeeze_a_held_object_is_refused():
     r = s.req("open", width_mm=20)
     assert r["status"] == "refused" and "squeeze" in r["reason"]
     assert s.req("open", width_mm=70)["status"] == "ok" and s.c.state == "RELEASING"
-
-
-# ---- faults: latched, disabled, never auto-cleared
 
 
 @pytest.mark.parametrize(
@@ -545,7 +525,7 @@ def test_a_guard_violation_faults_disables_and_stays_latched(inject, why):
     s.p.status_override = s.p.vel_override = None
     s.p.t_rotor, s.p.nan = 30, False
     s.run(2.0)
-    assert s.enables == 1 and s.c.state == "FAULT"  # never re-enabled on its own
+    assert s.enables == 1 and s.c.state == "FAULT"
     r = s.req("home")
     assert r["status"] == "refused" and "reset" in r["reason"]
     assert s.req("reset")["status"] == "ok" and s.c.state == "OFF"
@@ -563,7 +543,7 @@ def test_lost_feedback_faults_before_another_torque_goes_out():
 def test_a_jump_outside_the_stroke_faults():
     p = Plant()
     s = _homed_cal(p)
-    p.theta += 3.0 + p.span  # a slipped tooth / a wrong home
+    p.theta += 3.0 + p.span
     p.stops = False
     s.run(0.1)
     assert s.c.state == "FAULT" and "outside the stroke" in s.c.fault_reason
@@ -586,11 +566,8 @@ def test_a_refused_enable_leaves_it_off_and_drops_the_queued_motion():
     assert s.max_abs_tau == 0.0
 
 
-# ---- the client deadman: a motion stops when its commander goes quiet; a hold does not
-
-
 def test_a_motion_freezes_after_client_silence_but_a_hold_keeps_holding():
-    s = _homed_cal(Plant(gain=0.6, start=-2.8))  # a slow close: (0.5 - 0.1) * 0.6 = 0.24 rad/s
+    s = _homed_cal(Plant(gain=0.6, start=-2.8))
     s.req("close")
     s.client_alive = False
     s.run(gc.DEADMAN_S + 0.5)
@@ -623,23 +600,20 @@ def test_the_snapshot_is_plain_data_with_the_width_and_state():
     assert snap["calibration"]["measured"] and snap["side"] == "right"
 
 
-# ---- the catch-up after an obstruction, release, low holds, ordering
-
-
 def _fast_bursts_are_brief(s, bursts):
     """Let go from a hold-up, an aggressive mechanism may spike for a tick or two (the governor
     reacts one tick late), but never sustains it: the lead cap bounds the extra travel."""
-    assert s.max_fast_run <= 3, s.max_fast_run  # <= 15 ms above 1.5x the commanded speed
+    assert s.max_fast_run <= 3, s.max_fast_run
     assert s.fast_travel <= bursts * (gc.LEAD_MAX_RAD + 0.05), s.fast_travel
 
 
 def test_a_close_held_back_then_let_go_does_not_run_away():
     """Released after a hold-up, the jaws must not catch up the lost ground at full torque."""
-    p = Plant(gain=20.0, friction=0.05)  # free-running this could close at ~9 rad/s
+    p = Plant(gain=20.0, friction=0.05)
     s = _homed_cal(p)
     s.req("close")
     s.run(0.6)
-    for held_s in (0.05, 0.2):  # shorter and longer than the stall window's evidence
+    for held_s in (0.05, 0.2):
         p.extra_friction = 1.0
         s.run(held_s)
         p.extra_friction = 0.0
@@ -655,7 +629,7 @@ def test_an_open_held_back_then_let_go_does_not_run_away():
     s.req("open", width_mm=85)
     s.run(0.5)
     p.extra_friction = 1.0
-    s.run(0.7)  # the ramp runs 0.7 rad ahead (Codex: 8.4 rad/s on the catch-up without a cap)
+    s.run(0.7)
     p.extra_friction = 0.0
     s.run(3.0)
     _fast_bursts_are_brief(s, 1)
@@ -666,17 +640,16 @@ def test_release_only_ever_opens_even_after_a_false_home():
     A tokenless release must not close them back to the false 'open' position."""
     p = Plant(start=0.0, friction=0.35)
     s = Sim(p)
-    s.homed()  # a false home: friction beat the 0.3 Nm sweep where the jaws stood
+    s.homed()
     false_open = s.c.theta_open
     assert false_open == pytest.approx(0.0, abs=0.05)
     p.friction = 0.05
-    p.theta -= 0.3  # someone opened the jaws by hand, past the false stop (within the margin)
+    p.theta -= 0.3
     s.run(0.2)
     s.req("release")
     s.run(1.0)
     assert s.c.state == "READY" and s.max_release_tau <= 0.0
-    assert p.theta <= false_open - 0.29  # not dragged back toward the false stop
-    # and at the false stop itself: done at once, no 1 mm closing correction
+    assert p.theta <= false_open - 0.29
     p.theta = false_open
     s.run(0.2)
     s.req("release")
@@ -692,11 +665,11 @@ def test_release_at_the_open_stop_is_done_at_once_without_a_correction():
 
 def test_a_low_hold_is_never_raised_by_the_empty_hold():
     """Codex: a 0.05 Nm hold went out as 0.1 (the EMPTY hold's cap) while pulled open."""
-    p = Plant(obj_mm=40.0, friction=0.02, gain=40.0)  # 0.03 Nm net still closes at 1.2 rad/s
+    p = Plant(obj_mm=40.0, friction=0.02, gain=40.0)
     s = _homed_cal(p)
     s.req("close", hold_nm=0.05)
     s.settle("HOLDING")
-    p.vel_override = -1.0  # something pulls the jaws open: the damping term adds torque
+    p.vel_override = -1.0
     s.run(0.2)
     assert s.c.state == "HOLDING" and s.c.limit_cmd == 0.05
     assert s.c.tau_cmd <= 0.05 + 1e-9
@@ -707,18 +680,18 @@ def test_a_motion_authorized_before_the_latest_stop_is_refused():
     assert s.req("halt", seq=4)["status"] == "ok"
     r = s.req("close", epoch=3)
     assert r["status"] == "refused" and "stale" in r["reason"]
-    assert s.req("close", epoch=4)["status"] == "ok"  # authorized after that stop
+    assert s.req("close", epoch=4)["status"] == "ok"
     s.req("kill", seq=9)
     s.run(0.05)
     assert s.req("home", epoch=8)["status"] == "refused"
-    assert s.req("release", seq=2)["status"] == "ok" and s.c.stop_seq == 9  # never lowered
+    assert s.req("release", seq=2)["status"] == "ok" and s.c.stop_seq == 9
 
 
 def test_a_stored_calibration_needs_a_readable_matching_serial():
     cal = gc.Calibration(6.2, 90.0, 2.0, measured=True, sn=SN)
     s = Sim(cal=cal)
-    assert not s.c.cal.measured  # a candidate until the motor confirms it
-    s.c.enabled_ok(s.p.fb(s.t), None, s.t)  # the serial could not be read
+    assert not s.c.cal.measured
+    s.c.enabled_ok(s.p.fb(s.t), None, s.t)
     assert not s.c.cal.measured
 
 
@@ -726,7 +699,7 @@ def test_a_calibration_without_a_serial_serves_the_session_but_is_never_stored()
     saved = []
     s = Sim(Plant(span=6.3), on_cal=saved.append)
     s.c.request("home", {}, s.t)
-    s.step()  # the enable
+    s.step()
     s.c.sn = None
     s.c.request("stop", {}, s.t)
     s.c.request("calibrate", {"confirm_clear": True}, s.t)
@@ -753,13 +726,13 @@ def test_a_superseded_or_repeated_release_is_acknowledged_not_rerun():
     s.req("close")
     s.settle("HOLDING")
     s.req("halt", seq=20)
-    r = s.req("release", seq=10)  # fired before the halt, delivered after it
+    r = s.req("release", seq=10)
     assert r["superseded"] and s.c.state == "HOLDING"
     assert s.req("release", seq=30)["status"] == "ok" and s.c.state == "RELEASING"
     s.settle("READY")
     s.req("close", epoch=31)
     s.run(0.2)
-    assert s.req("release", seq=30)["superseded"]  # a retry of the same tap
+    assert s.req("release", seq=30)["superseded"]
     assert s.c.state == "GRASPING"
 
 
@@ -768,7 +741,7 @@ def test_halt_and_kill_always_act_whatever_their_stamp():
     s.req("release", seq=50)
     s.req("close", epoch=51)
     s.settle("HOLDING")
-    s.req("kill", seq=5)  # an old stamp: still limp
+    s.req("kill", seq=5)
     s.run(0.05)
     assert s.c.state == "OFF" and not s.p.enabled
 

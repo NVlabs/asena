@@ -55,10 +55,8 @@ def test_the_wrapper_is_built_from_the_repo_checked_and_installed_before_sudoers
     assert "[ \"$rc\" -eq 126 ]" in CODE, "the installed wrapper must refuse root"
     assert "Seccomp:[[:space:]]+2$" in CODE and "NoNewPrivs:[[:space:]]+1$" in CODE
     assert CODE.index('mv -f "$JAIL_EXEC.new" "$JAIL_EXEC"') < CODE.index('cat > "$SUDOERS_TMP"')
-    # a wrapper that does not filter closes the road instead of leaving the old one open
     fail = CODE.split("if ! grep -Eq '^Seccomp", 1)[1].split("fi\n", 1)[0]
     assert 'rm -f "$SUDOERS"' in fail and "exit 2" in fail
-    # the directories on its path must be root-owned and closed to others
     assert "/usr /usr/local /usr/local/libexec" in CODE and "& 022" in CODE
 
 
@@ -87,8 +85,8 @@ def test_a_failed_sshd_reload_fails_the_install():
     assert "|| true" not in blk and "2>/dev/null" not in blk.split("elif")[0]
     reload_ = blk.split('systemctl reload "$unit"', 1)[1].split("\n", 2)[1]
     assert "exit 2" in reload_
-    assert 'systemctl is-active --quiet "$unit"' in blk          # reload only what runs
-    assert "ssh.socket" in blk                                   # idle socket activation is fine
+    assert 'systemctl is-active --quiet "$unit"' in blk
+    assert "ssh.socket" in blk
     assert re.search(r"pgrep -x sshd >/dev/null; then\s+echo[^\n]*\n\s+exit 2", blk)
 
 
@@ -127,17 +125,8 @@ def test_the_just_recipe_runs_the_probe_through_the_wrapper():
     assert "--expect-leak" in body and "/bin/bash -c" in body
 
 
-# ---- the header's instructions and the operator-side checks ---------
-
-
-def test_the_header_prescribes_the_path_form_the_thor_can_run(tmp_path):
-    """The script on stdin (`sudo bash -s` < …) leaves `ssh -t` no pty, so sudo cannot ask for its
-    password (cookbook §7 recorded exactly that); the path is the synced copy, and the repo the
-    jail reads is the one the script sits in."""
-    assert "ssh -t <thor> 'sudo bash <repo>/scripts/g1/thor_agent_jail.sh'" in SH
-    assert "bash -s" not in SH
-    # sudo drops an exported variable: a non-default venv goes on the sudo command line
-    assert "'sudo ASENA_PY=<venv>/bin/python bash <repo>/scripts/g1/thor_agent_jail.sh'" in SH
+def test_the_script_reads_the_repo_it_sits_in_and_the_runtime_venv(tmp_path):
+    """The jail reads the repo the script sits in (the synced copy), and the runtime venv."""
     assert 'VENV_PY="${ASENA_PY:-$ASENA_HOME/.venv/bin/python}"' in CODE
     (line,) = [ln for ln in CODE.splitlines() if ln.startswith("REPO=")]
     probe = tmp_path / "repo" / "scripts" / "g1" / "repo_line.sh"

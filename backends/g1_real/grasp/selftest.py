@@ -33,14 +33,11 @@ import points as pt  # noqa: E402
 import segment as sg  # noqa: E402
 
 W, H = 1280, 800
-ROI = (300, 1000, 250, 700)  # u0, u1, v0, v1: the part of the frame the scene is painted in
+ROI = (300, 1000, 250, 700)
 K = np.array([[563.4, 0.0, 643.6], [0.0, 563.2, 390.5], [0.0, 0.0, 1.0]])
-#: the OAK-D-W's radial model (asena.sensors.oak.OAK_DIST), zero-padded to 14
 DIST = np.array(
     [3.96843, 1.22517, 1e-05, -2e-05, 0.02095, 4.32601, 2.42418, 0.17177, 0, 0, 0, 0, 0, 0]
 )
-#: the head OAK about where it is installed: 0.42 m above the torso origin, its
-#: optical axis 42.8 degrees below the torso's forward, the image's right toward the robot's right
 _A = math.radians(42.8)
 T_CAM = np.array(
     [
@@ -116,7 +113,6 @@ def paint(K_depth=None, dist_depth=None):
     depth, lab, shade = cast(K, DIST)
     if K_depth is not None:
         depth = cast(K_depth, dist_depth)[0]
-    # the picture: carpet-dark outside the scene, streaky wood for the desk, the two objects
     rng = np.random.default_rng(0)
     image = np.full((H, W, 3), (48, 46, 44), np.uint8)
     grain = cv2.GaussianBlur(
@@ -161,7 +157,7 @@ def run_sam(model, device, image, truth, check) -> dict | None:
     prompts["tub"] = {"box": (us.min() - 8, vs.min() - 8, us.max() + 8, vs.max() + 8)}
     results = {}
     for run in ("first encode (warm-up)", "second encode"):
-        sam.reset()  # forget the frame: encode it again
+        sam.reset()
         sam.set_image(image)
         for name, prompt in prompts.items():
             results[name] = sam.predict(**prompt)
@@ -203,7 +199,7 @@ def run_geometry(image, depth, masks, n, c, check, exact: bool) -> None:
     err = np.linalg.norm(bar["centroid"] - (base + n * BAR["size"][2] / 2)) * 1000
     ang = math.degrees(math.acos(min(1.0, abs(float(bar["axes"][0] @ a1)))))
     size = np.abs(bar["extents"][:2] - BAR["size"][:2]).max() * 1000
-    tol = (3.0, 2.0, 5.0) if exact else (6.0, 4.0, 10.0)  # SAM's outline is not the painted one
+    tol = (3.0, 2.0, 5.0) if exact else (6.0, 4.0, 10.0)
     check(
         bar["method"] == "plane" and err < tol[0] and ang < tol[1] and size < tol[2],
         f"flat bar: by {bar['method']}, centre {err:.1f} mm, axis {ang:.2f} deg, "

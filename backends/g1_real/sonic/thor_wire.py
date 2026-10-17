@@ -51,19 +51,12 @@ import threading
 import time
 
 TOPIC = b"command"
-#: SONIC's feedback topic. Same name as the legacy build — a sniff before start
-#: sees only `robot_config` because control is not engaged yet, not because the
-#: name differs.:5557 carries a ~0.6 Hz config heartbeat until start, then
-#: per-tick g1_debug state.
 STATE_TOPIC = b"g1_debug"
 
-# LocomotionMode, mirrored from sonic_wire so callers can share constants.
 MODE_IDLE = 0
 MODE_SLOW_WALK = 1
 MODE_WALK = 2
 
-#: The reference sender's rate. The policy ticks at 50 Hz and keeps only the
-#: newest message, so publishing slower means dropped commands, not slow ones.
 DEFAULT_STREAM_HZ = 50.0
 
 
@@ -120,7 +113,7 @@ def decode(raw: bytes, topic: bytes = TOPIC) -> dict | None:
         return None
     try:
         out = msgpack.unpackb(raw[len(topic):], raw=False)
-    except Exception:  # noqa: BLE001 — malformed frame is simply "not ours"
+    except Exception:  # noqa: BLE001
         return None
     return out if isinstance(out, dict) else None
 
@@ -152,7 +145,7 @@ def decode_state(raw: bytes) -> tuple[bytes, dict] | None:
         return None
     try:
         out = msgpack.unpackb(body, raw=False)
-    except Exception:  # noqa: BLE001 — not a msgpack frame
+    except Exception:  # noqa: BLE001
         return None
     return (topic, out) if isinstance(out, dict) else None
 
@@ -182,7 +175,6 @@ class CommandStream:
         self._ctx = None
         self.sent = 0
 
-    # ---- lifecycle ---------------------------------------------------------
     def start(self) -> None:
         import zmq
 
@@ -204,7 +196,6 @@ class CommandStream:
             self._sock.close(linger=0)
             self._sock = None
 
-    # ---- sticky state ------------------------------------------------------
     def set(self, **fields) -> None:
         """Merge fields into the sticky map that is republished every tick."""
         with self._lock:
@@ -235,7 +226,6 @@ class CommandStream:
         with self._lock:
             self._pending.append(dict(message))
 
-    # ---- internals ---------------------------------------------------------
     def _loop(self) -> None:
         while self._running.is_set():
             with self._lock:
@@ -244,22 +234,12 @@ class CommandStream:
                 try:
                     self._sock.send(encode(msg, self._topic))
                     self.sent += 1
-                except Exception:  # noqa: BLE001 — keep streaming through blips
+                except Exception:  # noqa: BLE001
                     pass
             time.sleep(self._period)
 
 
 if __name__ == "__main__":
-    # Wire check: stream an IDLE PLANNER map at 50 Hz and see whether SONIC's
-    # input task logs "msgpack error: std::bad_cast".
-    #
-    # Deliberately NOT stop=true — that terminates SONIC (see module docstring),
-    # which cuts control and drops the robot. And planner=true, because
-    # planner=false routes to streaming mode and demands encoder_mode.
-    #
-    # start=false means control never engages, so this cannot move the robot.
-    #
-    #   python thor_wire.py [seconds]
     import sys as _sys
 
     secs = float(_sys.argv[1]) if len(_sys.argv) > 1 else 3.0
@@ -273,7 +253,7 @@ if __name__ == "__main__":
     s.start()
     print(f"  streaming IDLE planner at {DEFAULT_STREAM_HZ:.0f} Hz for {secs:.0f}s…")
     time.sleep(secs)
-    s.clear()          # go SILENT — never stop=true
+    s.clear()
     time.sleep(0.2)
     s.close()
     print(f"  sent {s.sent} frames, then went silent (no stop sent)")

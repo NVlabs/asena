@@ -1,25 +1,4 @@
 #!/usr/bin/env sh
-#
-# What state is the Theta X in? Runs ON the Thor. Read-only.
-#
-# WHY THIS IS NOT A ONE-LINE lsusb GREP. The camera exposes THREE different USB
-# identities and only one of them can stream:
-#
-#   05ca:2717   Live Streaming     <- the only mode gstthetauvc can open
-#   05ca:0373   still / file       Ricoh's own vendor id, no UVC interface
-#   05c6:f000   Android composite  QUALCOMM's vendor id — the chipset, not Ricoh
-#
-# A check on Ricoh's vendor id alone misses that last one: a camera sitting
-# plugged in and awake then reports as "no Theta on the USB bus" and sends
-# people looking at cables. lsusb makes it worse by resolving 05c6:f000 out
-# of its ids database as "Nokia 8".
-#
-# So identify by the string the DEVICE reports (sysfs `product`), not by vendor
-# id, and let the id decide the mode. A future firmware can change the id; it is
-# not going to stop calling itself RICOH THETA.
-#
-# Exit: 0 streamable, 1 present but wrong mode, 2 absent.
-
 found=""
 for d in /sys/bus/usb/devices/*/; do
     [ -r "$d/product" ] || continue

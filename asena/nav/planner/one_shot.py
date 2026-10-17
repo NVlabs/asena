@@ -37,13 +37,8 @@ from dataclasses import dataclass, field
 
 __all__ = ["LEG_MAX_M", "ARRIVE_M", "Leg", "clip_polyline", "plan_leg"]
 
-#: The cap. Two metres is roughly two seconds of walking at the G1's cruise,
-#: which is the horizon over which "the map I planned against" and "the world
-#: I am walking through" are still the same thing indoors.
 LEG_MAX_M = 2.0
 
-#: Close enough that a leg is not worth walking. Matches nav_fsm.ARRIVE_THRESH_M
-#: so the two pipelines agree about what "arrived" means.
 ARRIVE_M = 0.25
 
 
@@ -53,9 +48,7 @@ class Leg:
 
     waypoints: list = field(default_factory=list)
     length_m: float = 0.0
-    #: Distance from the leg's end to the goal. 0 when the leg reaches it.
     remaining_m: float = 0.0
-    #: True when the cap cut the plan short — the caller has more to do.
     capped: bool = False
     arrived: bool = False
     reason: str = ""
@@ -90,7 +83,6 @@ def clip_polyline(pts, max_m: float = LEG_MAX_M):
             total += seg
             px, py = x, y
             continue
-        # The cap falls inside this segment: walk the fraction of it that fits.
         room = limit - total
         if room > 1e-6:
             f = room / seg
@@ -131,9 +123,6 @@ def plan_leg(waypoints, goal_xy, *, max_m: float = LEG_MAX_M,
     elif remaining <= arrive_m:
         why = f"reaches the goal ({length:.2f} m)"
     else:
-        # The plan itself stopped short — the planner clamped to its window or
-        # could only get this close. Say which, because the caller's next move
-        # differs: re-ask (window) versus re-aim (unreachable).
         why = (f"planner stopped {remaining:.2f} m short ({plan_status})")
     return Leg(waypoints=pts, length_m=length, remaining_m=remaining,
                capped=capped, reason=why)

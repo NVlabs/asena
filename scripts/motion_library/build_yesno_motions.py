@@ -33,10 +33,6 @@ OUT = REPO / "refs/robot/motions"
 GESTURES = REPO / "refs/robot/poses/gestures.json"
 README = OUT / "README.md"
 
-#: wrist targets in the levelled body frame (x forward, y LEFT, z up from the soles). The
-#: arms reach ~1.31 m at most (robot.md), so the circle is an arch in front of and over the face,
-#: not a ring above the head; wrists 0.40 m apart keep the fingers off each other. The cross puts
-#: the right forearm in front of the left with 0.12 m of depth between them.
 SIGNS = {
     "yes_circle": {
         "desc": "YES — both arms raised into an arch, hands near each other at head height "
@@ -48,16 +44,10 @@ SIGNS = {
     "no_shake": {
         "desc": "NO — the upper body shakes 'no': waist turned left and right twice, the arms "
         "eased 0.12 rad out so the grippers clear the hips",
-        # 0.45 rad asked: SONIC's waist tracked 62 % of it on the robot, ~16°
-        # each way; peak speed 1.8 rad/s, under the 2.5 cap. The YAM grippers hang beside the
-        # hips at SONIC's idle: turning the waist with the arms at rest drives the left hip 10 mm
-        # into its gripper, so the shoulders roll out first — the solver's own lift-off
         "shake": {"amp_rad": 0.45, "period_s": 1.6, "cycles": 2, "abduct_rad": 0.12},
         "hold_s": 0.0,
         "duration_s": 4.4,
     },
-    # blocked by the model's torso/upper-arm contact (see the module docstring); kept as the record
-    # of what was tried, skipped by the builder
     "_no_cross_blocked": {
         "desc": "NO — forearms crossed in front of the chest, right in front of left (a cross)",
         "stages": [("left", [0.20, -0.14, 0.9118]), ("right", [0.33, 0.14, 0.9318])],
@@ -102,7 +92,6 @@ def shake(
     n = int(round(cycles * period_s / dt))
     for i in range(1, n + 1):
         ti = i * dt
-        # a raised-cosine envelope over the first and last half period softens the start and stop
         env = min(1.0, ti / (period_s / 2), (cycles * period_s - ti) / (period_s / 2))
         env = 0.5 - 0.5 * math.cos(math.pi * max(0.0, env))
         row = list(base)
@@ -138,7 +127,6 @@ def staged(idle, stages, leg_s, hold_s, gain):
         t += [round(t[-1] + x, 3) for x in leg["t"][1:]]
         q += leg["q"][1:]
         start = leg["q"][-1]
-    # the way back: the forward rows (without the hold copy) in reverse, same time steps reversed
     fwd_t, fwd_q = (t[:-1], q[:-1]) if hold_s > 0 else (t, q)
     dts = np.diff(fwd_t)[::-1]
     for dt, row in zip(dts, fwd_q[::-1][1:]):
@@ -197,8 +185,6 @@ def main(argv=None) -> int:
             played_on_robot=False,
         )
         if ent.get("targets_m"):
-            # gestures.json is the HAND-TARGET catalogue (the renderer and the shipped builder
-            # re-solve every entry); a joint-space sign like the shake lives only in motions/
             lib[name] = {
                 "desc": ent["desc"],
                 "targets_m": ent["targets_m"],

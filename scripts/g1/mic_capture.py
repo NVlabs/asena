@@ -35,13 +35,8 @@ import numpy as np
 
 NATIVE_RATE = 48_000
 OUT_RATE = 16_000
-TARGET_RMS = 3000.0        # in 16-bit units, what the ASR likes
-MAX_GAIN = 60.0            # safe because the source is 24-bit
-#: Speech gate: the loudest 300 ms window must stand this far above the
-#: quiet ones. 1.5, not 2.5 — this mic runs heavy AGC, so real speech lifts
-#: the ratio only to ~1.3-2.0 (measured on the robot) while a still room
-#: sits near 1.1. The repetition guard below is the second line
-#: of defence against whatever slips through.
+TARGET_RMS = 3000.0
+MAX_GAIN = 60.0
 SPEECH_RATIO = 1.5
 WIN_S = 0.3
 
@@ -113,7 +108,7 @@ def main() -> int:
     ap.add_argument("--seconds", type=float, default=6.0)
     ap.add_argument("--stt", default="http://127.0.0.1:8095/transcribe")
     a = ap.parse_args()
-    secs = max(1, int(round(a.seconds)))     # arecord -d takes whole seconds
+    secs = max(1, int(round(a.seconds)))
 
     card = find_capture_card()
     if card is None:
@@ -135,7 +130,6 @@ def main() -> int:
                           "seconds": secs}))
         return 0
 
-    # 48k -> 16k by 3x block mean (cheap anti-alias, plenty for speech)
     keep = (len(x) // 3) * 3
     y = x[:keep].reshape(-1, 3).mean(axis=1)
     gain = min(MAX_GAIN, TARGET_RMS / max(rms16, 1.0))

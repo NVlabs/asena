@@ -1,5 +1,3 @@
-// The deck's ALIGN FLOOR button and status line.
-// The facade reports acceptance; sending a request is never shown as success.
 window.floorAlignment = (() => {
   let sending = false, errorUntil = 0;
   const demo = new URLSearchParams(location.search).has('demo');

@@ -68,12 +68,9 @@ __all__ = [
 
 SCHEMA = "asena.head_oak_calib/1"
 
-#: solve.py's name for T_torso_cam_optical (result.json "frame"); the loader checks the part
-#: before the parenthesis, so the direction of the transform can never be read backwards
 FRAME = "T_torso_link<-oak_cam_a_optical (OpenCV optical axes: x right, y down, z forward)"
 _FRAME_HEAD = FRAME.split(" (")[0]
 
-#: the quality block, copied from result.json as the solve wrote it
 QUALITY_KEYS = (
     "trustworthy",
     "rms_px",
@@ -87,26 +84,14 @@ QUALITY_KEYS = (
     "jacobian_condition",
 )
 
-#: depthai's Perspective model is OpenCV's full vector (k1..k6, s1..s4, tauX, tauY)
 _MODEL = "Perspective"
 _N_DIST = 14
 
-#: max |R^T R - I| of a rigid T. solve.py rounds T to 6 dp, which leaves ~1e-6; a transform
-#: that is off by 1e-4 was edited or computed wrong, not rounded
 RIGID_TOL = 1e-4
 
-#: how closely a frame's K and dist must equal the calibration's (calib_matches). Both come from
-#: the same EEPROM read at the same size, so they are equal to the last bit when the camera is
-#: the calibrated one; the tolerances only absorb a JSON round trip
 K_RTOL = 1e-6
 DIST_ATOL = 1e-9
 
-#: how closely what a frame's own ImgTransformation says (frame_geometry) must agree with the
-#: calibration's camera (frame_geometry_mismatch). Looser than K_RTOL / DIST_ATOL: the
-#: transformation is depthai's own arithmetic on the EEPROM record, not the record itself, and
-#: must not be refused for float noise. A crop or a scale moves fx, fy, cx or cy by far more than
-#: 0.5 % (the gr00t 640x480 image's fx is 50 % off), and another lens's coefficients differ by
-#: far more than 1e-4
 FG_K_RTOL = 5e-3
 FG_DIST_ATOL = 1e-4
 
@@ -169,7 +154,7 @@ class HeadCalib:
         ok says whether to believe it. Whether the pixel is inside the frame is the caller's."""
         P = np.asarray(p, dtype=np.float64).reshape(-1, 3)
         R, t = self.T_torso_cam[:3, :3], self.T_torso_cam[:3, 3]
-        p_cam = (P - t) @ R  # R^T (p - t), per row
+        p_cam = (P - t) @ R
         uv, front = og.project(p_cam, self.K, self.dist)
         ok = front & np.isfinite(uv).all(axis=1)
         if ok.any():
@@ -188,9 +173,6 @@ class HeadCalib:
         rays = og.pixel_ray(uv, self.K, self.dist)
         R, t = self.T_torso_cam[:3, :3], self.T_torso_cam[:3, 3]
         return t.copy(), rays @ R.T
-
-
-# ---- the file -------------------------------------------------------------------------------
 
 
 def make_doc(result: dict, intr: dict, provenance: dict) -> dict:
@@ -250,8 +232,6 @@ def _parse(data: bytes, path: str, mtime: float) -> tuple[HeadCalib | None, str]
     if not isinstance(cam, dict):
         return _malformed("camera")
     model = cam.get("model")
-    # depthai names it "CameraModel.Perspective" (str of the enum); a bare "Perspective" is the
-    # same model
     if not isinstance(model, str) or model.rsplit(".", 1)[-1] != _MODEL:
         return None, f"{_WHY}distortion model {model} is not {_MODEL}"
     dist = cam.get("dist")
@@ -292,7 +272,6 @@ def _parse(data: bytes, path: str, mtime: float) -> tuple[HeadCalib | None, str]
         if s is None or not (np.isfinite(s).all() and (s >= 0).all()):
             return _malformed(f"quality.{name}")
         stds[name] = s
-    # the orthonormal rotation nearest the file's (it differs by the 6 dp rounding)
     U, _, Vt = np.linalg.svd(R)
     T = T.copy()
     T[:3, :3] = U @ Vt
@@ -321,8 +300,6 @@ def _parse(data: bytes, path: str, mtime: float) -> tuple[HeadCalib | None, str]
     return calib, ""
 
 
-#: path -> ((inode, mtime_ns, size), (HeadCalib | None, reason)); a refusal is cached as well,
-#: so a bad file is not re-parsed on every call either
 _CACHE: dict[str, tuple[tuple, tuple]] = {}
 _LOCK = threading.Lock()
 
@@ -342,7 +319,7 @@ def load_head_calib(path) -> tuple[HeadCalib | None, str]:
     try:
         st = p.stat()
     except (FileNotFoundError, NotADirectoryError):
-        _CACHE.pop(key, None)  # revoked: forget it, so no later file can ever match its identity
+        _CACHE.pop(key, None)
         return None, _NOT_INSTALLED
     except OSError as e:
         return None, f"{_WHY}the installed file cannot be read ({e.strerror or type(e).__name__})"
@@ -366,9 +343,6 @@ def load_head_calib(path) -> tuple[HeadCalib | None, str]:
         return out
 
 
-# ---- the frame against the calibration --------------------------------------------------------
-
-#: OpenCV's names for the 14 coefficients, in order: a refusal names the one that differs
 _DIST_NAMES = "k1 k2 p1 p2 k3 k4 k5 k6 s1 s2 s3 s4 tauX tauY".split()
 
 
@@ -399,11 +373,11 @@ def frame_geometry_mismatch(K, dist, width, height, frame_geometry) -> str | Non
     try:
         fd = np.asarray(fg.get("dist") if fg.get("dist") is not None else [], np.float64).ravel()
     except (TypeError, ValueError):
-        fd = np.zeros(0)  # not a coefficient vector: it says nothing
+        fd = np.zeros(0)
     try:
         cd = og.pad_dist(dist)
     except (TypeError, ValueError):
-        cd = None  # the calibration's own vector is malformed: its own gate or loader refuses it
+        cd = None
     fd14 = None
     if fd.size:
         model = fg.get("model")
@@ -441,7 +415,7 @@ def frame_geometry_mismatch(K, dist, width, height, frame_geometry) -> str | Non
                     f"{c:.1f}: a scaled or cropped image"
                 )
     if fd14 is not None and cd is not None:
-        off = np.flatnonzero(~(np.abs(fd14 - cd) <= FG_DIST_ATOL))  # a NaN differs too
+        off = np.flatnonzero(~(np.abs(fd14 - cd) <= FG_DIST_ATOL))
         if off.size:
             i = int(off[0])
             return (

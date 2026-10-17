@@ -6,7 +6,7 @@ is refused while a proposal is APPROVED (the robot may be walking), whichever
 door the stop came through (groot-mode, a deck STACK button, a restart). A
 stopped device restarts without asking the facade, and platform units are
 never guarded. The guard lives in the supervisor's _stop, the one place units
-are torn down (tests/test_stack_supervisor_stop.py covers its kill scope).
+are torn down.
 """
 from __future__ import annotations
 
@@ -28,8 +28,6 @@ _spec.loader.exec_module(sup_mod)
 UNITS = sup_mod._units()
 
 
-# ---- the operator unit -------------------------------------------------------
-
 def test_the_device_is_the_one_guarded_operator_unit():
     assert [n for n, u in UNITS.items() if u.get("guarded")] == ["device"]
     for n, u in UNITS.items():
@@ -43,8 +41,6 @@ def test_the_device_unit_is_the_raw_arm():
     assert UNITS["device"]["match_extra"] == "--toolset raw"
     assert "--toolset" in UNITS["device"]["argv"] and "raw" in UNITS["device"]["argv"]
 
-
-# ---- the guard, through the real _start / _stop / handle ---------------------
 
 class _Sup(sup_mod.Supervisor):
     """The REAL _start, _stop, _operator_guard and handle; which units run (pidfile-owned) and
@@ -75,8 +71,6 @@ class _Sup(sup_mod.Supervisor):
 def _quiet(monkeypatch) -> list:
     """Record the group signals; a signalled unit is gone at its first liveness check."""
     sent = []
-    # the owned unit (4242) and a child spawned here (777) each lead a group of their own; the
-    # supervisor's own group (pid 0) is 1
     monkeypatch.setattr(sup_mod.os, "getpgid", lambda pid: {4242: 777, 777: 778}.get(pid, 1))
     monkeypatch.setattr(sup_mod.os, "killpg", lambda pgid, sig: sent.append((pgid, sig)))
 
@@ -110,7 +104,6 @@ def test_every_door_to_stopping_the_running_device_meets_the_guard(monkeypatch):
         assert rep["status"] == "error" and "APPROVED" in rep["message"], req
         assert "HALT" in rep["message"]
     assert started == [] and sent == [], "nothing stopped, nothing started on a refusal"
-    # force is the human saying otherwise
     rep = sup.handle({"action": "stop", "unit": "device", "force": True})
     assert rep["status"] == "ok" and sent == [(777, signal.SIGINT)]
 
@@ -118,7 +111,7 @@ def test_every_door_to_stopping_the_running_device_meets_the_guard(monkeypatch):
 def test_a_hung_facade_probe_refuses_rather_than_guesses(monkeypatch):
     sent = _quiet(monkeypatch)
     sup = _Sup(facade_up=True)
-    sup._proposal = None                       # the facade runs, its probe does not answer
+    sup._proposal = None
     out = sup._stop("device")
     assert out["status"] == "error" and "probe did not answer" in out["message"]
     assert sent == []
@@ -167,10 +160,8 @@ def test_facade_proposal_error_reply_is_no_proposal(monkeypatch):
                         classmethod(lambda cls:
                                     _Ctx({"status": "ok", "proposal": {"state": "proposed"}})))
     assert real(sup) == {"state": "proposed"}
-    assert json.dumps(real(sup))  # a plain record, as the guard and the deck read it
+    assert json.dumps(real(sup))
 
-
-# ---- the doors on the Mac ------------------------------------------------------
 
 def test_stack_ctl_passes_force_only_on_stop_and_restart():
     src = (REPO / "scripts/g1/stack_ctl.py").read_text()

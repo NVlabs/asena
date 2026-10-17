@@ -44,11 +44,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import yam_graspgenx as yg  # noqa: E402
 
-BOX_SIZE = (0.12, 0.04, 0.02)  # lying flat on z = 0
-CYLINDER = (0.07, 0.10)  # diameter, height: standing on z = 0
-
-
-# ──────────── the objects ────────────
+BOX_SIZE = (0.12, 0.04, 0.02)
+CYLINDER = (0.07, 0.10)
 
 
 def box_cloud(size=BOX_SIZE, n: int = 4000, seed: int = 0) -> np.ndarray:
@@ -92,9 +89,6 @@ def cylinder_solid(diameter=CYLINDER[0], height=CYLINDER[1], step: float = 0.002
     z = np.arange(step / 2.0, height, step)
     g = np.stack(np.meshgrid(a, a, z, indexing="ij"), axis=-1).reshape(-1, 3)
     return g[np.hypot(g[:, 0], g[:, 1]) < r].astype(np.float32)
-
-
-# ──────────── GraspGenX ────────────
 
 
 def install_device() -> str:
@@ -162,7 +156,6 @@ def loader_checks(sampler, gripper_dir: Path) -> list[tuple[str, bool, str]]:
         f"{len(m.vertices)} vertices, {len(m.faces)} faces, "
         f"bounds {np.round(m.bounds, 4).tolist()}",
     )
-    # nothing of the gripper may sit inside the box between its own pads
     lo = np.array(sv["offset"]) - np.array(sv["extents"]) / 2.0
     hi = np.array(sv["offset"]) + np.array(sv["extents"]) / 2.0
     v = np.asarray(m.vertices)
@@ -246,7 +239,7 @@ def evaluate(grasps, scores, tags, points, solid=None, d0: float = yg.D0, thresh
     if not len(sel):
         return row, None
     chk = yg.check_grasps(grasps[sel], points, solid=solid, d0=d0)
-    appr = grasps[sel][:, 2, 2]  # z of the approach axis: -1 = straight down
+    appr = grasps[sel][:, 2, 2]
     ok = chk["clear"]
     row.update(
         straddles=float(chk["straddles"].mean()),
@@ -282,8 +275,6 @@ def against_scene(grasps, scores, points, scene, threshold=0.7) -> dict:
     }
 
 
-# ──────────── pictures ────────────
-
 SURFACE, INK, INK2, MUTED, GRID, AXIS = (
     "#fcfcfb",
     "#0b0b0b",
@@ -292,8 +283,8 @@ SURFACE, INK, INK2, MUTED, GRID, AXIS = (
     "#e1e0d9",
     "#c3c2b7",
 )
-BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"  # categorical slots 1-3, validated as a set
-GOOD, CRITICAL = "#0ca30c", "#d03b3b"  # status: always with a word beside it
+BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"
+GOOD, CRITICAL = "#0ca30c", "#d03b3b"
 
 
 def _axes(ax, xlabel, ylabel, title):
@@ -472,9 +463,6 @@ def picture_grasps(path: Path, title: str, points, grasps, scores, chk, d0: floa
     plt.close(fig)
 
 
-# ──────────── the run ────────────
-
-
 def sample_objects(max_points: int, seed: int = 0) -> list[dict]:
     """GraspGenX's bundled objects: assets/sample_data/object_pc (5) and real_world (2 scenes)."""
     import graspgenx
@@ -502,7 +490,6 @@ def _pct(key):
     return lambda r: "-" if r.get(key) is None else f"{100.0 * r[key]:.0f}%"
 
 
-#: the table: (header, width, text of a row)
 COLUMNS = (
     ("object", -34, lambda r: r["name"]),
     ("pts", 5, lambda r: str(r["points"])),
@@ -606,7 +593,7 @@ def main(argv=None) -> int:
 
     out = Path(a.out).expanduser() if a.out else None
     pictures = out is not None and not a.no_pictures
-    pictured = ("object_pc/1740788032_190651", "real_world/00/obj_1")  # two of the samples
+    pictured = ("object_pc/1740788032_190651", "real_world/00/obj_1")
     if out:
         out.mkdir(parents=True, exist_ok=True)
     if pictures:

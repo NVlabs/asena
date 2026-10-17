@@ -36,10 +36,10 @@ import gripper_core as gc  # noqa: E402
 
 PORTS = {"right": (5575, 5576), "left": (5577, 5578)}
 TOKEN_REQUIRED = frozenset({"home", "calibrate", "open", "close", "reset"})
-WATCHDOG_S = 0.3  # the loop re-arms it every tick
-BLOCKING_WATCHDOG_S = 3.0  # around enable / disable, which wait on the motor for up to ~1 s
+WATCHDOG_S = 0.3
+BLOCKING_WATCHDOG_S = 3.0
 FEEDBACK_WAIT_S = 0.004
-PUB_EVERY = 4  # 200 Hz / 4 = 50 Hz telemetry
+PUB_EVERY = 4
 MAX_REQUESTS_PER_TICK = 8
 CAL_DIR = Path("~/.asena/grippers").expanduser()
 
@@ -95,7 +95,6 @@ class GripperServer:
         self.m.on_feedback = self.c.on_feedback
         self.stopping = False
 
-    # ---- requests
     def _authorized(self, action: str, params: dict) -> bool:
         supplied = str(params.pop("token", "") or "")
         if action not in TOKEN_REQUIRED or self.token is None:
@@ -111,8 +110,6 @@ class GripperServer:
                               "reads stay open"}
         resp = self.c.request(action, params, now)
         if action == "reset" and resp.get("status") == "ok":
-            # a person cleared the latch: forget the fault we recorded; the motor's own status is
-            # read again at the next enable, and a motor still in fault refuses it there
             self.m.faults.clear()
         return resp
 
@@ -124,7 +121,6 @@ class GripperServer:
                 frames = self.rep.recv_multipart(flags=zmq.NOBLOCK)
             except zmq.Again:
                 return
-            # the whole request is consumed first, so exactly one reply always follows
             try:
                 if len(frames) != 1:
                     raise ValueError(f"one JSON frame expected, got {len(frames)}")
@@ -134,13 +130,12 @@ class GripperServer:
                 resp = self.handle(req, now)
             except ValueError as e:
                 resp = {"status": "error", "reason": f"bad request: {e}"}
-            except Exception as e:  # noqa: BLE001 — never leave the REP socket un-replied
+            except Exception as e:  # noqa: BLE001
                 resp = {"status": "error", "reason": f"{type(e).__name__}: {e}"}
             self.rep.send_json(resp)
 
-    # ---- the motor
     def _enable(self, now: float) -> None:
-        self.m.on_feedback = None  # the core's guards run once it knows it is enabled
+        self.m.on_feedback = None
         try:
             why = dmcan.encoding_problem(self.m)
             sn = self.m.read_register(dmcan.REGISTERS["SN"][0]) if why is None else None
@@ -169,7 +164,6 @@ class GripperServer:
             self.c.enabled_ok(fb, sn, self.clock())
             self.m.on_feedback = self.c.on_feedback
         else:
-            # the motor may have accepted an ENABLE we never saw answered: make sure it is off
             if self.m.frames_sent:
                 dmcan.disable_confirmed(self.m, None)
             self.m.on_feedback = self.c.on_feedback
@@ -185,7 +179,7 @@ class GripperServer:
 
     def _torque(self, tau: float, limit: float, now: float) -> None:
         if self.c.pending == "disable" or self.c.state == "FAULT":
-            return  # a fault latched since the decision: not one more torque frame
+            return
         try:
             self.m.send(dmcan.MOTOR_ID, dmcan.torque_frame(tau, min(limit, dmcan.TORQUE_CEILING_NM)))
             self.m.await_feedback(FEEDBACK_WAIT_S)
@@ -197,8 +191,6 @@ class GripperServer:
         if self.watchdog is not None:
             self.watchdog.arm(WATCHDOG_S)
         self.serve_requests(now)
-        # every waiting sample reaches the core BEFORE it decides: a fault in them (temperature,
-        # status, velocity) is acted on this tick, never after one more torque
         try:
             if not self.m.drain() and self.c.enabled:
                 self.c._fault("CAN receive backlog: replies could not be told from old frames")
@@ -250,12 +242,10 @@ class GripperServer:
                     self.tick_once(now)
                     t_next += gc.PERIOD_S
                     if self.clock() - t_next > gc.FEEDBACK_MAX_AGE_S:
-                        t_next = self.clock()  # fell behind (the freshness guard judges it)
+                        t_next = self.clock()
                 elif poller.poll(timeout=(t_next - now) * 1000.0):
-                    self.serve_requests(self.clock())  # answer now; the tick keeps its schedule
+                    self.serve_requests(self.clock())
         finally:
-            # a requested stop or an unexpected error: the motor goes limp, confirmed, before
-            # the process ends (the watchdog covers only a stall or a kill -9)
             self.shutdown()
 
 
@@ -282,11 +272,11 @@ def main(argv=None) -> int:
         print(f"[gripper {a.side}] --allow-motion needs --auth-token-file", flush=True)
         return 2
     try:
-        dmcan.side_lock(a.side)  # held until the process ends
+        dmcan.side_lock(a.side)
     except dmcan.Busy as e:
         print(f"[gripper {a.side}] {e}", flush=True)
         return 3
-    iface = dmcan.named_iface(a.side)  # the udev rule's name: it carries the side's serial
+    iface = dmcan.named_iface(a.side)
     if iface is None:
         print(f"[gripper {a.side}] no interface: dongle unplugged or gs_usb not loaded "
               "(just groot-grippers-install)", flush=True)
@@ -298,7 +288,7 @@ def main(argv=None) -> int:
     bus = dmcan.SocketCanBus(iface)
     motor = dmcan.DamiaoMotor(bus)
     end = time.monotonic() + 0.3
-    while (remaining := end - time.monotonic()) > 0:  # nobody else may be driving this motor
+    while (remaining := end - time.monotonic()) > 0:
         f = motor.recv(min(remaining, 0.05))
         if f is not None and not f.is_error_frame:
             print(f"[gripper {a.side}] {iface}: bus not idle (saw 0x{f.arbitration_id:03X}) — "

@@ -48,8 +48,6 @@ $PY backends/g1_real/grasp/locate.py --look <look> --point 717 530 --height 0.02
 # the geometry alone needs no torch (the repo venv)
 uv run --no-sync python backends/g1_real/grasp/points.py \
     --look <look> --mask /tmp/grasp/mask.png --height 0.02 --cloud /tmp/grasp/bar.npz
-uv run --no-sync pytest tests/test_grasp_points.py tests/test_grasp_segment.py \
-    tests/device/test_grasp_live_look.py -q
 ```
 
 `<look>` is the prefix of a look: `<look>_rgb.jpg`, `<look>_depth.zip`, `<look>_body.json`,

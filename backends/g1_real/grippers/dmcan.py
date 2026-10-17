@@ -33,10 +33,7 @@ GRIPPERS = {
     "right": {"iface": "can_right"},
     "left": {"iface": "can_left"},
 }
-#: where a side's dongle serial is configured when ASENA_GRIPPER_SERIAL_<SIDE> is not set:
-#: {"right": "<USB serial>", "left": "<USB serial>"}
 SERIALS_FILE = Path.home() / ".asena" / "grippers.json"
-#: a USB serial as the CANable reports it; anything else never reaches a rule or a root script
 SERIAL_RE = re.compile(r"[A-Za-z0-9]{4,64}")
 BITRATE = 1_000_000
 HARMLESS_CTRLMODES = {"CC-LEN8-DLC", "BERR-REPORTING"}
@@ -45,7 +42,6 @@ FEEDBACK_ID = MOTOR_ID + 16
 REGISTER_ID = 0x7FF
 CMD_READ = 0x33
 
-# DM4310 MIT encoding ranges; must equal the motor's PMAX/VMAX/TMAX registers.
 P_MAX, V_MAX, T_MAX = 12.5, 30.0, 10.0
 KP_MAX, KD_MAX = 500.0, 5.0
 TORQUE_CEILING_NM = 0.5
@@ -57,7 +53,6 @@ STATUS_NAMES = {0x0: "disabled", 0x1: "enabled", 0x8: "over-voltage", 0x9: "unde
                 0xA: "over-current", 0xB: "MOS over-temp", 0xC: "coil over-temp",
                 0xD: "comm loss", 0xE: "overload"}
 
-# name -> (register id, uint32?)
 REGISTERS = {
     "ESC_ID": (8, True), "MST_ID": (7, True), "hw_ver": (13, True), "sw_ver": (14, True),
     "sub_ver": (36, True), "SN": (15, True), "CTRL_MODE": (10, True), "TIMEOUT": (9, True),
@@ -67,12 +62,8 @@ REGISTERS = {
 }
 READABLE_RIDS = {rid for rid, _ in REGISTERS.values()}
 REGISTER_OPCODES = (0x33, 0x55, 0xAA)
-# Created at boot by systemd-tmpfiles (tmpfiles_conf(), installed by install_grippers.sh), 2770
-# root:unitree: the jailed agent user cannot even enter it. Never /run/lock, which anyone
-# can write.
 LOCK_DIR = "/run/asena-grippers"
 LOCK_GROUP = "unitree"
-# Python does not export SO_TIMESTAMP; 29 is its value in the generic Linux ABI (aarch64, x86-64).
 SO_TIMESTAMP = getattr(socket, "SO_TIMESTAMP", 29)
 
 
@@ -144,7 +135,7 @@ class Frame:
         self.is_extended_id = is_extended_id
         self.is_remote_frame = is_remote_frame
         self.is_error_frame = is_error_frame
-        self.timestamp = time.monotonic() if timestamp is None else timestamp  # monotonic receive time
+        self.timestamp = time.monotonic() if timestamp is None else timestamp
 
 
 def std_data(f: Frame) -> bool:
@@ -218,7 +209,7 @@ class SocketCanBus:
         for level, kind, cdata in ancdata:
             if level == socket.SOL_SOCKET and kind == SO_TIMESTAMP and len(cdata) >= 16:
                 sec, usec = struct.unpack("=qq", cdata[:16])
-                stamp -= max(0.0, time.time() - (sec + usec * 1e-6))  # kernel receive time, on the monotonic clock
+                stamp -= max(0.0, time.time() - (sec + usec * 1e-6))
         can_id, dlc, data = struct.unpack(self._FMT, raw)
         return Frame(can_id & 0x1FFFFFFF, data[:dlc], is_extended_id=bool(can_id & self._EFF),
                      is_remote_frame=bool(can_id & self._RTR), is_error_frame=bool(can_id & self._ERR),
@@ -328,8 +319,6 @@ class DamiaoMotor:
         return None
 
 
-# The comm-loss watchdog is the fallback for a hung or killed controller. 8000 is the I2RT factory
-# value: 400 ms per their README (50 us units), after which the motor enters damping mode.
 WATCHDOG_MAX = 8000
 
 
@@ -406,7 +395,6 @@ def side_lock(side: str):
     LockDirUnsafe when the lock directory is missing or others could reach it."""
     _check_lock_dir()
     path = lock_path(side)
-    # read-only: works whichever member of the group created the file
     fd = os.open(path, os.O_RDONLY | os.O_CREAT | os.O_NOFOLLOW, 0o660)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -565,10 +553,6 @@ def udev_rules() -> str:
             f'SUBSYSTEM=="net", ACTION=="add", ATTRS{{idVendor}}=="1d50", ATTRS{{idProduct}}=="606f", '
             f'ATTRS{{serial}}=="{gripper_serial(side)}", NAME="{g["iface"]}", '
             f'RUN+="/usr/local/sbin/asena-can-up.sh {g["iface"]}"')
-    # The agent jail blocks CAN sockets, but a world-writable usbfs node is raw USB to
-    # the dongle: the first Thor run's self-test found a stray 80-gs_usb.rules giving
-    # every 1d50:606f MODE 0666. The service drives SocketCAN through the kernel driver and needs
-    # no usbfs access, so the node is root-only; this file sorts after 80-, so its MODE wins.
     lines.append("# The dongles' raw USB nodes stay root-only: the agent jail blocks CAN sockets,")
     lines.append("# and a writable node would be raw USB to the dongle.")
     for side in GRIPPERS:
@@ -608,5 +592,5 @@ if __name__ == "__main__":
     import sys
     try:
         sys.exit(_main(sys.argv[1:]))
-    except (SerialUnset, ValueError) as e:  # a clear line, not a traceback, for the installer
+    except (SerialUnset, ValueError) as e:
         sys.exit(f"dmcan.py: {e}")

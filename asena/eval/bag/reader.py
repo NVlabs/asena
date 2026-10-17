@@ -24,10 +24,6 @@ def stream_messages(path: str, topics: set[str] | None = None
             if isinstance(rec, Channel):
                 chans[rec.id] = rec.topic
             elif isinstance(rec, Message):
-                # t0 anchors to the FIRST message of ANY topic, before the
-                # subscription filter — otherwise two passes over the same
-                # bag with different topic sets run on different clocks, and
-                # the incident-frame pass extracts the wrong seconds.
                 if t0 is None:
                     t0 = rec.log_time
                 topic = chans.get(rec.channel_id, "?")
@@ -35,8 +31,8 @@ def stream_messages(path: str, topics: set[str] | None = None
                     continue
                 try:
                     msg = json.loads(rec.data)
-                except Exception:  # noqa: BLE001 — one bad record, not a halt
+                except Exception:  # noqa: BLE001
                     continue
                 yield topic, (rec.log_time - t0) / 1e9, msg
-    except Exception:  # noqa: BLE001 — torn tail = end of data, by design
+    except Exception:  # noqa: BLE001
         return

@@ -33,7 +33,6 @@ def _connect_via(proxy_port: int, target: str) -> bytes:
 
 
 def test_proxy_tunnels_allowed_hosts_and_refuses_others():
-    # an echo server standing in for the model API, allowed under the name 'localhost'
     async def echo(reader, writer):
         data = await reader.read(100)
         writer.write(b"echo:" + data)
@@ -47,7 +46,7 @@ def test_proxy_tunnels_allowed_hosts_and_refuses_others():
 
     t = threading.Thread(target=loop.run_forever, daemon=True)
     t.start()
-    api_proxy.ALLOWED_PORTS = (443, echo_port)  # the test's stand-in port
+    api_proxy.ALLOWED_PORTS = (443, echo_port)
     px = api_proxy.start_in_thread("127.0.0.1", 0, allow=("localhost",))
     try:
         head, s = _connect_via(px.port, f"localhost:{echo_port}")
@@ -55,10 +54,10 @@ def test_proxy_tunnels_allowed_hosts_and_refuses_others():
         s.sendall(b"hello")
         assert s.recv(100) == b"echo:hello"
         s.close()
-        head, s = _connect_via(px.port, "api.openai.com:443")  # not on this test's list
+        head, s = _connect_via(px.port, "api.openai.com:443")
         assert head.startswith(b"HTTP/1.1 403")
         s.close()
-        head, s = _connect_via(px.port, f"localhost:{echo_port + 1}")  # allowed host, wrong port
+        head, s = _connect_via(px.port, f"localhost:{echo_port + 1}")
         assert head.startswith(b"HTTP/1.1 403")
         s.close()
         assert px.proxy.tunnels == 1 and len(px.proxy.refused) == 2
