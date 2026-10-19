@@ -52,8 +52,7 @@ This repository contains the real-robot system of ASENA on a Unitree G1 humanoid
   tasks. Its own git commits it after each task.
 
 It also contains the inference code of ASENA-VLN, a vision-language navigation model, in
-[`asena_vln/`](asena_vln/README.md): it loads the model and runs one R2R episode in Habitat. The
-simulation experiments of the paper are not part of this release.
+[`asena_vln/`](asena_vln/README.md).
 
 ## Safety
 
