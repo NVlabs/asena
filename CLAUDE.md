@@ -29,6 +29,8 @@ with a Jetson AGX Thor. Every motion is a card that a person approves on the dec
 - `scripts/g1/`: the tools on the Thor (`stack_ctl.py`, `mode_check.py`, `thor_agent_jail.sh`, the
   recorder, the twin tools). `scripts/coding_agent/`: the agent harness (`run_agent.py`,
   `run_agent_codex.py`). Also `scripts/eval/` and `scripts/motion_library/`. See `scripts/README.md`.
+- `asena_vln/`: ASENA-VLN inference (the model wrapper, the walker, `run_r2r_episode.py`). It runs
+  in its own Python 3.9 env with Habitat-sim 0.2.4, not in the `asena` venv. See its README.
 - `refs/`: the frozen facts that the coding agent reads. Its day-zero workspace is
   `refs/workspace_template/`.
 - `just/g1-real.just`: the `groot-*` recipes. `just/g1.just`: the robot model. `justfile`: the core.

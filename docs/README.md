@@ -22,6 +22,7 @@ Guides next to the code:
 | [`backends/g1_real/grasp/README.md`](../backends/g1_real/grasp/README.md) | The files of the grasp lane |
 | [`backends/g1_mujoco/README.md`](../backends/g1_mujoco/README.md) | The facade and the robot model |
 | [`scripts/README.md`](../scripts/README.md) | The installers and the tools |
+| [`asena_vln/README.md`](../asena_vln/README.md) | ASENA-VLN: installation, the Python API, one R2R episode in Habitat |
 
 `refs/` is not user documentation: it holds what the coding agent reads at the start of every task.
 

@@ -25,6 +25,7 @@ the documents describe.
 | The agent's surface: the device server, the tools, the upper-body validator, the two harnesses | `device/test_server.py`, `device/test_toolbox.py`, `device/test_upper_body_validate.py`, `coding_agent/test_coding_agent_harness.py`, `test_codex_harness.py` |
 | Core parts: the gripper model, the planner, the SONIC wire, the map frame | `test_gripper_core.py`, `test_astar.py`, `test_sonic_wire.py`, `test_agent_frame.py` |
 | The agent's references in `refs/` | `test_refs.py` |
+| ASENA-VLN without the model: the frames, the prompt, the decoding, the walker | `test_asena_vln.py` |
 
 `tests/test_jail_agent_exec.py` builds the seccomp wrapper in a Docker container. Without Docker,
 it skips. The validator tests need the robot model: without `just install-g1`, they skip.

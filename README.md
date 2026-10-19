@@ -51,7 +51,9 @@ This repository contains the real-robot system of ASENA on a Unitree G1 humanoid
 - **Persistent experience.** The agent's workspace (its notes and skills) carries over between
   tasks. Its own git commits it after each task.
 
-ASENA-VLN and the simulation experiments of the paper are not part of this release.
+It also contains the inference code of ASENA-VLN, a vision-language navigation model, in
+[`asena_vln/`](asena_vln/README.md): it loads the model and runs one R2R episode in Habitat. The
+simulation experiments of the paper are not part of this release.
 
 ## Safety
 
@@ -204,6 +206,7 @@ the deck, the Codex runtime, the twin and a fetch task with the grippers.
 | `asena/sensors/`, `asena/twin/`, `asena/eval/` | The head camera geometry and calibration, the camera and lidar geometry, the offline bag scoring |
 | `backends/g1_real/` | What runs on the Thor: the supervisor, the drive (`sonic/`), the sensor streams, the SLAM lane, the grippers, the head calibration, the grasp tools |
 | `backends/g1_mujoco/` | The facade (`nav_facade.py`), the joint map, and the robot model assets |
+| `asena_vln/` | ASENA-VLN inference: the model, the walker, and one R2R episode in Habitat ([`asena_vln/README.md`](asena_vln/README.md)) |
 | `scripts/` | The installers, the tools on the Thor, the agent harness, the bag tools ([`scripts/README.md`](scripts/README.md)) |
 | `refs/` | What the coding agent reads at the start of every task: the safety facts, the robot, the sensors, the frames, the grasp and contact procedures |
 | `just/`, `justfile` | The recipes. `just --list` shows them all |
