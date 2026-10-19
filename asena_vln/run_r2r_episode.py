@@ -1,6 +1,6 @@
 """Run ASENA-VLN on one R2R episode in Habitat (VLN-CE on Matterport3D).
 
-    python -m asena_vln.run_r2r_episode \\
+    python -m asena_vln.run_r2r_episode --model path/to/asenavln-4b \\
         --episodes data/R2R_VLNCE_v1-3_preprocessed/val_unseen/val_unseen.json.gz \\
         --scenes data/scene_datasets --episode-id 1 --video episode_1.mp4
 
@@ -81,7 +81,7 @@ def geodesic(sim, a, b) -> float:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--model", default="a8cheng/asenavln-4b", help="Hub id or local path")
+    ap.add_argument("--model", required=True, help="the checkpoint directory")
     ap.add_argument("--episodes", required=True, help="VLN-CE R2R split, e.g. val_unseen.json.gz")
     ap.add_argument("--scenes", required=True, help="directory that holds mp3d/<scene>/<scene>.glb")
     ap.add_argument("--episode-id", type=int, default=None, help="default: the first episode")

@@ -1,13 +1,7 @@
 # ASENA-VLN
 
-ASENA-VLN is a vision-language navigation model built on Qwen3-VL-4B-Instruct. It reads a
-navigation instruction and the RGB frames of the episode so far. It predicts the route ahead as
-metric waypoints in the agent's body frame, and it predicts whether the route ends inside the
-predicted window. This folder holds the inference code: the prompt, the decoding of the output, the
-walker that turns waypoints into discrete actions, and a script that runs one R2R episode in
-Habitat.
-
-The weights are on the Hugging Face Hub as [`a8cheng/asenavln-4b`](https://huggingface.co/a8cheng/asenavln-4b).
+Inference code for ASENA-VLN, a vision-language navigation model built on Qwen3-VL-4B-Instruct,
+and a script that runs one R2R episode in Habitat.
 
 ## Installation
 
@@ -34,7 +28,7 @@ Run the code from the root of the repository, so that `asena_vln` is importable.
 from PIL import Image
 from asena_vln import ASENAVLN, waypoints_to_actions
 
-model = ASENAVLN.from_pretrained("a8cheng/asenavln-4b")
+model = ASENAVLN.from_pretrained("path/to/asenavln-4b")
 
 frames = [Image.open(p) for p in frame_paths]   # every frame of the episode so far, start first
 pred = model.predict(frames, "Walk out of the bedroom, turn left and stop by the couch.")
@@ -62,6 +56,7 @@ Then run:
 
 ```bash
 python -m asena_vln.run_r2r_episode \
+    --model path/to/asenavln-4b \
     --episodes data/R2R_VLNCE_v1-3_preprocessed/val_unseen/val_unseen.json.gz \
     --scenes data/scene_datasets \
     --episode-id 1 \
@@ -86,7 +81,7 @@ where it was. It succeeds if the agent stops within 3 m of the goal, measured al
 ## Run it on your own frames
 
 ```bash
-python -m asena_vln.predict_frames --frames path/to/frames \
+python -m asena_vln.predict_frames --model path/to/asenavln-4b --frames path/to/frames \
     --instruction "Go through the door on the left and stop at the stairs."
 ```
 

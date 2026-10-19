@@ -1,6 +1,7 @@
 """Run ASENA-VLN once on a folder of frames, with no simulator.
 
-    python -m asena_vln.predict_frames --frames path/to/frames --instruction "Walk past the ..."
+    python -m asena_vln.predict_frames --model path/to/asenavln-4b --frames path/to/frames \\
+        --instruction "Walk past the ..."
 
 The folder holds the episode's RGB frames so far, in name order; the first is the start view
 and the last is the current view. Prints the pixel-goal head, the predicted waypoints and the
@@ -23,7 +24,7 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg"}
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--model", default="a8cheng/asenavln-4b", help="Hub id or local path")
+    ap.add_argument("--model", required=True, help="the checkpoint directory")
     ap.add_argument("--frames", required=True, help="folder of frames, sorted by name")
     ap.add_argument("--instruction", required=True)
     ap.add_argument("--device", default="cuda")

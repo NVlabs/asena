@@ -2,7 +2,7 @@
 
     from asena_vln import ASENAVLN
 
-    model = ASENAVLN.from_pretrained("a8cheng/asenavln-4b")
+    model = ASENAVLN.from_pretrained("path/to/asenavln-4b")
     pred = model.predict(frames, instruction)     # frames: every RGB frame of the episode so far
     pred.waypoints                                # (K, 3) x, y, theta in the current body frame
     pred.stop                                     # True if the route ends inside the window
