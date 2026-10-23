@@ -99,6 +99,7 @@ are not bundled. Downloaded components retain their own licenses.
 
 | Component | Integration | Source and applicable license |
 | --- | --- | --- |
+| Habitat-Sim 0.2.4 | Separately installed simulator for the optional R2R episode runner in asena_vln | [MIT](https://raw.githubusercontent.com/facebookresearch/habitat-sim/v0.2.4/LICENSE) |
 | GR00T-WholeBodyControl / GEAR SONIC | Installer downloads the control/simulation stack; robot-model assets are installed into gitignored directories | [Upstream](https://github.com/NVlabs/GR00T-WholeBodyControl), [license](https://raw.githubusercontent.com/NVlabs/GR00T-WholeBodyControl/main/LICENSE): Apache-2.0 source; NVIDIA Open Model License weights |
 | MuJoCo Menagerie, unitree_g1 | Installer downloads the G1 model into a gitignored directory; related included material is identified in ASSET_NOTICES | [Model license](https://raw.githubusercontent.com/google-deepmind/mujoco_menagerie/main/unitree_g1/LICENSE): BSD-3-Clause |
 | unitree_sdk2 | External native robot SDK | [BSD-3-Clause](https://raw.githubusercontent.com/unitreerobotics/unitree_sdk2/main/LICENSE) |
@@ -107,6 +108,15 @@ are not bundled. Downloaded components retain their own licenses.
 | Livox-SDK2 | External lidar SDK in the ROS setup | [License](https://raw.githubusercontent.com/Livox-SDK/Livox-SDK2/master/LICENSE.txt): MIT main code, with separately listed third-party terms |
 | livox_ros_driver2 | External ROS lidar driver | [License](https://raw.githubusercontent.com/Livox-SDK/livox_ros_driver2/master/LICENSE.txt): MIT main code, with separately listed third-party terms |
 | arise_slam_mid360 / arise_slam_mid360_msgs | External ROS SLAM runtime and message package; the project starts the SLAM runtime as a separate process | Public [SysNav SLAM package](https://github.com/zwandering/SysNav/blob/b9218d53f2b2edaccd9ba6dde45537e1aa628f60/src/slam/arise_slam_mid360/package.xml) and [message package](https://github.com/zwandering/SysNav/blob/b9218d53f2b2edaccd9ba6dde45537e1aa628f60/src/slam/arise_slam_mid360_msgs/package.xml) both declare GPLv3 |
+| ROS 2 rclpy, nav_msgs, sensor_msgs | Separately installed ROS client library and messages directly imported by the SLAM bridge | [rclpy](https://raw.githubusercontent.com/ros2/rclpy/jazzy/LICENSE), [nav_msgs](https://raw.githubusercontent.com/ros2/common_interfaces/jazzy/nav_msgs/package.xml), [sensor_msgs](https://raw.githubusercontent.com/ros2/common_interfaces/jazzy/sensor_msgs/package.xml): Apache-2.0 |
+| Ceres Solver | Separately built native library required by the documented SLAM setup | [BSD-3-Clause](https://raw.githubusercontent.com/ceres-solver/ceres-solver/master/LICENSE) main project; identified third-party material retains its own terms |
+| Sophus | Separately installed native library required by the documented SLAM setup | [MIT](https://raw.githubusercontent.com/strasdat/Sophus/main/LICENSE.txt) |
+| GTSAM | Separately installed native library required by the documented SLAM setup | [BSD-3-Clause](https://raw.githubusercontent.com/borglab/gtsam/develop/LICENSE.BSD) main project; [bundled third-party libraries](https://raw.githubusercontent.com/borglab/gtsam/develop/LICENSE) have separate terms |
+| PCL | Separately installed point-cloud library required by the documented SLAM setup | [BSD-3-Clause](https://raw.githubusercontent.com/PointCloudLibrary/pcl/master/LICENSE.txt) |
+| glog | Separately installed logging library required by the documented SLAM setup | [BSD-3-Clause](https://raw.githubusercontent.com/google/glog/v0.7.1/COPYING), checked at v0.7.1 |
+| gflags | Separately installed library required by the documented SLAM setup | [BSD-3-Clause](https://raw.githubusercontent.com/gflags/gflags/master/COPYING.txt) |
+| ROS image_transport | Separately installed ROS package required by the documented SLAM setup | [BSD-3-Clause](https://raw.githubusercontent.com/ros-perception/image_common/jazzy/image_transport/include/image_transport/image_transport.hpp), checked on the Jazzy branch |
+| ROS cv_bridge | Separately installed ROS/OpenCV conversion package required by the documented SLAM setup | [Apache-2.0 and BSD components](https://raw.githubusercontent.com/ros-perception/vision_opencv/4.1.0/cv_bridge/package.xml), with [BSD-3-Clause source notices](https://raw.githubusercontent.com/ros-perception/vision_opencv/4.1.0/cv_bridge/include/cv_bridge/cv_bridge.hpp), checked at 4.1.0 |
 | DepthAI | External OAK camera runtime | [MIT for depthai-core](https://raw.githubusercontent.com/luxonis/depthai-core/main/LICENSE); device firmware and binary dependencies retain their separate terms |
 | libuvc-theta | Downloaded and built by the Theta installer | [BSD-3-Clause](https://raw.githubusercontent.com/ricohapi/libuvc-theta/theta_uvc/LICENSE.txt) |
 | gstthetauvc | Downloaded and built as an external GStreamer plugin | [LGPL-2.1](https://github.com/nickel110/gstthetauvc) |
@@ -124,6 +134,8 @@ are not bundled. Downloaded components retain their own licenses.
 
 The ROS setup uses separately installed packages and native build dependencies
 described in [DEPLOYMENT_G1_THOR.md](docs/DEPLOYMENT_G1_THOR.md).
+The setup does not pin the installed versions of these native and ROS libraries;
+version or branch references above identify the upstream licenses checked.
 [SysNav](https://github.com/zwandering/SysNav/tree/unitree_g1/src/slam) publishes
 the SLAM packages and `arize_slam.launch.py` entry point referenced by this
 project. The links above identify the public package declarations checked for
