@@ -106,6 +106,7 @@ are not bundled. Downloaded components retain their own licenses.
 | CycloneDDS / Python binding | External DDS runtime used with the Unitree SDK and ROS | [Native license](https://raw.githubusercontent.com/eclipse-cyclonedds/cyclonedds/master/LICENSE), [Python license](https://raw.githubusercontent.com/eclipse-cyclonedds/cyclonedds-python/master/LICENSE): EPL-2.0 OR Eclipse Distribution License 1.0 |
 | Livox-SDK2 | External lidar SDK in the ROS setup | [License](https://raw.githubusercontent.com/Livox-SDK/Livox-SDK2/master/LICENSE.txt): MIT main code, with separately listed third-party terms |
 | livox_ros_driver2 | External ROS lidar driver | [License](https://raw.githubusercontent.com/Livox-SDK/livox_ros_driver2/master/LICENSE.txt): MIT main code, with separately listed third-party terms |
+| arise_slam_mid360 / arise_slam_mid360_msgs | External ROS SLAM runtime and message package; the project starts the SLAM runtime as a separate process | Public [SysNav SLAM package](https://github.com/zwandering/SysNav/blob/b9218d53f2b2edaccd9ba6dde45537e1aa628f60/src/slam/arise_slam_mid360/package.xml) and [message package](https://github.com/zwandering/SysNav/blob/b9218d53f2b2edaccd9ba6dde45537e1aa628f60/src/slam/arise_slam_mid360_msgs/package.xml) both declare GPLv3 |
 | DepthAI | External OAK camera runtime | [MIT for depthai-core](https://raw.githubusercontent.com/luxonis/depthai-core/main/LICENSE); device firmware and binary dependencies retain their separate terms |
 | libuvc-theta | Downloaded and built by the Theta installer | [BSD-3-Clause](https://raw.githubusercontent.com/ricohapi/libuvc-theta/theta_uvc/LICENSE.txt) |
 | gstthetauvc | Downloaded and built as an external GStreamer plugin | [LGPL-2.1](https://github.com/nickel110/gstthetauvc) |
@@ -121,11 +122,14 @@ are not bundled. Downloaded components retain their own licenses.
 | Claude Agent SDK / Claude Code | External coding-agent runtime | [SDK is MIT](https://raw.githubusercontent.com/anthropics/claude-agent-sdk-python/main/LICENSE). The [SDK installation bundles the Claude Code CLI](https://raw.githubusercontent.com/anthropics/claude-agent-sdk-python/main/README.md); CLI and service terms are separate |
 | OpenAI Codex | External coding-agent executable/app server | [Apache-2.0](https://raw.githubusercontent.com/openai/codex/main/LICENSE) |
 
-The ROS setup also requires `arise_slam_mid360`, ROS 2 packages, and native
-build dependencies described in [DEPLOYMENT_G1_THOR.md](docs/DEPLOYMENT_G1_THOR.md).
-They are installed separately. The setup instructions do not pin an upstream
-checkout for `arise_slam_mid360`; this notice does not assign a license to an
-unidentified installation.
+The ROS setup uses separately installed packages and native build dependencies
+described in [DEPLOYMENT_G1_THOR.md](docs/DEPLOYMENT_G1_THOR.md).
+[SysNav](https://github.com/zwandering/SysNav/tree/unitree_g1/src/slam) publishes
+the SLAM packages and `arize_slam.launch.py` entry point referenced by this
+project. The links above identify the public package declarations checked for
+this notice; they do not pin the operator's installed workspace to that revision.
+The SLAM packages are not included in this repository. Their package-level
+GPLv3 declarations are distinct from SysNav's top-level BSD-3-Clause license.
 
 The GEAR installers select different upstream revisions for their purposes:
 `scripts/install_g1.sh` pins
