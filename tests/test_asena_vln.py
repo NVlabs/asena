@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """ASENA-VLN inference without the model: the frames it sees, the prompt, the decoding of its
 output and the walker. The values are the ones the checkpoint was trained and evaluated with."""
 

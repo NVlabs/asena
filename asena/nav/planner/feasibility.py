@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Non-privileged trajectory feasibility (T2).
 
 Given a proposed trajectory (waypoints in the robot's current reference frame)

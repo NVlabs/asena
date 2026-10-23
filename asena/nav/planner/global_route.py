@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Global routing over the SLAM grid — the router behind goto and walk.
 
 The local planner sees the terrain map's ~8 m; a remembered goal

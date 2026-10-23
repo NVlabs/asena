@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Toolbox contracts: fake backends, real behavior pins.
 
 Each test guards a review finding: verbatim refusal passthrough, the

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The device layer: one toolbox, two surfaces, zero authority.
 
 The coding agent (Claude Code over MCP) and its workspace skills

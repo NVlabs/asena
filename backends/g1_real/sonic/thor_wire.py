@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """SONIC ZMQ codec for the msgpack deploy build (thor_msgpack).
 
 SONIC's `main` branch builds a DIFFERENT binary from `deploy_backup`, and its

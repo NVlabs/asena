@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """READ-ONLY status of the YAM grippers: interface health + motor registers.
 
 Sends nothing but Damiao register reads (0x7FF, opcode 0x33). Never enables,

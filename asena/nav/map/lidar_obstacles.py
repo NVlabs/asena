@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Mid-360 cloud -> body-frame obstacle points.
 
 The one implementation of "where are the obstacles" — imported by both the

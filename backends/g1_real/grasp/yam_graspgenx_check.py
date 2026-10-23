@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """GraspGenX with the YAM description: load it through GraspGenX's own loader, propose grasps for
 simple objects and for GraspGenX's sample data, and check every proposal's geometry.
 

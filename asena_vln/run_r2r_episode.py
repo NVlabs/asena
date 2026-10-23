@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Run ASENA-VLN on one R2R episode in Habitat (VLN-CE on Matterport3D).
 
     python -m asena_vln.run_r2r_episode --model path/to/asenavln-4b \\

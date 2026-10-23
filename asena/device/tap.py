@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """WireTap — the device server's read-only ear on the robot's sensor wires (the coding-agent lane).
 
 The coding-agent lane hands the agent RAW sensor data and lets it build its own perception. The device

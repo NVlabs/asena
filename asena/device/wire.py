@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """ZMQ REQ plumbing to the facade — the viewer's proven pattern.
 
 Ported from asena/web/g1_real_viewer.py (_tl_call/_tl_call_locked): one

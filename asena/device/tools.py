@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The device toolbox: one implementation, two surfaces.
 
 Every tool here is called identically by the MCP server (the coding agent)

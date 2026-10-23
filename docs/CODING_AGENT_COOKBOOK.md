@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Coding agent: the operator's cookbook
 
 This document tells you how to run the coding agent (after this: the agent) on a Unitree G1 EDU. The

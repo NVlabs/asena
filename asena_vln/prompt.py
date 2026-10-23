@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The prompt of ASENA-VLN: which frames it sees, at what resolution, and the chat text.
 
 At step t the model sees at most 8 frames of the episode: frame t and seven frames spread

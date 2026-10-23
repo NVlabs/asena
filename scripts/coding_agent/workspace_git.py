@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The workspace as a git repo the agent cannot rewrite.
 
 The work tree is `workspace/` and the git dir lives outside it

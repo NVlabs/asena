@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Rolling 2.5D terrain map with occlusion memory — Phase 1 of the G1 planner.
 
 See docs/G1_PLANNER.md §3. This is the piece the planner is actually blocked on,

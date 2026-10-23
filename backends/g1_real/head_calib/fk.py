@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Forward kinematics torso_link -> {left,right}_wrist_yaw_link from the G1 URDF.
 
 numpy + stdlib only (no mujoco), so it runs on the Mac and the Thor alike.

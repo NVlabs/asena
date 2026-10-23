@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # The YAM grippers
 
 Two YAM parallel grippers sit on the wrists of the robot (a Unitree G1 EDU). Each has a Damiao DM4310

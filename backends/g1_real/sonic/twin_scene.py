@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """twin_scene.py — the agent-editable scene of the physics twin.
 
 The world file (scripts/g1/twin_box_scene.py) compiles a POOL of parked objects:

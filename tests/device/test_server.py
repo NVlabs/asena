@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The HTTP surface: /tool/{name} is the same call three ways.
 
 The CLI and the skill client both hit this; the operator hits /mcp over the

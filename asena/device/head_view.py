@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """What the agent sees of the head OAK, and which frames it may point in.
 
 head_look shows a window of the raw 1280x800 CAM_A frame, and point_to_3d answers in a frame the

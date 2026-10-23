@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """A person starts SONIC in a terminal of their own: a drive launched with --keep-external-sonic
 (every drive unit and recipe is) refuses `sonic_load`, so no button on the deck can start SONIC —
 neither a second writer on rt/lowcmd nor a first one without a person at its keyboard."""

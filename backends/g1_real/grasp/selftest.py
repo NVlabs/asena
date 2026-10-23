@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Is "prompt -> mask -> 3D points" working on THIS machine? One command, no robot, no data.
 
 It paints a desk — a wood-like surface with a green bar lying on it and a white tub standing

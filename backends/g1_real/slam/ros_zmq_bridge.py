@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """SLAM-lane bridge: livox_ros_driver2 + arise_slam (ROS2) -> our ZMQ wire.
 
 Topology: during SLAM sessions the vendored Livox ROS

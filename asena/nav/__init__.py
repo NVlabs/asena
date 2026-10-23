@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """`asena.nav` — the G1 local planner. Self-contained: numpy, plus scipy in two helpers.
 
 DESIGNED TO BE EXTRACTED. Nothing here imports from outside this package, and

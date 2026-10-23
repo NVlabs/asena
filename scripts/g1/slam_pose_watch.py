@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Live SLAM-vs-leg-odom watch — the bag-free acceptance test of the SLAM lane.
 
 Tape the start. Walk a closed loop. Come back to the tape, stand still,

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Goal persistence across interruptions — the layer above the local planner.
 
 Modelled on SCAN-Planner's `scan_replan_fsm`, which holds `end_pt_` and

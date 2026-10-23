@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The egocentric screen transform: a RAW-frame offset in the robot's own frame.
 
 Pure — no PIL, no robot. The deck minimap draws its overlay with it.

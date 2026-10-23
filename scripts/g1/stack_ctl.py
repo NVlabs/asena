@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Stack-supervisor client: start/stop/restart/status units from the Mac.
 
 The launch truth lives in ONE place — the supervisor's units dict

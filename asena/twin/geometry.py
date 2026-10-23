@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Lidar geometry the agent may trust: registration, standing, the floor fit, the column map, rays.
 
 Each rule here was learned on recorded bags (refs/sensors.md):

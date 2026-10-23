@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Agent-exec, the seccomp exec wrapper the jailed agent user runs through.
 
 On any host with a C compiler, the wrapper's own source is compiled against stub Linux headers

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The head OAK for the coding agent: the calibrated CAM_A image, depth aligned to it.
 
 Runs ON the Thor as one of two on-demand supervisor units that exclude each other. Neither is in

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Read a flight-recorder MCAP back into python.
 
 The counterpart of scripts/g1/flight_recorder.py: every lane is a

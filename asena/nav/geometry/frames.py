@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Frame-tagged point arrays, so mixing frames is an exception not a drift.
 
 WHY THIS EXISTS. The geometry bugs of the G1 nav lane are one bug — *which

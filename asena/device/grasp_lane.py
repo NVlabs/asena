@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The grasp lane as the device's own tools: look, plan, post.
 
 Why here and not a skill in the agent's workspace: the agent runs jailed as its own user, whose

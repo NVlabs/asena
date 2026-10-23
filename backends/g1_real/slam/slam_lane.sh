@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 set -eo pipefail
 
 SYS=${SYSNAV_ROOT:-${ASENA_HOME:-/home/unitree/asena}/SysNav}

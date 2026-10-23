@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Upper-body poses you can picture (rendered from the MuJoCo model, validated)
 
 This document shows the upper-body poses that you can picture: renders from

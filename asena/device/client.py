@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """`from asena.device.client import Robot` — what a cached skill imports.
 
 A workspace skill is ordinary Python that drives the robot through THIS

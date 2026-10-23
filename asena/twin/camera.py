@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The X5 on the G1's head: equirect <-> body-frame directions, perspective views, projection.
 
 Measured by fitting the robot's own silhouette in the panorama against the

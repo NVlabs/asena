@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """One look + one prompt -> a stage chain ready to post: PRE-GRASP, SLIDE IN, close, LIFT, CARRY.
 
     uv run --no-sync --with mujoco python backends/g1_real/grasp/grasp_plan.py t3 \\

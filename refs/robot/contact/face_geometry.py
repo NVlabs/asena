@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """face_geometry — from one look to the numbers a table-top or wall-mounted object needs (coding-agent,
 the contact toolkit). Read-only reference: copy what you need into your own skill and adapt it.
 

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The drive's KEEP WINDOW — after its tail an upper-body job may go on streaming the pose
 it reached (phase 'keeping') for a bounded window, so the jaws can close on what the arm holds and
 the next stage can splice over it before SONIC relaxes the arms. The keep expires with kept_s and

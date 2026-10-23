@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Sensor streaming server. Runs ON the G1's Jetson. Read-only w.r.t. the robot.
 
 Publishes over ZMQ PUB (tcp), multipart [topic, meta_json, payload]:

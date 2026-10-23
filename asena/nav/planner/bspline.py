@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """B-spline smoothing for paths that were SEARCHED rather than authored.
 
 WHY. A* + shortcut returns a polyline, and a polyline turns instantaneously.

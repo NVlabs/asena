@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Set up and bring up the robot (Unitree G1 with a Jetson AGX Thor)
 
 This document covers the one-time setup of the Thor, the bring-up and the shutdown at every session,

@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Head camera calibration
 
 This procedure measures the pose of the head camera (an OAK-D-W, CAM_A, in the stock RealSense slot)

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Both launchers reach the jailed user only through the seccomp wrapper and refuse to
 start unless it is installed, current and filtering; the Claude lane's gate refuses CAN and git
 internals; the harness's git runs no hook, no fsmonitor and nothing planted in the tree, and the

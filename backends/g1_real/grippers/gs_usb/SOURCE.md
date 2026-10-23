@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # gs_usb.c provenance
 
 This file records the provenance of `gs_usb.c`. `gs_usb.c` is an unmodified

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """One look of the head camera from the device server, as the files points.load_look reads.
 
 Reads only: the colour frame (/raw/oak), its stereo depth (/raw/oak_depth), the body sample

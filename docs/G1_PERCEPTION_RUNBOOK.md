@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # G1 lidar runbook
 
 This runbook brings up the lidar lane of the G1 (a Livox Mid-360) on the Thor, records a session, and

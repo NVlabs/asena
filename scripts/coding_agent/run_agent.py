@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """coding-agent — one task, one Claude Agent SDK session, natively.
 
     uv run python scripts/coding_agent/run_agent.py --task "walk to the nearest chair"

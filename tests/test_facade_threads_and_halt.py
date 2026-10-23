@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The facade's serving threads and its halt epoch.
 
 1. The facade serves the deck's write port, the read-only probe and the agent's

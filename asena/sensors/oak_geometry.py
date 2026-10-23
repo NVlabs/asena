@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The head OAK's lens and what a pixel means in torso_link — numpy only.
 
 One camera model for everything that reads the head OAK's CAM_A image: the calibration loader

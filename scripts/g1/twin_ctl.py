@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """twin_ctl.py — talk to the physics twin's sim loop. Runs ON the Thor.
 
 The sim loop (backends/g1_real/sonic/sim_loop.py) answers a ZMQ REP on an ipc

@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # backends/g1_mujoco: the facade and the robot model
 
 This file lists the contents of `backends/g1_mujoco/`.

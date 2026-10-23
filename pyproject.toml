@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
@@ -5,6 +8,7 @@ build-backend = "hatchling.build"
 [project]
 name = "asena"
 version = "0.1.0"
+license = "Apache-2.0"
 description = "ASENA: a jailed coding agent that operates a Unitree G1 humanoid; a person approves every motion"
 requires-python = ">=3.12"
 dependencies = [

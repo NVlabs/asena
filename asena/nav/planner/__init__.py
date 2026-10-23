@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """asena.nav.planner — path planning, smoothing, repair, and safety guards."""
 
 from asena.nav.planner.astar import *  # noqa: F401, F403

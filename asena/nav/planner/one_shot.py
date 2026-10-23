@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """One plan, one leg, at most two metres — the simple alternative.
 
 THE PIPELINE THIS SITS BESIDE. `nav_fsm` + `route_keeper` + the facade's

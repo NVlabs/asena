@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """coding-agent harness: the boundary, the artifact records, the verdict, and the per-action
 denial reason from the deck through the facade to the device tool result."""
 

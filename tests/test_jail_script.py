@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Static invariants of the jail script a reviewer must be able to trust — the wrapper is
 built from the repo and installed root-owned, it is the ONLY sudoers road (no /bin/bash rule), the
 roads around sudo are closed, and step 9 runs the hostile probe before (a control) and after."""

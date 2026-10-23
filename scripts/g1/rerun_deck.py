@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Rerun deck — the 3D companion to the deck.
 
 The deck is the 2D operator console (map, proposals, GO). This is the SPATIAL

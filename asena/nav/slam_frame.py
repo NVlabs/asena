@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """THE FLU <-> raw-SLAM-frame conversion, written once.
 
 The SLAM map frame is the initial RAW sensor frame of the inverted Mid-360 —

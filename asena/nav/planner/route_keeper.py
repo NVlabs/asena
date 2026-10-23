@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Route commitment with hysteresis — the cure for chunk-boundary swerves.
 
 The receding-horizon executor replans at every chunk boundary on the

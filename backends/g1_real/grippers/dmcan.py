@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """YAM gripper CAN layer: dongle pinning, Damiao DM4310 frames, and a stdlib SocketCAN bus.
 
 Standard library only, so the Thor runs it with the system python3 (the

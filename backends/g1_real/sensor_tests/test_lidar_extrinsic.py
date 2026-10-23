@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """`lidar_to_body` rotation + height, and the self-hit cylinder. READ-ONLY.
 
 The extrinsic looks like a hardware session ("tape-measure h, put a box at +x").

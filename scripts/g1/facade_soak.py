@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Soak test for the nav facade — the gate for the ZMQ thread crash.
 
 Run it after ANY change to nav_facade.py threading, socket handling, or the

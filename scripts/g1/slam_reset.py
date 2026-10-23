@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Restart SLAM and mean it — clear what accumulated ON TOP of the old map.
 
 `stack_ctl restart slamlane` brings arise_slam back with an empty grid, but

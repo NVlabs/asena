@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The Unitree G1's joint names in `motor_state` order, and the by-name map
 onto whatever MuJoCo model is loaded. Stdlib only; the reference
 joint-order map for anything that drives a MuJoCo G1 from lowstate.

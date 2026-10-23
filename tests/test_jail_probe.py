@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The agent jail's hostile probe — its verdicts tell a leak from a missing filter from a
 kernel refusal, --expect-leak reports without failing, and it never transmits: the CAN checks
 open sockets only, and nothing in it writes system state."""

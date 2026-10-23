@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """G1 deck — the live view of the real robot for the coding-agent lane.
 
 Fed by the robot's ZMQ PUB streams: the robot pushes

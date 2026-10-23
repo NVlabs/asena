@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The single pass: run(path, extractors) dispatches by topic.
 
 An Extractor declares the topics it consumes, aggregates in ``on`` (never

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The YAM gripper's brain: states, homing and the calibration sweep, the width, the grasp
 signal and the stop tiers — pure logic, no I/O, time passed in.
 

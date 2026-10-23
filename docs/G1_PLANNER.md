@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # The G1 local planner
 
 `asena/nav` is the local planner of the G1. The facade (`backends/g1_mujoco/nav_facade.py`) runs it

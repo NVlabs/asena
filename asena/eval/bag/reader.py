@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Torn-tolerant streaming reader.
 
 The recorder can die mid-run (a deck restart kills it), so the DEFAULT path

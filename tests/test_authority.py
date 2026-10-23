@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Authority contracts: the composite stop (`nav_halt` / `_halt_everything`),
 the Thor-side ext-deadman and the capability-token boundary. Every card waits
 for a person's GO; no server-side approval path exists.

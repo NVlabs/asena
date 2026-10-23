@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Contact tasks: a box between two grippers, a lever under a gripper
 
 Read-only. This document gives the shape of a procedure for a contact task that adapts to where the

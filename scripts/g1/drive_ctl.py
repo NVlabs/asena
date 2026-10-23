@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The deck's ARM / START / STOP buttons from a terminal — for the PERSON at the robot.
 
 The deck's buttons are plain requests to the drive server (:5562) carrying the human-held

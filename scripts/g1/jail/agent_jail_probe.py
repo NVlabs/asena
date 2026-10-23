@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """coding-agent jail probe. Run it AS asena-agent, through the wrapper, on the Thor:
 
     sudo -n -u asena-agent -g asena /usr/local/libexec/asena/agent-exec -c \\

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The SLAM lane's watchdog policy — pure, stdlib only.
 
 arise_slam's feature_extraction_node can die with SIGABRT some minutes after

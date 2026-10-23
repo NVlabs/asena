@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The session preamble — the READ side of the learning loop.
 
 TELLING an agent to read its notes does nothing, while state the harness

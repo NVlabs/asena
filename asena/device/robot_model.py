@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The robot the agent designs in: Menagerie's G1 with a YAM gripper on each wrist.
 
 The model is built, not vendored. The inputs are

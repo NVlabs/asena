@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """SE(2) trajectory integration: body-frame motion deltas <-> cumulative waypoint poses.
 
 A motion is either a short list of body-frame deltas or a chunk of cumulative

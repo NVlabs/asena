@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """G1 drive server — the safety authority between the web UI / agent and SONIC.
 
 Runs ON the robot's Jetson (ZMQ REP, default tcp://0.0.0.0:5562). Translates

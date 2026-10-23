@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Stationary, per-session floor calibration for the live FLU LiDAR wire.
 
 No actuator commands, I/O, persistence, or changes to the raw cloud. The caller

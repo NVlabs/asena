@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Byte-exact tests for the SONIC wire codec against the deployed-C++ spec.
 
 The worked example from the deep-dive: a planner WALK-forward message is

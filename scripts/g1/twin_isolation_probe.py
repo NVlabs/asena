@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """twin_isolation_probe.py — prove the twin's DDS never mixes with the robot's.
 
 Runs ON the Thor, once per interface (one DDS factory per process). Subscribes for a few

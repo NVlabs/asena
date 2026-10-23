@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """What counts as a wall — and why that is two questions, not one.
 
 DRAWING and BLOCKING want different answers, and giving them the same one is

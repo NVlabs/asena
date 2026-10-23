@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The YAM gripper's core — states, homing and the calibration sweep, the grasp signal,
 the stop tiers — against a simulated gripper with end stops, Coulomb friction, a compliant object,
 a wrapping encoder and injected faults. Every run asserts the torque never exceeds its limit."""

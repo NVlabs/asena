@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The drive server is the grippers' gateway — every jaw motion is token-gated and refused
 unless armed, above the battery floor and not walking; the tokenless release; and every existing
 stop tier reaches the jaws (STOP, HALT and the remote X freeze; KILL and the remote Select go limp,

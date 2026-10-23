@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """DDS odometry reader: the G1 firmware's fused state estimate.
 
 `rt/odommodestate` (unitree_go SportModeState_) publishes at ~500 Hz with real

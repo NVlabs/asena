@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Is the 360 camera actually PUBLISHING? (not merely "started")
 
 A camera unit that started is not a camera that publishes. The X5

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Flight recorder — every wire of a real-G1 session into ONE MCAP file.
 
 The stack's telemetry already flows over ZMQ PUB sockets; this process only

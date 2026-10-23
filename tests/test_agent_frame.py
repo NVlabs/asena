@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """ONE number frame for the agent — the map's (raw SLAM).
 
 Every coordinate the agent reads (its own position, the leg and walk

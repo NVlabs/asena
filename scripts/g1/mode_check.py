@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """mode_check — derive the robot's deployment MODE from live state.
 
 The one derivation ("derived, never assumed") that `just groot-mode`,

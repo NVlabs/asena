@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """A mask in the head camera's image -> the object in torso_link: points, footprint, pose, cloud.
 
 The geometry half of "prompt -> mask -> 3D points" (segment.py is the SAM half). numpy + OpenCV

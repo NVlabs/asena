@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Equirectangular -> pinhole reprojection (pure numpy).
 
 The Ricoh Theta X publishes a 1920x960 equirectangular JPEG; the agent's

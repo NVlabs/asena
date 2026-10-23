@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The upper-body trajectory validator — shape, speed, lean, joint limits and
 self-collision, checked in the same MuJoCo model the agent designs in. Skips when mujoco or the
 model is absent."""

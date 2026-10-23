@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # SONIC on the Thor: native build and start
 
 SONIC is the whole-body controller that balances the robot (a Unitree G1 EDU) and makes it walk. It

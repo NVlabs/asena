@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """stamp_sync — write the Thor's .sync-stamp.json with a CONTENT EPOCH.
 
 Called by `just _groot-stamp` (so by every groot-sync-*). A stamp of

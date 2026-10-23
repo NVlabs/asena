@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The egocentric minimap — one renderer, live and replayed.
 
 This is the picture the operator reads: robot centred and heading up at a

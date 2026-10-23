@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """A client's handle on one gripper service — the drive server holds one per side.
 
     link = GripperLink("right", token=gate_token)   # tcp://127.0.0.1:5575 / :5576

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Predicted waypoints -> discrete actions (0.25 m forward, 15-degree turns).
 
 Each segment between consecutive waypoints becomes one action: FORWARD when its forward

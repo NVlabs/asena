@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
 window.floorAlignment = (() => {
   let sending = false, errorUntil = 0;
   const demo = new URLSearchParams(location.search).has('demo');

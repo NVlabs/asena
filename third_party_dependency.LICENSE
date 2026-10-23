@@ -1,0 +1,162 @@
+# Third-party notices and dependencies
+
+The project's Apache License 2.0 applies to its original code. It does not
+replace the licenses of third-party source, assets, software, or model weights.
+The tables below distinguish material included in this repository from software
+and models obtained separately. Dependency declarations and installation
+instructions do not grant additional rights in those dependencies.
+
+## Source and assets included in this repository
+
+### Linux gs_usb driver — GPL-2.0-only
+
+File: `backends/g1_real/grippers/gs_usb/gs_usb.c`
+
+This is an unmodified copy of the NVIDIA L4T R38.2.1 Linux kernel driver from
+the OE4T mirror. The file's original SPDX identifier and copyright notices
+are retained:
+
+    Copyright (C) 2013-2016 Geschwister Schneider Technologie-,
+    Entwicklungs- und Vertriebs UG (Haftungsbeschränkt).
+    Copyright (C) 2016 Hubert Denkmair
+    Copyright (c) 2023 Pengutronix, Marc Kleine-Budde <kernel@pengutronix.de>
+
+- License: **GPL-2.0-only**, not Apache-2.0.
+- Full license: [licenses/GPL-2.0-only.txt](licenses/GPL-2.0-only.txt).
+- [Exact source](https://raw.githubusercontent.com/OE4T/linux-noble-nvidia-tegra/l4t/l4t-r38.2.1-Ubuntu-nvidia-tegra-pvw-6.8.0-1009.9/drivers/net/can/usb/gs_usb.c).
+- Source SHA-256: `81065ac614f535f69946cd4889285fcb665a899626ef0db5aca3b6d1c11d35b3`.
+- [Provenance](backends/g1_real/grippers/gs_usb/SOURCE.md).
+
+The gripper installer can compile this source against the user's kernel headers
+if the driver is not already present. This repository does not include a
+compiled kernel module.
+
+### Robot-model material and illustrations
+
+[ASSET_NOTICES.md](ASSET_NOTICES.md) identifies the included robot-model extracts
+and illustrations and their sources. The Unitree license applicable to the
+Menagerie G1 material is reproduced in
+[licenses/Unitree-BSD-3-Clause.txt](licenses/Unitree-BSD-3-Clause.txt).
+Its copyright notice is:
+
+    Copyright (c) 2016-2023 HangZhou YuShu TECHNOLOGY CO.,LTD. ("Unitree Robotics")
+    All rights reserved.
+
+## Python packages installed separately
+
+These packages are declared in `pyproject.toml`, `uv.lock`, or
+`asena_vln/requirements.txt`. Their source trees and binary distributions are
+not bundled in this repository. The license links below identify the
+version-specific package metadata published by the upstream maintainers on PyPI.
+The listed license describes the main package; bundled libraries and executables
+may have additional notices, as described below.
+
+For `pyproject.toml` dependencies, versions are the resolutions in `uv.lock`.
+The VLN requirements pin PyTorch, torchvision, and Transformers separately;
+they also require `numpy<2`, rather than the main environment's NumPy
+resolution. Hatchling, imageio, and imageio-ffmpeg are unpinned; the cited
+versions document the license metadata checked for this notice, not a new
+installation constraint.
+
+| Package | Version checked | Role / declaration | Main package license |
+| --- | --- | --- | --- |
+| hatchling | 1.32.4 (unpinned build requirement) | Build backend | [MIT](https://pypi.org/pypi/hatchling/1.32.4/json) |
+| pydantic | 2.12.5 | Core | [MIT](https://pypi.org/pypi/pydantic/2.12.5/json) |
+| tiktoken | 0.12.0 | Core | [MIT](https://pypi.org/pypi/tiktoken/0.12.0/json) |
+| numpy | 2.4.4 | Core; VLN independently requires <2 | [BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0](https://pypi.org/pypi/numpy/2.4.4/json) |
+| scipy | 1.18.0 | Core | [BSD-3-Clause; bundled libraries have additional terms](https://pypi.org/pypi/scipy/1.18.0/json) |
+| Pillow | 12.2.0 | Core; also VLN | [MIT-CMU](https://pypi.org/pypi/pillow/12.2.0/json) |
+| pyzmq | 27.1.0 | Core | [BSD-3-Clause; libzmq separately MPL-2.0](https://pypi.org/pypi/pyzmq/27.1.0/json) |
+| msgpack | 1.2.1 | Core | [Apache-2.0](https://pypi.org/pypi/msgpack/1.2.1/json) |
+| claude-agent-sdk | 0.2.148 | dev extra; Claude runtime integration | [MIT for the SDK](https://pypi.org/pypi/claude-agent-sdk/0.2.148/json) |
+| openai-codex | 0.162.1 | dev extra; Codex runtime integration | [Apache-2.0](https://pypi.org/pypi/openai-codex/0.162.1/json) |
+| pytest | 9.0.2 | dev extra | [MIT](https://pypi.org/pypi/pytest/9.0.2/json) |
+| pytest-asyncio | 1.3.0 | dev extra | [Apache-2.0](https://pypi.org/pypi/pytest-asyncio/1.3.0/json) |
+| ruff | 0.15.8 | dev extra | [MIT](https://pypi.org/pypi/ruff/0.15.8/json) |
+| httpx | 0.28.1 | dev extra | [BSD-3-Clause](https://pypi.org/pypi/httpx/0.28.1/json) |
+| anyio | 4.13.0 | dev extra | [MIT](https://pypi.org/pypi/anyio/4.13.0/json) |
+| mujoco | 3.15.0 | dev extra; simulation and collision checking | [Apache-2.0](https://pypi.org/pypi/mujoco/3.15.0/json) |
+| rerun-sdk | 0.31.1 | viz extra | [MIT OR Apache-2.0](https://pypi.org/pypi/rerun-sdk/0.31.1/json) |
+| opencv-python | 4.13.0.92 | viz extra | [Apache-2.0 for OpenCV; binary dependencies have additional terms](https://pypi.org/pypi/opencv-python/4.13.0.92/json) |
+| fastapi | 0.136.3 | web extra | [MIT](https://pypi.org/pypi/fastapi/0.136.3/json) |
+| uvicorn | 0.49.0 | web extra, with standard dependencies | [BSD-3-Clause](https://pypi.org/pypi/uvicorn/0.49.0/json) |
+| websockets | 16.0 | web extra | [BSD-3-Clause](https://pypi.org/pypi/websockets/16.0/json) |
+| mcp | 1.29.1 | mcp extra | [MIT](https://pypi.org/pypi/mcp/1.29.1/json) |
+| mcap | 1.4.0 | bags extra | [MIT](https://pypi.org/pypi/mcap/1.4.0/json) |
+| mcap-ros2-support | 0.5.7 | bags extra | [MIT](https://pypi.org/pypi/mcap-ros2-support/0.5.7/json) |
+| torch | 2.6.0 | VLN environment | [BSD-3-Clause](https://pypi.org/pypi/torch/2.6.0/json) |
+| torchvision | 0.21.0 | VLN environment | [BSD-3-Clause](https://pypi.org/pypi/torchvision/0.21.0/json) |
+| transformers | 4.57.1 | VLN environment; speech recognition | [Apache-2.0](https://pypi.org/pypi/transformers/4.57.1/json) |
+| imageio | 2.38.1 (unpinned requirement) | VLN video output | [BSD-2-Clause](https://pypi.org/pypi/imageio/2.38.1/json) |
+| imageio-ffmpeg | 0.6.0 (unpinned requirement) | VLN and motion-preview video output | [BSD-2-Clause for the wrapper](https://pypi.org/pypi/imageio-ffmpeg/0.6.0/json) |
+
+## Robot, perception, and model components obtained separately
+
+The following components are referenced by the implementation or setup
+instructions. Except for the included extracts and illustrations identified
+above, the third-party source trees, binaries, firmware, and model checkpoints
+are not bundled. Downloaded components retain their own licenses.
+
+| Component | Integration | Source and applicable license |
+| --- | --- | --- |
+| GR00T-WholeBodyControl / GEAR SONIC | Installer downloads the control/simulation stack; robot-model assets are installed into gitignored directories | [Upstream](https://github.com/NVlabs/GR00T-WholeBodyControl), [license](https://raw.githubusercontent.com/NVlabs/GR00T-WholeBodyControl/main/LICENSE): Apache-2.0 source; NVIDIA Open Model License weights |
+| MuJoCo Menagerie, unitree_g1 | Installer downloads the G1 model into a gitignored directory; related included material is identified in ASSET_NOTICES | [Model license](https://raw.githubusercontent.com/google-deepmind/mujoco_menagerie/main/unitree_g1/LICENSE): BSD-3-Clause |
+| unitree_sdk2 | External native robot SDK | [BSD-3-Clause](https://raw.githubusercontent.com/unitreerobotics/unitree_sdk2/main/LICENSE) |
+| unitree_sdk2_python | Imported from the operator's SDK installation | [BSD-3-Clause](https://raw.githubusercontent.com/unitreerobotics/unitree_sdk2_python/master/LICENSE) |
+| CycloneDDS / Python binding | External DDS runtime used with the Unitree SDK and ROS | [Native license](https://raw.githubusercontent.com/eclipse-cyclonedds/cyclonedds/master/LICENSE), [Python license](https://raw.githubusercontent.com/eclipse-cyclonedds/cyclonedds-python/master/LICENSE): EPL-2.0 OR Eclipse Distribution License 1.0 |
+| Livox-SDK2 | External lidar SDK in the ROS setup | [License](https://raw.githubusercontent.com/Livox-SDK/Livox-SDK2/master/LICENSE.txt): MIT main code, with separately listed third-party terms |
+| livox_ros_driver2 | External ROS lidar driver | [License](https://raw.githubusercontent.com/Livox-SDK/livox_ros_driver2/master/LICENSE.txt): MIT main code, with separately listed third-party terms |
+| DepthAI | External OAK camera runtime | [MIT for depthai-core](https://raw.githubusercontent.com/luxonis/depthai-core/main/LICENSE); device firmware and binary dependencies retain their separate terms |
+| libuvc-theta | Downloaded and built by the Theta installer | [BSD-3-Clause](https://raw.githubusercontent.com/ricohapi/libuvc-theta/theta_uvc/LICENSE.txt) |
+| gstthetauvc | Downloaded and built as an external GStreamer plugin | [LGPL-2.1](https://github.com/nickel110/gstthetauvc) |
+| GraspGenX | External source/virtual environment and model checkpoints used for grasp generation | [Upstream license statement](https://github.com/NVlabs/GraspGenX#license): Apache-2.0 code; NVIDIA Open Model License checkpoints |
+| Ultralytics 8.4.120 | Directly imported by the SAM segmentation implementation; installed following GRASP_PERCEPTION | [AGPL-3.0](https://raw.githubusercontent.com/ultralytics/ultralytics/v8.4.120/LICENSE), or separately granted [enterprise terms](https://www.ultralytics.com/license) |
+| Ultralytics CLIP fork | External installation used by the optional SAM3 integration | [AGPL-3.0](https://raw.githubusercontent.com/ultralytics/CLIP/main/LICENSE) |
+| SAM2 / SAM2.1 | Separately obtained checkpoint, invoked through Ultralytics in this implementation | [Official SAM2 Apache-2.0 license](https://raw.githubusercontent.com/facebookresearch/sam2/main/LICENSE); this does not replace the Ultralytics implementation's AGPL terms |
+| SAM3 | Optional gated checkpoint obtained from Meta; invoked through Ultralytics | [SAM License](https://raw.githubusercontent.com/facebookresearch/sam3/main/LICENSE), a custom license applying to SAM Materials |
+| Parakeet TDT 0.6B v2 | Separately downloaded default speech-recognition checkpoint | [CC-BY-4.0](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) |
+| Piper | Optional operator-supplied TTS executable and voice checkpoints | Linked original [rhasspy/piper is MIT](https://raw.githubusercontent.com/rhasspy/piper/master/LICENSE.md); maintained [OHF piper1-gpl is GPL-3.0](https://raw.githubusercontent.com/OHF-Voice/piper1-gpl/main/COPYING). The installed distribution and each voice checkpoint retain their own terms |
+| ONNX Runtime | Installer downloads an official binary release; can also use a system installation | [MIT for the main project](https://raw.githubusercontent.com/microsoft/onnxruntime/main/LICENSE); packaged third-party notices also apply |
+| TensorRT and CUDA | Separately installed SDK/runtime libraries; installer can obtain TensorRT 10.7 runtime wheels | [TensorRT OSS source license](https://raw.githubusercontent.com/NVIDIA/TensorRT/main/LICENSE) is Apache-2.0; separately supplied SDK/runtime binaries are governed by their NVIDIA product terms |
+| Claude Agent SDK / Claude Code | External coding-agent runtime | [SDK is MIT](https://raw.githubusercontent.com/anthropics/claude-agent-sdk-python/main/LICENSE). The [SDK installation bundles the Claude Code CLI](https://raw.githubusercontent.com/anthropics/claude-agent-sdk-python/main/README.md); CLI and service terms are separate |
+| OpenAI Codex | External coding-agent executable/app server | [Apache-2.0](https://raw.githubusercontent.com/openai/codex/main/LICENSE) |
+
+The ROS setup also requires `arise_slam_mid360`, ROS 2 packages, and native
+build dependencies described in [DEPLOYMENT_G1_THOR.md](docs/DEPLOYMENT_G1_THOR.md).
+They are installed separately. The setup instructions do not pin an upstream
+checkout for `arise_slam_mid360`; this notice does not assign a license to an
+unidentified installation.
+
+The GEAR installers select different upstream revisions for their purposes:
+`scripts/install_g1.sh` pins
+`0e35637c34cb0296658b744735f63c5fdbd4ca62`, and
+`scripts/g1/twin_install.sh` pins
+`021df739f0b36e514399f0030e3a195683a46383`.
+Consult the license files supplied with the selected revision and its assets.
+
+### Copyleft and custom terms
+
+Ultralytics and its CLIP fork remain AGPL-licensed unless separate rights have
+been granted. Their installation or use is not covered by this project's
+Apache license. SAM3, model checkpoints, and other separately licensed components
+likewise retain their upstream terms. This inventory is not a grant of an
+enterprise license or a statement that every possible combination can be
+redistributed under Apache-2.0.
+
+### Binary and media dependencies
+
+- `pyzmq` uses [libzmq, MPL-2.0](https://raw.githubusercontent.com/zeromq/libzmq/master/LICENSE).
+- OpenCV wheels carry [third-party notices](https://raw.githubusercontent.com/opencv/opencv-python/master/LICENSE-3RD-PARTY.txt)
+  in addition to the main OpenCV license.
+- The BSD-licensed `imageio-ffmpeg` wrapper invokes FFmpeg as a separate
+  process. Its [PyPI wheels include FFmpeg executables](https://raw.githubusercontent.com/imageio/imageio-ffmpeg/main/README.md).
+  [FFmpeg is LGPL-2.1-or-later, or GPL when GPL components are enabled](https://ffmpeg.org/legal.html).
+  The wrapper's BSD license does not replace those terms.
+- The camera path uses externally installed GStreamer and Jetson media plugins
+  for H.264 decoding and JPEG output; preview-video tools use FFmpeg encoding.
+  No GStreamer, FFmpeg, CUDA, or TensorRT binaries are included in this source tree.
+
+License metadata and upstream links were checked on 2026-10-23. This notice
+covers the declared direct dependencies and the separately installed components
+identified above; it is not an exhaustive inventory of every transitive library
+in a user's environment.

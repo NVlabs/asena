@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Minimal pure-Python Livox SDK2 client for the Mid-360 (no ROS2, no C SDK).
 
 Safety model (see backends/g1_real/README.md): commands are only sent after the CRC

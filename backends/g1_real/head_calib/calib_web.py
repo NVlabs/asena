@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """A web UI for the head-OAK eye-to-hand capture: capture.py's capture with a live view
 and buttons, served from the Thor's camera venv (stdlib http.server + numpy + Pillow + pyzmq +
 depthai: there is no OpenCV or FastAPI in that venv).

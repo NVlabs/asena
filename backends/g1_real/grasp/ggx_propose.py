@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """GraspGenX's side of the file protocol: a cloud and a gripper name in, grasps and scores out.
 
 Runs in a GraspGenX venv (torch + graspgenx importable), started by grasp_candidates.

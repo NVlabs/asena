@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 PROFILE="${PROFILE:-${ASENA_WIFI_PROFILE:-}}"
 [ -n "$PROFILE" ] || { echo "wifi_keeper: set PROFILE (or ASENA_WIFI_PROFILE) to the NetworkManager connection name" >&2; exit 2; }
 DEV="${DEV:-wlP1p1s0}"

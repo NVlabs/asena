@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The accumulated 2D global map — hits, seen, and the structure BAND.
 
 Extracted from `ros_zmq_bridge.py` for the same reason `frame_norm` was: the

@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # backends/g1_real: the programs that run on the Thor
 
 This document lists the programs in this directory and their units. All of them run on the Thor, the

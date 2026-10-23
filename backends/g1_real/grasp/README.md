@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Grasp lane: the files and the offline tools
 
 The tools in this directory turn one look of the head camera and one prompt (a pixel, a box, or a

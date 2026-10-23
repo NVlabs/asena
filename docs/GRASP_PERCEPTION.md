@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Grasp perception: SAM and GraspGenX on the Thor
 
 This document tells you how to grasp an object with the robot (a Unitree G1 EDU) through the grasp

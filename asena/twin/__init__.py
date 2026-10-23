@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """asena.twin — confirmed camera + geometry building blocks.
 
 Everything here is measured or verified on recorded bags of this robot; nothing here decides

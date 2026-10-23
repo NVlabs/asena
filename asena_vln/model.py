@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """ASENA-VLN: load the checkpoint, build the prompt for a step, generate and decode.
 
     from asena_vln import ASENAVLN

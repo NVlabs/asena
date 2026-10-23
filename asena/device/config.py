@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Device-server configuration: the facade sockets it wraps, its own surfaces, the sensor wires it
 taps and the lanes it serves."""
 

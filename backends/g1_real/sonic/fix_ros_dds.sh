@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 set -euo pipefail
 F="${1:-${ASENA_SONIC_DEPLOY:-${ASENA_HOME:-/home/unitree/asena}/g1_deploy}/scripts/setup_env.sh}"
 MARK="asena-ros-dds-filter"

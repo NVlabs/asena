@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Upper-body trajectories: the agent authors them, the platform validates them.
 
 SONIC's `upper_body_position` takes 17 joint targets — waist yaw/roll/pitch, then shoulder pitch,

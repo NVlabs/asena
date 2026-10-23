@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """GEAR-SONIC ZMQ wire protocol codec (stdlib only, unit-tested).
 
 Port of the interface served by the deployed `g1_deploy_onnx_ref` binary

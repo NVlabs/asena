@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Post a planned grasp chain (grasp_plan.py's JSON) to the device as a proposal.
 
 The chain of a plan file as cards, for any object: the stages are rebuilt on the

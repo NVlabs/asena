@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The YAM gripper service: one process per side, one thread, 200 Hz.
 
 It owns the side's CAN bus for its whole life (the side lock), and every 5 ms:

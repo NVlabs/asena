@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """An allow-listed HTTPS CONNECT proxy on loopback — the jailed user's only road to the model API.
 The nftables jail lets `asena-agent` reach 127.0.0.1:5580 (the device) and,
 with this, 127.0.0.1:3128; nothing else. The proxy runs as the OPERATOR user (unitree), which has

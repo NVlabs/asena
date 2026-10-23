@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The head OAK's installed calibration: one file, one loader that refuses with a reason.
 
 The calibration solve (backends/g1_real/head_calib/solve.py) writes result.json on the Mac, next to

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Capture a head-OAK eye-to-hand calibration session on the Thor.
 
 READ-ONLY for the robot: it opens the head OAK (exclusive) and SUBSCRIBES to

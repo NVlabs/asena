@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Goal -> path over the terrain map. Phase 3, see docs/G1_PLANNER.md §6c.
 
 Seed with a search, refine with a gradient — SCAN-Planner's shape, assembled

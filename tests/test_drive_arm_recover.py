@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The gentle way home: whenever an arm job leaves the arms out, the drive streams them
 back to SONIC's own idle, eased, no joint faster than UB_RECOVER_RATE_RAD_S, and only then goes
 silent. Before, it went silent with the arms out and SONIC's staleness watchdog snapped them home in

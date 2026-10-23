@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Physical wireless-remote e-stop monitor — and the body.
 
 The Unitree remote's buttons arrive in `rt/lowstate.wireless_remote` (40 B, ~1 kHz)

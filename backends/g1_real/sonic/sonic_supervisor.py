@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """SONIC process supervisor — auto-load the deploy binary, keep its e-stop reachable.
 
 Spawns `g1_deploy_onnx_ref` under a PTY so its keyboard thread stays alive: writing

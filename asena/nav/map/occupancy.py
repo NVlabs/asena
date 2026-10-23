@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """2D occupancy grid + distance field for the Mid-360 obstacle cloud.
 
 The substrate the checker wants and the corridor test cannot give it. A KD-tree

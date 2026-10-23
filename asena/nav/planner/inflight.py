@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """In-flight guard: re-check the REMAINING path while a chunk is executing.
 
 THE GAP THIS ADDRESSES. Without it the safety check runs once, before a chunk is

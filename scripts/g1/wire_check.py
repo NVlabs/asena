@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Exit 0 iff a topic is flowing on a ZMQ PUB wire. Bring-up verification:
 'started' and 'streaming' are different claims, and only this one counts."""
 

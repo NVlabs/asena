@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Measure the G1 envelope from the MuJoCo model — the numbers refs/robot.md carries so the agent
 does not rediscover them. Uses mesh vertices (not bounding spheres) for extents, and the platform's
 own floor (`upper_body.model_floor_z`, the lowest collision point at the standing keyframe).

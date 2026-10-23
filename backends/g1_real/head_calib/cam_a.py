@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The ONE construction of the head OAK's CAM_A image the head-camera calibration is solved in.
 
 capture.py (the calibration capture) and stream/head_oak_server.py (the `oak` / `oak_stereo`

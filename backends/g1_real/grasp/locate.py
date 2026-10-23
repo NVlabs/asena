@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Prompt -> mask -> the object in torso_link -> a cloud for the grasp generator. One command.
 
     look (files or the live device)  +  a point | a box | a phrase

@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # ASENA-VLN
 
 Inference code for ASENA-VLN, a vision-language navigation model built on Qwen3-VL-4B-Instruct,

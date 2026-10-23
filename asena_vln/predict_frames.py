@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Run ASENA-VLN once on a folder of frames, with no simulator.
 
     python -m asena_vln.predict_frames --model path/to/asenavln-4b --frames path/to/frames \\

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """deploy_check — is the robot running the code I think it is?
 
 A stale copy of a module can run on the robot for a day while every test

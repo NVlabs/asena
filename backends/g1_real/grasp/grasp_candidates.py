@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Grasp candidates for the YAM gripper: where they come from, and which of them the desk allows.
 
 The step between "the object's points in torso_link" (points.py) and "a stage chain the arm can

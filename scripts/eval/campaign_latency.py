@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Where the time goes in a coding-agent navigation task, from its bag.
 
 Per `goto` card: the agent's thinking since the previous result (tool calls by name), card -> GO

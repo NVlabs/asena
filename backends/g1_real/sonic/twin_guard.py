@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """twin_guard.py — the one check that keeps the twin's commands off the real robot.
 
 With both worlds live on the Thor, the twin drive publishes planner frames on its own port and

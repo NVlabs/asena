@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Rehearse the LIVE path with no robot: serve one recorded look from the real device server app.
 
 It builds asena.device.server's own app on 127.0.0.1, feeds its head-camera wires by hand with a

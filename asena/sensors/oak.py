@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The head OAK-D-W's lens: its measured CAM_A distortion coefficients.
 
 The camera's OWN on-device calibration, read with `just groot-oak-caps`, reports

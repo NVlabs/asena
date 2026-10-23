@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Goal -> path search (asena/nav/astar.py, Phase 3).
 
 The headline test is the U-trap: it is the concrete reason this is A* and not a

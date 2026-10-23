@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 groot_host := env_var_or_default("ASENA_THOR_HOST", "thor")
 groot_host_ip := env_var_or_default("ASENA_THOR_IP", "192.168.123.166")
 sshq := "ssh -o ConnectTimeout=8 -o BatchMode=yes -o ServerAliveInterval=5 -o ServerAliveCountMax=2"

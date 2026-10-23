@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Grasp (v1): pick up an object with the right gripper, carry it, hand it over
 
 Read-only. This document tells you the procedure for a fetch, as the platform serves it. The

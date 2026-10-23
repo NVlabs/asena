@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The coding-agent lane on the Codex runtime — a fake `openai_codex` drives the harness:
 events reach the deck lane, notes are steered into the turn, the verdict flips the device phase
 for the reflection, the jailed launch goes through the one sudoers rule."""

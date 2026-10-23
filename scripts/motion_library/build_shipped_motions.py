@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Write the shipped motion library refs/robot/motions/.
 
 Sources: the designed gestures (refs/robot/poses/gestures.json) as approach + hold + return

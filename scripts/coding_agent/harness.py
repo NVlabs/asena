@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """coding-agent harness — the pure parts: path boundaries, the Bash denylist, artifact
 records, verdict matching, the per-task layout. Everything here is testable without the SDK,
 the robot or a network; `run_agent.py` wires these into a Claude Agent SDK session.

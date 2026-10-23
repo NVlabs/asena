@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """MOVES a YAM gripper: gentle open-and-return, single-threaded.
 
 enable -> zero torque while reading the start position -> ramp the position

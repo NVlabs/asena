@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Solve the head-OAK -> torso_link extrinsic from a hand-guided capture (Mac side).
 
 Eye-to-hand: the OAK is rigid on the head (torso_link); a ChArUco board is

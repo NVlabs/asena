@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Robot-mic capture on the Thor: record -> gate -> gain -> ASR.
 
 Run ON the Thor by the drive server's `listen` action. Prints one JSON line:

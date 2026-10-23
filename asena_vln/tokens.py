@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The navigation tokens of ASENA-VLN and their decoding.
 
 The model appends 1343 rows to the Qwen3-VL vocabulary. One response carries two blocks:

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """What sensors does this OAK have, and what can each actually do?
 
 Run when the RGB preview looks dark, noisy, or lower-resolution than expected.

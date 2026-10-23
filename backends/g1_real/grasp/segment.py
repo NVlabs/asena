@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """SAM, prompted: a point, a box or (SAM 3 only) a phrase -> ONE object's mask and a score.
 
 The segmentation half of "prompt -> mask -> 3D points" (points.py is the geometry half). The agent

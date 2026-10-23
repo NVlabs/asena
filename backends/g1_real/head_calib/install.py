@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Install a solved head-OAK calibration. Mac side, the repo's .venv.
 
 The calibration solve leaves result.json next to the capture's intrinsics.json, on the Mac, where

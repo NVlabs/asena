@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Replay upper-body trajectories kinematically in MuJoCo and write mp4 videos.
 
 Input is either the gesture library (`refs/robot/poses/gestures.json`: each entry rebuilt as

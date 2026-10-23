@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Locate unitree_sdk2_python and the robot's DDS interface, per machine.
 
 Neither is the same on every robot: the SDK checkout lives under different

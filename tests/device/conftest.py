@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Per-test isolation for the call-scoped image slot.
 
 _CALL_IMAGES is a module-global contextvar. In PRODUCTION each request is

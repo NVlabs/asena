@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Talk to a gripper service by hand, on the Thor. The token-gated verbs read the gate
 token from ~/.asena/gate_token; the stop tiers and reads need none.
 

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The corrected trajectory is what REACHES THE DRIVE SERVER.
 
 Every truncate/repair check so far went through `vln_traj_plan`, which is

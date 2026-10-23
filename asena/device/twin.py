@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """The twin lane — the agent's experiment room.
 
 Reaches two things and nothing else: the twin DRIVE (the same drive_server code as the real one,

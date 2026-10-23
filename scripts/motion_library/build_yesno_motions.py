@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Two body-language answers for the motion library: a YES (both arms raised into an arch,
 hands near each other at head height — the 'circle') and a NO (the upper body shakes 'no' — the
 waist turned left and right twice, the arms eased out a little so the grippers clear the hips).

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """coding-agent on the Codex runtime: the same lane, a different model.
 
 Everything the lane promises stays where it is enforced — motion proposals are cards a

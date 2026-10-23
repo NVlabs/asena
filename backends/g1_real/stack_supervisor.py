@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Start/stop the robot stack's units on the Thor, over ZMQ. NO MOTION AUTHORITY.
 
 The sensor and model processes get restarted often during a session —

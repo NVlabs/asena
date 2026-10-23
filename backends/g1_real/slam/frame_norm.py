@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Map-frame normalization for the SLAM lane.
 
 The arise_slam map frame is the INITIAL pose its init converges to — and that

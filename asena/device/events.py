@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """/operator/events PUB lane — single-part JSON, fire-and-forget.
 
 Bind, a 0.2 s grace so a late-joining recorder doesn't miss the first event,

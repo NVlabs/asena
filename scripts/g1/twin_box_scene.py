@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """twin_box_scene.py — the physics twin's world: a POOL the agent edits at run time,
 pre-placed with the box-hug fixture.
 

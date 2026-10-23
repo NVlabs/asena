@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 """Subprocess helper: print rt/odommodestate position as JSON lines at ~10 Hz.
 
 Isolated in its own process because the fast pybind SDK and cyclonedds-python
