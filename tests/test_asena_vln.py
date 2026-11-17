@@ -6,9 +6,48 @@ output and the walker. The values are the ones the checkpoint was trained and ev
 
 from __future__ import annotations
 
-import numpy as np
+import sys
+from types import SimpleNamespace
+from unittest.mock import Mock
 
-from asena_vln import prompt, tokens, walker
+import numpy as np
+import pytest
+
+from asena_vln import ASENAVLN, prompt, tokens, walker
+
+
+@pytest.fixture
+def load_stub_checkpoint(monkeypatch):
+    """Exercise the public loader with in-memory models and no torch or HF access."""
+    def load(config_values):
+        model = SimpleNamespace(config=SimpleNamespace(**config_values))
+        model.to = Mock(return_value=model)
+        model.eval = Mock(return_value=model)
+        processor = SimpleNamespace(image_processor=SimpleNamespace(patch_size=16, merge_size=2))
+        monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(bfloat16=object()))
+        monkeypatch.setitem(sys.modules, "transformers", SimpleNamespace(
+            Qwen3VLForConditionalGeneration=SimpleNamespace(from_pretrained=Mock(return_value=model)),
+            AutoProcessor=SimpleNamespace(from_pretrained=Mock(return_value=processor)),
+        ))
+        return ASENAVLN.from_pretrained("unused-test-checkpoint", device="cpu")
+    return load
+
+
+@pytest.mark.parametrize("config_values, expected_base_id", [
+    ({"capraxl_base_id": 151936}, 151936),
+    ({"asena_base_id": 151944}, 151944),
+    ({"asena_base_id": 151944, "capraxl_base_id": 151936}, 151944),
+])
+def test_loader_accepts_original_and_renamed_checkpoint_configs(
+    load_stub_checkpoint, config_values, expected_base_id
+):
+    model = load_stub_checkpoint(config_values)
+    assert model.base_id == expected_base_id
+
+
+def test_loader_reports_missing_navigation_token_offset(load_stub_checkpoint):
+    with pytest.raises(ValueError, match="must define asena_base_id or capraxl_base_id"):
+        load_stub_checkpoint({})
 
 
 def test_history_frames_and_token_budget():

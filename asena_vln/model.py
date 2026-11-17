@@ -51,7 +51,12 @@ class ASENAVLN:
             path, dtype=getattr(torch, dtype), attn_implementation=attn_implementation)
         model = model.to(device).eval()
         processor = AutoProcessor.from_pretrained(path)
-        return cls(model, processor, model.config.asena_base_id, device)
+        base_id = getattr(model.config, "asena_base_id", None)
+        if base_id is None:
+            base_id = getattr(model.config, "capraxl_base_id", None)
+        if base_id is None:
+            raise ValueError("Checkpoint config must define asena_base_id or capraxl_base_id.")
+        return cls(model, processor, base_id, device)
 
     def build_inputs(self, frames: list[Image.Image], instruction: str,
                      t_now: int | None = None) -> tuple[str, list[Image.Image], list[int]]:
