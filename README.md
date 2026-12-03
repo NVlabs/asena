@@ -11,6 +11,7 @@ SPDX-License-Identifier: Apache-2.0
 
 [![Project Page](https://img.shields.io/badge/Project-Page-76b900)](https://research.nvidia.com/labs/gear/asena/)
 [![arXiv](https://img.shields.io/badge/arXiv-2609.39207-b31b1b.svg)](https://arxiv.org/abs/2609.39207)
+[![VLN Weights](https://img.shields.io/badge/🤗%20Hugging%20Face-VLN%20Weights-FFD21E)](https://huggingface.co/nvidia/asenavln-4b)
 
 [An-Chieh Cheng](https://anjiecheng.me/)<sup>1</sup>,
 [Isabella Liu](https://www.liuisabella.com/)<sup>1</sup>,
